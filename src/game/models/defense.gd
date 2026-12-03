@@ -115,9 +115,8 @@ static var HOVER_RIM := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 
 static var HOVER_SIGHT := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true, true,
 	0.7)
 static var HOVER_GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.BOB, true, true, 0.7)
-## Lamps blinking violet, and missiles tipped with violet crystals blinking in their chase.
+## Lamps blinking violet.
 static var CORE_BLINK := _glow(Parts.CORE_GLOW_TINT, Surf.BLINK)
-static var CRYSTAL_BLINK := Surf.make(MaterialKit.Layer.CRYSTAL, Parts.CORE_GLOW_TINT.lightened(0.3), 1.0, Surf.UNLIT | Surf.BLINK, true)
 ## Current running violet along an ammo belt.
 static var VIOLET_CURRENT := Parts.current(Parts.CORE_GLOW_TINT, 0.8)
 ## The Crown's antimatter core in the body (the railgun's breech, round the shield's dome, the arc
@@ -480,7 +479,7 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 ## and the mast much taller with a bigger dish and a second glowing band.
 ## L8 (Obsidian): obsidian plinth, ring, arms and pods, glowing violet vein panels on the
 ## plinth's and the pods' faces the camera sees, veins round the deck, crystal inlays on it, the
-## missiles tipped with violet crystals. L9 the mast's biggest dish. L10 (Crown): gold filigree
+## missiles' red noses kept. L9 the mast's biggest dish. L10 (Crown): gold filigree
 ## round the plinth and the deck, a gold mast with a gold crown over the racks holding the
 ## antimatter core up clear of the pods. The pods' faces stay framed in red at every tier.
 static func build_missile_battery(p: Parts, level: int) -> void:
@@ -582,7 +581,7 @@ static func build_missile_battery(p: Parts, level: int) -> void:
 ## A missile pod on the launcher, `columns` by `rows` tubes `spacing` apart, centred `x` across
 ## the trunnion: a box (chrome or obsidian at the high tiers) in a red armour frame round its face,
 ## so the dark tubes stand out on it at every tier, red-tipped tubes
-## whose tips blink in a chase snaking along the rows (violet crystals from L8); from L2 a hazard
+## with steady red tips at every tier; from L2 a hazard
 ## striped plate on its top, from L5 a gold plate
 ## on its back, from L8 a glowing violet vein panel across its face and on its side the camera
 ## sees. From L6 the tubes take fewer sides. Each tube's mouth is a muzzle socket, `muzzle`,
@@ -600,15 +599,13 @@ static func _pod(s: LowPolyMesh, trunnion: Vector3, aim: Vector3, x: float, colu
 	s.box_chamfered(Vector3(width + 0.04, height + 0.04, 0.16), 0.03,
 		_at(trunnion, Vector3(x, -height * 0.5 - 0.02, depth * 0.5 - 0.22), aim), ARMOUR, aim)
 	var tube_aim := aim + Vector3(90, 0, 0)
-	var tip := LASER_BLINK if level < 8 else CRYSTAL_BLINK
 	for row: int in rows:
 		for column: int in columns:
 			var face := Vector3(x + (column - (columns - 1) * 0.5) * spacing, (row - (rows - 1) * 0.5) * spacing, depth * 0.5 - 0.04)
 			var mouth := _at(trunnion, face, aim)
 			var turn_order := column if row % 2 == 0 else columns - 1 - column
 			s.tube(0.1 * k, 0.14 * k, 0.1, sides, mouth, Parts.GUNMETAL, tube_aim)
-			s.cone(0.085 * k, 0.2 * k, sides, mouth, tip.phased(Parts.chase(row * columns + turn_order, rows * columns)),
-				tube_aim)
+			s.cone(0.085 * k, 0.2 * k, sides, mouth, LASER, tube_aim)
 			var out := LowPolyMesh.turn(Vector3.UP, tube_aim)
 			var tube := first + row * columns + turn_order
 			s.socket("muzzle" if tube == 0 else "muzzle_%d" % (tube + 1), mouth + out * 0.1, out)
