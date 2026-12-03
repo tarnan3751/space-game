@@ -6,7 +6,7 @@ extends RefCounted
 ## set to Surf.BOB for the build), so nothing comes apart as it bobs, and banks into its turns, every
 ## part on Rig.BANK about its middle (the bomber's bay doors hang from it). Every rotor, wing, engine
 ## and canopy is a function of its own taking its pivot's transform. Each gun's muzzle is a socket,
-## `muzzle` the left one and `muzzle_2` the right; the bomber's bomb rack is `bay`; the exhausts are
+## `muzzle` the left one and `muzzle_2` the right; the bomber's bomb bay is `bay`; the exhausts are
 ## `exhaust` and `exhaust_2`: the bomber's engines' tails, the gunship's nacelles' backs and the
 ## skimmer's under-ring's rear. The tier repaints the hull, the panels, the trim and the glows
 ## (UnitModels.hull, panel, trim, glow).
@@ -180,85 +180,117 @@ static func _rotor(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 # --- The bomber ---------------------------------------------------------------------
 
-## The bomber: a broad flying wing, a tier-hull centre body with its deck plate along the top
-## (UnitModels.deck), two swept wings edged in the tier's trim with orange winglets, two engines sunk
-## in the wing roots with intake rings of the tier's trim and glowing tails, its bombs on show: two
-## in the bay under the body, one under each wing outboard of its engine and one on a pylon under
-## each wingtip; the pilot sunk behind a small windscreen; hovering and bobbing.
+## The bomber's fuselage: its radius and the height of its axis over its lowest point.
+const BOMBER_BODY := 0.19
+
+## Its bombs' surfaces: a dark body, a hazard-yellow nose band, both on the flat layer (a bomb is
+## under 0.12 across, where a layer's seams would cross it).
+static var BOMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_DARK, 1.0, Surf.LIT, true)
+static var BOMB_BAND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.LIT, true)
+
+## The bomber: a heavy flying wing in two masses at two heights. A deep round fuselage of the
+## tier's hull, twice the old slab's depth, with an orange nose cone; above it a thin shoulder wing
+## swept back 30 degrees each side (`veined`), its outer third orange and its leading edge dark at
+## Base, the tier's trim above; two round engine nacelles sitting proud on the wing roots, dark
+## intakes in rings of the tier's trim facing forward and big glowing tail discs facing back, so it
+## shows two bright circles from behind; two fat bombs along each wing's top, where the camera
+## sees them, each dark with a hazard-yellow nose band and fins; an orange tail fin; the
+## pilot sunk behind a small windscreen; under the belly the bay, its two doors of the tier's hull
+## closed flat, which swing down to hang open as it aims (Rig.BAY_L, BAY_R), the `bay` socket
+## between them; hovering and bobbing.
 static func build_bomber(p: Parts) -> void:
 	var m := p.body
 	var tier := p.tier
-	var bottom := BOMBER_HOVER + 0.15
+	var axis := BOMBER_HOVER + BOMBER_BODY
 	m.flags = Surf.BOB
-	var body := Rig.part(Rig.BANK, Vector3(0, bottom + 0.1, 0))
+	var body := Rig.part(Rig.BANK, Vector3(0, axis, 0))
 	m.rig = body
-	m.box_chamfered(Vector3(0.44, 0.2, 0.92), 0.07, Vector3(0, bottom, -0.02), UnitModels.hull(tier))
-	UnitModels.deck(m, Vector3(0.26, 0.014, 0.72), Vector3(0, bottom + 0.2, -0.08), tier)
+	_fuselage(m, UnitModels.pivot(Vector3(0, axis, -0.5), Vector3(90, 0, 0)), tier)
+	var wing := axis + 0.12
 	for side: float in [1.0, -1.0]:
-		var root := UnitModels.pivot(Vector3(side * 0.2, bottom + 0.02, 0.08), Vector3(0, side * 34.0, 0))
+		var root := UnitModels.pivot(Vector3(side * 0.1, wing, 0.08), Vector3(0, side * 30.0, 0))
 		_wing(m, root, side, tier)
-		_engine(m, UnitModels.pivot(Vector3(side * 0.3, bottom + 0.125, 0.12), Vector3(-90, 0, 0)), tier,
+		_engine(m, UnitModels.pivot(Vector3(side * 0.3, wing + 0.1, 0.18), Vector3(-90, 0, 0)), tier,
 			"exhaust" if side > 0.0 else "exhaust_2")
-		for out: float in [0.3, 0.6]:
-			_bomb(m, root * Vector3(side * out, -0.004, 0.1), 0.03 if out < 0.5 else 0.06)
-	_bomb_bay(m, UnitModels.pivot(Vector3(0, bottom, -0.02)), body, tier)
-	var seat := UnitModels.seat_under(bottom + 0.2 + UnitModels.canopy_top(0.14, 60.0), 0.44)
-	UnitModels.pilot(m, Vector3(0, seat, 0.25), 0.0, 0.44)
-	UnitModels.canopy(m, UnitModels.pivot(Vector3(0, bottom + 0.2, 0.26)), 0.14, 0.016, 60.0, 10.0, 170.0, tier, 16)
+		for out: float in [0.36, 0.5]:
+			_bomb(m, root * Vector3(side * out, 0.0225, 0.02))
+	m.box_chamfered(Vector3(0.045, 0.24, 0.24), 0.015, Vector3(0, axis + 0.12, -0.36), ORANGE, Vector3(-16, 0, 0))
+	_bomb_bay(m, UnitModels.pivot(Vector3(0, axis - BOMBER_BODY, -0.08)), body, tier)
+	var top := axis + BOMBER_BODY * 0.8
+	var seat := UnitModels.seat_under(top + UnitModels.canopy_top(0.12, 60.0), 0.44)
+	UnitModels.pilot(m, Vector3(0, seat, 0.24), 0.0, 0.44)
+	UnitModels.canopy(m, UnitModels.pivot(Vector3(0, top, 0.25)), 0.12, 0.016, 60.0, 10.0, 170.0, tier, 16)
 	m.rig = Vector4.ZERO
 	m.flags = 0
 
 
-## A wing from the root pivot `xf` out along its X to side `side` (the pivot swept back): a tier-hull
-## panel, a leading edge of the tier's trim and an orange winglet at the tip.
+## The fuselage along the pivot `xf`'s +Y from its tail (the pivot turned so +Y is the bomber's
+## +Z): a round body BOMBER_BODY in radius, of the tier's hull, tapering to the tail, and an orange
+## nose cone at every tier.
+static func _fuselage(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
+	var rot := UnitModels.euler(xf)
+	const R := BOMBER_BODY
+	m.lathe(PackedVector2Array([
+		Vector2(0, 0), Vector2(R * 0.45, 0.02), Vector2(R * 0.85, 0.2), Vector2(R, 0.42), Vector2(R, 0.72),
+	]), 14, xf.origin, UnitModels.hull(tier, true), rot)
+	m.lathe(PackedVector2Array([
+		Vector2(R, 0.72), Vector2(R * 0.86, 0.86), Vector2(R * 0.5, 0.95), Vector2(0, 0.98),
+	]), 14, xf.origin, ORANGE_ROUND, rot)
+
+
+## A wing from the root pivot `xf` out along its X to side `side` (the pivot swept back): a thin
+## panel (`veined`), its outer third orange at every tier, a leading edge dark at Base and the
+## tier's trim above, so the wing reads apart from the cream body.
 static func _wing(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) -> void:
 	var rot := UnitModels.euler(xf)
-	m.box_chamfered(Vector3(0.74, 0.07, 0.42), 0.03, xf * Vector3(side * 0.37, 0, 0), UnitModels.veined(tier), rot)
-	m.box_chamfered(Vector3(0.7, 0.045, 0.06), 0.015, xf * Vector3(side * 0.37, 0.03, 0.2), UnitModels.trim(tier), rot)
-	m.box_chamfered(Vector3(0.04, 0.16, 0.24), 0.015, xf * Vector3(side * 0.72, 0.05, -0.03), ORANGE, rot)
+	m.box_chamfered(Vector3(0.5, 0.045, 0.34), 0.015, xf * Vector3(side * 0.25, 0, 0), UnitModels.veined(tier), rot)
+	m.box_chamfered(Vector3(0.28, 0.05, 0.3), 0.015, xf * Vector3(side * 0.63, 0, -0.02), ORANGE, rot)
+	var edge := Parts.HULL_DARK if tier == Parts.Tier.BASE else UnitModels.trim(tier)
+	m.box_chamfered(Vector3(0.76, 0.05, 0.06), 0.015, xf * Vector3(side * 0.38, 0.003, 0.17), edge, rot)
 
 
-## An engine on the pivot `xf`, its thrust along the pivot's +Y (backwards), sunk in the wing: a
-## tier-hull nacelle with a dark intake in a ring of the tier's trim and a glowing exhaust, a short
-## flame cone out of it, its mouth the socket `exhaust`.
+## An engine on the pivot `xf`, its thrust along the pivot's +Y (backwards), on the wing's root: a
+## round nacelle of the tier's hull with a dark intake in a ring of the tier's trim facing forward
+## and a big glowing tail disc with a short flame cone facing back, its centre the socket `exhaust`.
 static func _engine(m: LowPolyMesh, xf: Transform3D, tier: int, exhaust: String) -> void:
 	var rot := UnitModels.euler(xf)
 	m.lathe(PackedVector2Array([
-		Vector2(0.065, 0.0), Vector2(0.085, 0.05), Vector2(0.085, 0.38), Vector2(0.072, 0.44),
-	]), 16, xf.origin, UnitModels.hull(tier, true), rot)
-	m.tube(0.06, 0.094, 0.05, 16, xf * Vector3(0, -0.02, 0), UnitModels.trim(tier, true), rot)
-	m.disc(0.064, 16, xf * Vector3(0, 0.004, 0), Parts.HULL_DARK, UnitModels.euler(xf, Vector3(180, 0, 0)))
-	var glow := UnitModels.glow(tier, Surf.PULSE, false)
-	m.disc(0.072, 16, xf * Vector3(0, 0.435, 0), glow, rot)
-	m.cone(0.055, 0.12, 12, xf * Vector3(0, 0.435, 0), glow, rot)
-	m.socket(exhaust, xf * Vector3(0, 0.435, 0), xf.basis.y)
+		Vector2(0.075, 0.0), Vector2(0.1, 0.06), Vector2(0.1, 0.34), Vector2(0.088, 0.4),
+	]), 14, xf.origin, UnitModels.hull(tier, true), rot)
+	m.tube(0.066, 0.104, 0.05, 14, xf * Vector3(0, -0.02, 0), UnitModels.trim(tier, true), rot)
+	m.disc(0.07, 14, xf * Vector3(0, 0.004, 0), Parts.HULL_DARK, UnitModels.euler(xf, Vector3(180, 0, 0)))
+	var glow := UnitModels.glow(tier, Surf.PULSE)
+	m.disc(0.088, 14, xf * Vector3(0, 0.401, 0), glow, rot)
+	m.cone(0.06, 0.12, 10, xf * Vector3(0, 0.401, 0), UnitModels.glow(tier, Surf.PULSE, false), rot)
+	m.socket(exhaust, xf * Vector3(0, 0.401, 0), xf.basis.y)
 
 
-## The bomb bay on the pivot `xf` (the body's underside): a gunmetal rack across the body, two fat
-## orange bombs slung under it (_bomb), nose forward, the socket `bay` under them, and two doors of
-## the tier's hull closed flat under the bombs, hinged at their outer edges, which swing down to
-## hang open as the bomber aims (Rig.BAY_L, BAY_R, hanging from the `body` joint), so they show
-## below the hull from the camera.
+## The bomb bay on the pivot `xf` (the middle of the belly's underside): the socket `bay` under it,
+## and two doors of the tier's hull closed flat under the belly, hinged at their outer edges, which
+## swing down to hang open as the bomber aims (Rig.BAY_L, BAY_R, hanging from the `body` joint).
 static func _bomb_bay(m: LowPolyMesh, xf: Transform3D, body: Vector4, tier: int) -> void:
-	m.box_chamfered(Vector3(0.4, 0.05, 0.2), 0.02, xf * Vector3(0, -0.05, 0.1), Parts.GUNMETAL, UnitModels.euler(xf))
-	for x: float in [-0.11, 0.11]:
-		_bomb(m, xf * Vector3(x, -0.05, 0.08), 0.0)
-	m.socket("bay", xf * Vector3(0, -0.19, 0.08), xf.basis * Vector3.DOWN)
+	m.socket("bay", xf * Vector3(0, -0.05, 0), xf.basis * Vector3.DOWN)
 	for side: float in [1.0, -1.0]:
-		var hinge := xf * Vector3(side * 0.21, -0.17, 0.08)
+		var hinge := xf * Vector3(side * 0.1, -0.01, 0)
 		m.rig = Rig.part(Rig.BAY_L if side > 0.0 else Rig.BAY_R, hinge)
 		m.rig2 = body
-		m.box_chamfered(Vector3(0.2, 0.024, 0.26), 0.008, hinge + xf.basis * Vector3(-side * 0.1, -0.012, 0),
+		m.box_chamfered(Vector3(0.1, 0.024, 0.34), 0.008, hinge + xf.basis * Vector3(-side * 0.05, -0.012, 0),
 			UnitModels.hull(tier), UnitModels.euler(xf))
 	m.rig = body
 	m.rig2 = Vector4.ZERO
 
 
-## A fat orange bomb slung `drop` under `hang`, the middle of its top, on a gunmetal pylon, nose
-## forward (+Z).
-static func _bomb(m: LowPolyMesh, hang: Vector3, drop: float) -> void:
-	if drop > 0.0:
-		m.box_chamfered(Vector3(0.03, drop + 0.01, 0.1), 0.008, hang - Vector3(0, drop, 0), Parts.GUNMETAL)
+## A fat bomb lying on the wing at `rest` (the middle of its underside), nose forward (+Z), sunk a
+## little into the wing: a dark body, a hazard-yellow band behind its nose and two crossed fins at
+## its tail.
+static func _bomb(m: LowPolyMesh, rest: Vector3) -> void:
+	const R := 0.05
+	var tail := rest + Vector3(0, R * 0.9, -0.13)
 	m.lathe(PackedVector2Array([
-		Vector2(0, 0), Vector2(0.034, 0.03), Vector2(0.046, 0.08), Vector2(0.046, 0.17), Vector2(0.03, 0.23), Vector2(0, 0.24),
-	]), 8, hang - Vector3(0, drop + 0.046, 0.12), ORANGE_ROUND, Vector3(90, 0, 0))
+		Vector2(R * 0.4, 0), Vector2(R, 0.07), Vector2(R, 0.17),
+	]), 8, tail, BOMB, Vector3(90, 0, 0))
+	m.lathe(PackedVector2Array([Vector2(R, 0.17), Vector2(R * 0.9, 0.21)]), 8, tail, BOMB_BAND, Vector3(90, 0, 0))
+	m.lathe(PackedVector2Array([Vector2(R * 0.9, 0.21), Vector2(R * 0.5, 0.245), Vector2(0, 0.255)]), 8, tail, BOMB,
+		Vector3(90, 0, 0))
+	m.box(Vector3(0.15, 0.012, 0.06), tail + Vector3(0, 0, 0.03), BOMB)
+	m.box(Vector3(0.012, 0.15, 0.06), tail + Vector3(0, 0, 0.03), BOMB)
