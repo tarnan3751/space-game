@@ -6,7 +6,9 @@ extends RefCounted
 ## figures' thinner ink (Figures.FIGURE_INK), like the figure's limbs, but for the packs on their
 ## backs, in the figures' heavier line for their masses (Figures.FIGURE_INK_MASS), as the backpack.
 ## The tier repaints the trim, the glows and the brawler's armour (UnitModels.trim, UnitModels.glow,
-## UnitModels.hull); the suits keep the colonist's paint.
+## UnitModels.hull), and each unit carries one tier piece the play camera sees: a colonist's helmet,
+## its stripe and its shoulder pads (UnitModels.crew_look), the breacher's pauldrons, the jet
+## trooper's wings and the brawler's shoulder plates (_plate); the suits keep the colonist's paint.
 
 ## The ranger's rifle, held at low ready: how far it reaches behind the grip hand and past the
 ## fore hand, the way it points (forward and 30 degrees down, raised level when it aims: Rig.AIM,
@@ -51,7 +53,7 @@ static func build_ranger(p: Parts) -> void:
 	var pose := _low_ready()
 	var j := Figures.joints(Vector3.ZERO, 0.0, pose)
 	var rigging := Figures.walk_rig(j, Rig.AIM)
-	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging)
+	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging, UnitModels.crew_look(p.tier))
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var grip := _hand(j, 1, 1.0)
@@ -74,7 +76,7 @@ static func build_breacher(p: Parts) -> void:
 	var k := BREACHER_SCALE
 	var j := Figures.joints(Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k)
 	var rigging := Figures.walk_rig(j)
-	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging)
+	Figures.colonist(m, Vector3.ZERO, 0.0, pose, Figures.PRIMARY_HEADS, k, true, rigging, UnitModels.crew_look(p.tier))
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var top := _torso_top(j, k)
@@ -104,7 +106,7 @@ static func build_jet_trooper(p: Parts) -> void:
 	var rigging := Figures.Rigging.new()
 	rigging.body = Rig.part(Rig.BANK, j.waist.origin)
 	rigging.shoulders[1] = Rig.part(Rig.AIM, j.shoulders[1].origin)
-	Figures.colonist(m, foot, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging)
+	Figures.colonist(m, foot, 0.0, pose, Figures.PRIMARY_HEADS, 1.0, true, rigging, UnitModels.crew_look(p.tier))
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	Figures.stamp(m, [rigging.body])
@@ -278,10 +280,12 @@ static func _pauldron(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: 
 		_plate(tier), UnitModels.euler(waist, Vector3(0, 0, -side * 30.0)))
 
 
-## The breacher's armour plates: orange to Gold, the tier's trim from Chrome, so they stay bright
-## on the dark tiers.
+## The infantry's tier piece beside their helmets (UnitModels.crew_look): the breacher's pauldrons and
+## belly plate, the jet trooper's wings and the brawler's shoulder plates: orange at Base, the tier's
+## trim from Gold (gold, the cyan strip, the violet strip, Crown's filigree), so they stay bright on
+## the dark tiers.
 static func _plate(tier: int) -> Surf:
-	return Figures.ARMY_SMALL if tier < Parts.Tier.CHROME else UnitModels.trim(tier, true)
+	return Figures.ARMY_SMALL if tier == Parts.Tier.BASE else UnitModels.trim(tier, true)
 
 
 ## A heavy boot over the boot on the ankle joint `xf`: a fatter shell round its shaft, over the
@@ -361,7 +365,7 @@ static func _jetpack(m: LowPolyMesh, xf: Transform3D, top: float, tier: int, bod
 	for side: float in Figures.SIDES:
 		_nozzle(m, xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-20), 0, deg_to_rad(side * 14))),
 			pack + Vector3(side * 0.105, 0.01, -0.01)), body, "exhaust" if side > 0.0 else "exhaust_2")
-		_stub_wing(m, xf * Transform3D(Basis.IDENTITY, pack + Vector3(side * 0.11, 0.17, 0)), side)
+		_stub_wing(m, xf * Transform3D(Basis.IDENTITY, pack + Vector3(side * 0.11, 0.17, 0)), side, tier)
 
 
 ## A nozzle hanging from `xf` along its -Y, on the figure's `body` joint: a gunmetal bell and a fat
@@ -379,10 +383,10 @@ static func _nozzle(m: LowPolyMesh, xf: Transform3D, body: Vector4, exhaust: Str
 	Figures.stamp(m, [body])
 
 
-## A stub wing from `xf` out along its X to side `side`: an orange plate swept back 25 degrees and
-## tipped up a little.
-static func _stub_wing(m: LowPolyMesh, xf: Transform3D, side: float) -> void:
-	m.box_chamfered(Vector3(0.24, 0.03, 0.1), 0.012, xf * Vector3(side * 0.1, 0, 0), ORANGE_SMALL,
+## A stub wing from `xf` out along its X to side `side`: a plate of the tier piece (_plate) swept
+## back 25 degrees and tipped up a little.
+static func _stub_wing(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) -> void:
+	m.box_chamfered(Vector3(0.24, 0.03, 0.1), 0.012, xf * Vector3(side * 0.1, 0, 0), _plate(tier),
 		UnitModels.euler(xf, Vector3(0, side * 25.0, side * 12.0)))
 
 
@@ -396,15 +400,16 @@ static func _girdle(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier:
 	]), 12, xf.origin, UnitModels.hull(tier, true), UnitModels.euler(xf))
 
 
-## A broad orange shoulder plate over the shoulder joint `shoulder` on side `side`, tilted out, at
-## every tier, so the brawler stays bright on the dark ones, a strip of the tier's trim along its
-## outer edge.
+## A broad shoulder plate of the tier piece (_plate) over the shoulder joint `shoulder` on side
+## `side`, tilted out, a strip along its outer edge: hull mid at Base, orange above, so the brawler
+## keeps its orange on the dark tiers.
 static func _shoulder_plate(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float,
 		tier: int) -> void:
 	var xf := Transform3D(waist.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(-side * 24.0))),
 		shoulder + waist.basis * Vector3(side * 0.02, 0.03, 0) * k)
-	m.box_chamfered(Vector3(0.16, 0.05, 0.15) * k, 0.03 * k, xf.origin, ORANGE_SMALL, UnitModels.euler(xf))
-	m.box_chamfered(Vector3(0.03, 0.058, 0.152) * k, 0.012 * k, xf * (Vector3(side * 0.068, 0, 0) * k), UnitModels.trim(tier),
+	m.box_chamfered(Vector3(0.16, 0.05, 0.15) * k, 0.03 * k, xf.origin, _plate(tier), UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.03, 0.058, 0.152) * k, 0.012 * k, xf * (Vector3(side * 0.068, 0, 0) * k),
+		UnitModels.trim(tier) if tier == Parts.Tier.BASE else ORANGE_SMALL,
 		UnitModels.euler(xf))
 
 

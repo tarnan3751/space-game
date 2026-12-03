@@ -157,7 +157,8 @@ static func build(type: String, tier: int, detail: float = 1.0) -> Parts:
 # As the buildings' tiers (docs/reference/art-style.md, **Tiers**): a machine's hull is cream at
 # Base and Gold, chrome at Chrome, obsidian at Obsidian and Crown; its panels hull mid, then violet
 # veins from Obsidian; its trim hull mid, gold, cyan strips, violet strips on the obsidian, and gold
-# filigree at Crown. The crews keep their own paint.
+# filigree at Crown. The pilots keep the colonist's paint; the infantry wear the tier on their
+# helmets and shoulder pads (crew_look).
 
 ## The main hull of `tier` (plates, chassis, fuselage, armour); `smooth` for the smooth version.
 static func hull(tier: int, smooth: bool = false) -> Surf:
@@ -206,6 +207,33 @@ static func trim(tier: int, smooth: bool = false) -> Surf:
 		Parts.Tier.CROWN:
 			return CROWN_TRIM_ROUND if smooth else CROWN_TRIM
 	return Parts.HULL_MID_ROUND if smooth else Parts.HULL_MID
+
+
+## The tier piece of a colonist in the infantry (Figures.Look): its helmet, the stripe over it and
+## its shoulder pads, the biggest things the play camera sees on a figure, so the ladder reads on a
+## unit with no hull. Base keeps the colonist's cream helmet and orange stripe and pads; Gold a gold
+## helmet and pads under the orange stripe; Chrome a chrome helmet, its stripe and pads cyan light
+## strips; Obsidian a veined helmet, its stripe and pads violet light strips; Crown an obsidian
+## helmet under a gold stripe and gold filigree pads. The suit stays cream at every tier.
+static func crew_look(tier: int) -> Figures.Look:
+	var look := Figures.Look.new()
+	match tier:
+		Parts.Tier.GOLD:
+			look.helmet = Parts.GOLD_ROUND
+			look.pads = Parts.GOLD_ROUND
+		Parts.Tier.CHROME:
+			look.helmet = Parts.CHROME_ROUND
+			look.crest = Parts.CYAN_STRIP
+			look.pads = Parts.CYAN_STRIP
+		Parts.Tier.OBSIDIAN:
+			look.helmet = VEINS_ROUND
+			look.crest = OBSIDIAN_TRIM
+			look.pads = OBSIDIAN_TRIM
+		Parts.Tier.CROWN:
+			look.helmet = Parts.OBSIDIAN_ROUND
+			look.crest = Parts.GOLD_ROUND
+			look.pads = CROWN_TRIM_ROUND
+	return look
 
 
 ## A glow of `tier`: the glow layer in GLOW_TINTS[tier], unlit, smooth, with `flags` added (PULSE

@@ -128,6 +128,16 @@ class Rigging:
 	var body := Vector4.ZERO
 
 
+## What a colonist wears on its head and shoulders, for a caller that repaints them (a unit's tier,
+## UnitModels): the helmet's shell, the stripe over its crown and the two shoulder pads. Without one
+## a colonist wears its own paint (the cream helmet, the orange stripe and pads).
+class Look:
+	extends RefCounted
+	var helmet: Surf = Parts.HULL_LIGHT_ROUND
+	var crest: Surf = Figures.ARMY_SMALL
+	var pads: Surf = Figures.ARMY_SMALL
+
+
 ## A posed skeleton: a Transform3D per joint, in the mesh's space. Each pair is [left, right].
 class Joints:
 	extends RefCounted
@@ -243,16 +253,18 @@ static func seated() -> Pose:
 ## gloves, chunky boots on dark soles, a backpack with a tank capped orange.
 ## Without `legs`, the thighs, shins and boots are left out (the legs still set where it sits): a
 ## pilot whose legs are hidden in its machine's hull. With `rigging` (walk_rig) its segments carry
-## their rig stamps.
+## their rig stamps. With `look` its helmet, stripe and shoulder pads take that paint.
 static func colonist(m: LowPolyMesh, foot: Vector3, yaw: float, pose: Pose, heads: float = PRIMARY_HEADS,
-		scale: float = 1.0, legs: bool = true, rigging: Rigging = null) -> void:
+		scale: float = 1.0, legs: bool = true, rigging: Rigging = null, look: Look = null) -> void:
 	var b := _colonist_body(heads, scale)
 	var j := _skeleton(b, pose, foot, yaw)
+	if look == null:
+		look = Look.new()
 	var ink := m.ink
 	m.ink = FIGURE_INK
 	_rig_none(m, rigging)
-	_helmet(m, j.neck, b)
-	_suit_torso(m, j.waist, b)
+	_helmet(m, j.neck, b, look)
+	_suit_torso(m, j.waist, b, look)
 	for s: int in 2:
 		_rig_upper_arm(m, rigging, s)
 		_suit_upper_arm(m, j.shoulders[s], b)
@@ -466,8 +478,9 @@ static func _shell(m: LowPolyMesh, xf: Transform3D, centre: Vector3, radius: flo
 # --- The colonist's segments -------------------------------------------------------
 
 ## The helmet on the neck joint `xf`: a ring collar, the round helmet sitting on it, a dark curved
-## visor across its front with a cyan glint, and an orange stripe over its crown front to back.
-static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
+## visor across its front with a cyan glint, and an orange stripe over its crown front to back
+## (the helmet and the stripe in `look`'s paint).
+static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
 	var k := b.k
 	var r := b.head * 0.5
 	m.lathe(PackedVector2Array([
@@ -477,20 +490,21 @@ static func _helmet(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 	var centre := Vector3(0, b.head * 0.925 - r, 0)
 	var ink := m.ink
 	m.ink = FIGURE_INK_MASS
-	m.orb(r, 16, 6, xf * centre, Parts.HULL_LIGHT_ROUND, _rot(xf))
+	m.orb(r, 16, 6, xf * centre, look.helmet, _rot(xf))
 	m.ink = ink
 	_shell(m, xf, centre, r * 1.03, r * 0.08, -32.0, 26.0, 38.0, 142.0, VISOR, 2)
 	_shell(m, xf, centre, r * 1.045, r * 0.02, 12.0, 19.0, 62.0, 98.0, VISOR_GLINT, 1)
 	# The stripe: a band round the helmet's X axis, from the nape over the crown to the visor's top.
 	var half := 0.024 * k
-	m.tube(r * 0.9, r * 1.025, half * 2.0, 12, xf * (centre + Vector3(half, 0, 0)), ARMY_SMALL,
+	m.tube(r * 0.9, r * 1.025, half * 2.0, 12, xf * (centre + Vector3(half, 0, 0)), look.crest,
 		_rot(xf, Vector3(0, 0, 90)), -115.0, 46.0)
 
 
 ## The torso on the waist joint `xf`: the suit broad at the chest, in at the waist and out again
 ## at the hips, a gunmetal belt, the orange chest plate with a glowing lamp, orange shoulder pads
-## over the arm joints, and the backpack with its gunmetal tank, capped orange at both ends.
-static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
+## over the arm joints (in `look`'s paint), and the backpack with its gunmetal tank, capped orange at
+## both ends.
+static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) -> void:
 	var k := b.k
 	var top := b.neck_y - 0.015 * k
 	var ink := m.ink
@@ -511,7 +525,7 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 	]), 16, xf.origin, ARMY_SMALL, _rot(xf), 45.0, 135.0)
 	m.orb(0.024 * k, 8, 3, xf * Vector3(0.036 * k, top * 0.66, 0.104 * k), LAMP_SMALL, _rot(xf))
 	for side: float in SIDES:
-		m.dome(0.066 * k, 0.056 * k, 12, 2, xf * Vector3(side * b.shoulder_x, b.shoulder_y + 0.008 * k, 0), ARMY_SMALL,
+		m.dome(0.066 * k, 0.056 * k, 12, 2, xf * Vector3(side * b.shoulder_x, b.shoulder_y + 0.008 * k, 0), look.pads,
 			_rot(xf, Vector3(0, 0, -side * 28.0)))
 	var pack := Vector3(0, top * 0.36, -0.1 * k)
 	m.ink = FIGURE_INK_MASS
