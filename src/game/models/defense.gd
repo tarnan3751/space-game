@@ -92,11 +92,12 @@ static var SWIRL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ANTIMATTER,
 	Surf.UNLIT | Surf.FLOW | Surf.FLOW_U, false, true, 0.62)
 static var EMP_CORE := _glow(MaterialKit.HAZARD, Surf.PULSE | Surf.BOB)
 static var EMP_BLINK := _glow(MaterialKit.HAZARD, Surf.BLINK)
+static var EMP_COIL := _glow(MaterialKit.HAZARD)
 static var EMP_ARC := Parts.spark(MaterialKit.HAZARD.lightened(0.3))
 static var ION_PULSE := _glow(MaterialKit.ENERGY, Surf.PULSE)
 static var ION_BLINK := _glow(MaterialKit.ENERGY, Surf.BLINK)
 ## The railgun's strip, its current racing to the muzzle.
-static var RAIL_CURRENT := Parts.current(MaterialKit.ENERGY, 0.95)
+static var RAIL_CURRENT := Parts.current(MaterialKit.ENERGY, 0.62)
 ## The ion beam's tripod conduits: a dimmer current, so the tripod still reads dark.
 static var CONDUIT := Parts.current(MaterialKit.ENERGY.darkened(0.35), 0.8)
 ## The orbital cannon's bore, its bands rippling out.
@@ -185,8 +186,9 @@ const MORTAR_LOADER_CLEAR := 0.4
 ## that its boom and canister clear the chamber's swirl, its band and the pool through the arm's swing:
 ## 1.15 out at 100 degrees (Parts.around).
 const MORTAR_REACH := Vector3(-0.19970, 0, 1.13253)
-## How far (degrees) the mortar's gun scans either way.
-const MORTAR_SCAN := 10.0
+## How far (degrees) the mortar's gun scans either way: enough to read at the play camera, its cheeks
+## clear of the chamber's bubbles.
+const MORTAR_SCAN := 12.0
 ## The L8 ammunition rack on the near corner: an octagonal pedestal level with the plinth's top,
 ## where the loader arm stands, its distance out and its radius; the plasma canisters racked
 ## beside the arm on the camera's side, their distance from the arm, radius and height.
@@ -290,6 +292,9 @@ const RAIL_BACK := 0.55
 ## The railgun's rails' length to L3, by level, and from L4.
 const RAIL_LENGTHS := [2.0, 2.2, 2.4]
 const RAIL_LENGTH := 2.55
+## How far (degrees) the railgun's yoke scans either way at rest, its rails' tips staying within the
+## extent.
+const RAIL_SCAN := 15.0
 ## The ion beam's lens housing's radius, and from L3 its cowl's.
 const ION_HOUSING := 0.39
 const ION_COWL := 0.47
@@ -516,7 +521,10 @@ static func build_missile_battery(p: Parts, level: int) -> void:
 	var heading := Vector3(0, yaw, 0)
 	var aim := Vector3(-32, yaw, 0)
 	# The launcher scans on the deck: its arms, the pods and their tubes, built about the deck's centre.
-	var launcher := p.moving(Vector3(0, deck, 0), Motion.swing(Vector3.UP, 15.0, 7.0))
+	# It scans 25 degrees either way over 7 s to L5; the wider launcher from L6, at the extent's edge,
+	# 15 over a brisker 4 s.
+	var launcher := p.moving(Vector3(0, deck, 0), Motion.swing(Vector3.UP, 25.0, 7.0) if level < 6 else Motion.swing(Vector3.UP,
+		15.0, 4.0))
 	var trunnion := Vector3(0, 0.62 if level < 6 else MISSILE_TRUNNION, 0)
 	# The launcher pitches as a whole about its trunnion, raising its tubes at an aircraft.
 	launcher.socket("trunnion", trunnion, Vector3.UP)
@@ -688,7 +696,7 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 	# the mortar's axis, the pivot at the origin so it is built in the model's space; it scans slowly
 	# and aims in battle (BuildingView), its muzzle socket at the bore's mouth. The round chamber
 	# turns in place, so it stays on the body with its cage, bubbles and tongues facing the camera.
-	var gun := p.moving(Vector3.ZERO, Motion.swing(Vector3.UP, MORTAR_SCAN, 9.0))
+	var gun := p.moving(Vector3.ZERO, Motion.swing(Vector3.UP, MORTAR_SCAN, 6.0))
 	m.orb(chamber, 16, 6, breech, PLASMA_PULSE)
 	var band := GOLD if p.tier >= Parts.Tier.GOLD else Parts.GUNMETAL
 	Parts.torus(m, chamber + 0.01, 0.045, 20, 10, breech - Vector3(0, 0.045, 0), band)
@@ -972,7 +980,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	# back, one moving part built about the drum's centre. It scans slowly and aims in battle
 	# (BuildingView), each shot kicking it back along its barrels; a muzzle socket at every barrel's
 	# end, the sides in turn.
-	var head := p.moving(centre, Motion.swing(Vector3.UP, 15.0, 9.0))
+	var head := p.moving(centre, Motion.swing(Vector3.UP, 25.0, 7.0))
 	# The carriage: red to the Gold tier, between cream armour packs; the tier's plate above, between
 	# red ones.
 	head.box_chamfered(Vector3(0.66, 0.54, 0.8), 0.07, Vector3(0, 0.1, 0), _by_tier(p.tier, ARMOUR, Parts.CHROME, Parts.OBSIDIAN),
@@ -1407,6 +1415,10 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 	m.box_chamfered(Vector3(0.74, 0.16, 0.04), 0.01, Vector3(0, top + 0.16, 0.45), VENT)
 	var neck := top + 1.06 + rise
 	Parts.drum(m, 0.28, 0.12, 0.04, 16, Vector3(0, neck, 0), SHELL_MID)
+	# A pair of fat coil rings round the neck under the lantern, wider than the cage, glowing steady
+	# yellow: the pulse's emitter.
+	for k: int in 2:
+		Parts.torus(m, 0.6, 0.055, 20, 6, Vector3(0, neck - 0.02 + 0.12 * k, 0), EMP_COIL)
 	var cage := Vector3(0, neck + 0.12, 0)
 	Parts.drum(m, 0.46, 0.08, 0.02, 16, cage, Parts.GUNMETAL)
 	# The core is 0.34 from L1, as big as the cage's bars (at 0.4) let it be and still show round it.
@@ -1502,10 +1514,10 @@ static func build_railgun(p: Parts, level: int) -> void:
 	m.ring(0.35, 0.385, band, 24, foot + Vector3(0, lift - 0.04 - band, 0), glow)
 	# The yoke turns on the mount: two cheeks standing on its top either side of the housing, with
 	# their trunnion caps, one moving part about the mount's axis (its pivot on the ground under it,
-	# so it is built in the model's space less that), holding still until it aims in battle
-	# (BuildingView).
+	# so it is built in the model's space less that), scanning RAIL_SCAN either way over 8 s until it
+	# aims in battle (BuildingView).
 	var axis := Vector3(foot.x, 0, foot.z)
-	var yoke := p.moving(axis, Motion.swing(Vector3.UP, 0.0, 1.0))
+	var yoke := p.moving(axis, Motion.swing(Vector3.UP, RAIL_SCAN, 8.0))
 	# The mount's top over its axis, in the yoke's space, and the trunnion over it.
 	var top_y := Vector3(0, deck.y, 0)
 	var trunnion := top_y + Vector3(0, RAIL_TRUNNION, 0)
@@ -1630,7 +1642,7 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 	# about the tripod's axis (its pivot at the origin, so it is built in the model's space). It
 	# scans slowly and aims in battle (BuildingView), its muzzle socket at the lens; the focusing
 	# rings ride it.
-	var gun := p.moving(Vector3.ZERO, Motion.swing(Vector3.UP, 15.0, 9.0))
+	var gun := p.moving(Vector3.ZERO, Motion.swing(Vector3.UP, 20.0, 7.0))
 	var housing := head - LowPolyMesh.turn(Vector3(0, 0.2, 0), aim)
 	# The housing behind the lens: gold at the Gold tier, a part of gold rather than a line.
 	var shell := Parts.GOLD_ROUND if p.tier == Parts.Tier.GOLD else _by_tier(p.tier, SHELL, Parts.CHROME_ROUND,
@@ -1744,7 +1756,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	# what it carries; in battle it pitches by its target's range in place of that swing, its muzzle
 	# socket at the bore. The block's foot sits 0.3 down in the deck and the elevation slides it a
 	# further 0.06 through the deck's top, between the cheeks, which hide where it meets the deck.
-	var gun := p.riding(mount, trunnion, Motion.swing(LowPolyMesh.turn(Vector3.RIGHT, heading), 4.0, 9.0))
+	var gun := p.riding(mount, trunnion, Motion.swing(LowPolyMesh.turn(Vector3.RIGHT, heading), 8.0, 6.0))
 	gun.box_chamfered(Vector3(0.96, 0.95, 0.96), 0.08, LowPolyMesh.turn(Vector3(0, -0.45, 0), aim),
 		_by_tier(p.tier, Parts.HULL_LIGHT, Parts.CHROME, Parts.OBSIDIAN), aim)
 	var length := 1.2 + 0.15 * level if level < 3 else float(ORBITAL_LENGTHS[level - 3])
