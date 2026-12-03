@@ -57,6 +57,10 @@ const SPREAD := 32768
 ## grow round it), and drifts its own way, turned by its phase, fanning out at the top
 ## (Parts.puffs).
 const SWELL := 65536
+## A lightning arc's ribbon (LowPolyMesh.ribbon, Parts.arc): with LIGHTNING, its shake is keyed on
+## its texture V, the length along the arc, so the ribbons' corners shake together, and it is
+## whitened towards its middle across U. Set by ribbon(), never by a Surf.
+const RIBBON := 131072
 ## The flags whose parts are never outlined, whatever `outline` says.
 const NO_OUTLINE := FLICKER | JITTER | HOLO
 

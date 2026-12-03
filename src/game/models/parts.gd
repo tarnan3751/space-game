@@ -349,8 +349,12 @@ static func dish_post(m: LowPolyMesh, foot: Vector3, height: float, surface: Sur
 
 # --- Effects shared by the model files (docs/reference/art-style.md, **Animation**) ----
 
-## A crackling arc's radius: its segments are three-sided tubes about 0.03 across.
-const ARC_RADIUS := 0.02
+## A crackling arc's half width at its root (`from`) and at its tip (`to`), as the camera sees it:
+## 0.1 across at the root, about 3 px at the play camera (IsoCamera.START_ZOOM_SIZE).
+const ARC_RADIUS := 0.05
+const ARC_TIP_RADIUS := 0.022
+## How much further than asked an arc's corners kink, so its zigzag survives the width.
+const ARC_KINK := 1.5
 
 ## Smoke puffs: pale hologram smoke, a third of the way from the hull's cream to white so it parts from the
 ## violet ground, rising, swelling and fading; HULL_MID is too faint against the ground.
@@ -382,23 +386,42 @@ static func on_sphere(radius: float, at: Vector2) -> Vector3:
 	return around(radius * cos(elevation), at.x, radius * sin(elevation))
 
 
-## A crackling arc from `from` to `to`: `segments` thin three-sided tubes, the corners between
-## them kinked `kink` to either side of the straight line in turn, so JITTER has corners to
-## shake. Built for a spark() surface, which is never outlined; give each arc its own phase of
-## it, so the arcs flicker apart.
+## A crackling arc from `from` to `to`, a bolt tapering from ARC_RADIUS at its root to
+## ARC_TIP_RADIUS at its tip: `segments` straight runs, the corners between them kinked `kink`
+## times ARC_KINK to either side of the straight line in turn, so JITTER has corners to shake.
+## Drawn as two flat ribbons crossed along it, each turned 45 degrees from facing the camera
+## (IsoCamera's fixed angle), so from the camera, or from a quarter turn round, it shows its whole
+## width; across each the toon shader whitens it to a white-hot core (LIGHTNING), and its shake
+## is keyed on the length along it, so the ribbons' corners shake together. Built for a spark()
+## surface, which is never outlined; give each arc its own phase of it, so the arcs flicker apart.
 static func arc(m: LowPolyMesh, from: Vector3, to: Vector3, segments: int, kink: float, surface: Surf) -> void:
 	var along := (to - from).normalized()
 	var side := along.cross(Vector3.UP)
 	if side.length() < 0.1:
 		side = along.cross(Vector3.RIGHT)
 	side = side.normalized()
-	var last := from
+	var points := PackedVector3Array([from])
 	for k: int in range(1, segments + 1):
 		var point := from.lerp(to, float(k) / segments)
 		if k < segments:
-			point += side * kink * (1.0 if k % 2 == 1 else -1.0)
-		pipe(m, last, point, ARC_RADIUS, surface, 3, false)
-		last = point
+			point += side * kink * ARC_KINK * (1.0 if k % 2 == 1 else -1.0)
+		points.append(point)
+	var view := Basis.from_euler(Vector3(deg_to_rad(IsoCamera.PITCH_DEG), deg_to_rad(IsoCamera.YAW_DEG), 0.0)).z
+	var widths := PackedFloat32Array()
+	var first := PackedVector3Array()
+	var second := PackedVector3Array()
+	for k: int in points.size():
+		var tangent := (points[mini(k + 1, segments)] - points[maxi(k - 1, 0)]).normalized()
+		var toward := view - tangent * view.dot(tangent)
+		if toward.length() < 0.01:
+			toward = side
+		toward = toward.normalized()
+		var flat := tangent.cross(toward).normalized()
+		first.append((flat + toward).normalized())
+		second.append((flat - toward).normalized())
+		widths.append(2.0 * lerpf(ARC_RADIUS, ARC_TIP_RADIUS, float(k) / segments) / cos(PI * 0.25))
+	m.ribbon(points, first, widths, view, surface)
+	m.ribbon(points, second, widths, view, surface)
 
 
 ## A seam up a dome of `radius` and `height` standing on `pos`, at `degrees` round it: a chain of

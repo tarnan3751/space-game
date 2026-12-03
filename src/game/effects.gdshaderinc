@@ -38,6 +38,7 @@ const int FLAG_RIG = 8192;
 const int FLAG_MARCH = 16384;
 const int FLAG_SPREAD = 32768;
 const int FLAG_SWELL = 65536;
+const int FLAG_RIBBON = 131072;
 
 // PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and towards
 // the top of the swell up to PULSE_WHITE of white is mixed in, so the trough stays the part's own
@@ -64,10 +65,16 @@ const float JITTER_RATE = 20.0;
 const float JITTER_REACH = 0.04;
 // LIGHTNING: with FLICKER and JITTER, a lightning arc's slower crackle, the same on every arc: a
 // new on/off draw LIGHTNING_FLICKER_RATE times a second, on LIGHTNING_ON of the time, and a new
-// shake LIGHTNING_JITTER_RATE times a second.
+// shake LIGHTNING_JITTER_RATE times a second. On an arc's ribbons (RIBBON, LowPolyMesh.ribbon, which
+// only Parts.arc makes) the shake is keyed on the texture V (the length along the arc) and the
+// phase, not on the vertex, so every vertex at one corner of the arc moves together and its
+// ribbons never part, and across them (U, 0 to 1) the toon shader whitens it towards the middle by
+// up to LIGHTNING_CORE: a white-hot core in a sheath of its colour. Any other lightning part (a
+// battle's bolt of pipes, weld sparks) shakes by its vertices' positions as JITTER does.
 const float LIGHTNING_FLICKER_RATE = 7.0;
 const float LIGHTNING_ON = 0.6;
 const float LIGHTNING_JITTER_RATE = 5.0;
+const float LIGHTNING_CORE = 0.85;
 // RISE: a climb of RISE_HEIGHT along world Y over RISE_PERIOD seconds from the part's phase, eased
 // out (fast off the mouth, slowing at the top), drifting RISE_DRIFT world units sideways along a
 // straight line by the top, then a restart (holo.gdshader fades it in at the start and out by the
@@ -433,9 +440,10 @@ float rise_progress(float clock, float phase) {
 // RISE climbs it and drifts it in world space (with SWELL also pushing it out along its `normal`),
 // JITTER shakes it, and FLICKER collapses the whole part to the origin while it is off, so it
 // draws nothing (a discard would cost every fragment of the shared material its early depth
-// test); LIGHTNING slows FLICKER and JITTER to the lightning rates. `model` turns only about axes
-// and scales uniformly, so its inverse is its transpose over the scale squared.
-vec3 effect_vertex(vec3 vertex, vec3 normal, int flags, float phase, mat4 model, float clock) {
+// test); LIGHTNING slows FLICKER and JITTER to the lightning rates, and on a RIBBON keys the shake
+// on `tex_v`, the vertex's texture V. `model` turns only about axes and scales uniformly, so its inverse is
+// its transpose over the scale squared.
+vec3 effect_vertex(vec3 vertex, vec3 normal, float tex_v, int flags, float phase, mat4 model, float clock) {
 	bool lightning = has_flag(flags, FLAG_LIGHTNING);
 	float flicker_rate = lightning ? LIGHTNING_FLICKER_RATE : FLICKER_RATE;
 	float flicker_on = lightning ? LIGHTNING_ON : FLICKER_ON;
@@ -461,7 +469,9 @@ vec3 effect_vertex(vec3 vertex, vec3 normal, int flags, float phase, mat4 model,
 		moved += transpose(mat3(model)) * (vec3(0.0, climb * RISE_HEIGHT, 0.0) + drift) / scale_sq;
 	}
 	if (has_flag(flags, FLAG_JITTER)) {
-		vec3 cell = floor(vertex * 1000.0) + floor(clock * (lightning ? LIGHTNING_JITTER_RATE : JITTER_RATE));
+		float step = floor(clock * (lightning ? LIGHTNING_JITTER_RATE : JITTER_RATE));
+		vec3 cell = has_flag(flags, FLAG_RIBBON) ? vec3(round(tex_v * 1000.0), phase * 97.0, step)
+			: floor(vertex * 1000.0) + step;
 		vec3 shake = vec3(effect_hash(cell), effect_hash(cell + 17.0), effect_hash(cell + 41.0)) * 2.0 - 1.0;
 		moved += shake * JITTER_REACH;
 	}
@@ -495,10 +505,10 @@ vec2 effect_uv(vec2 uv, int flags, float phase, float clock) {
 }
 
 // A MOVE vertex `v` and its normal `n` moved at `time` (move_clock), its effects at `clock`: in its
-// own space its FLICKER and JITTER, then turned
+// own space its FLICKER and JITTER (keyed on `tex_v`, its texture V, on a RIBBON), then turned
 // about the axis through the pivot as Godot's Basis(axis, angle) turns (SPIN, SWING; the normal
 // too) or slid along it (SLIDE).
-void effect_move(int flags, vec4 c0, vec4 c3, float time, float clock, float phase, inout vec3 v,
+void effect_move(int flags, vec4 c0, vec4 c3, float time, float clock, float phase, float tex_v, inout vec3 v,
 		inout vec3 n) {
 	if (!has_flag(flags, FLAG_MOVE)) {
 		return;
@@ -507,7 +517,7 @@ void effect_move(int flags, vec4 c0, vec4 c3, float time, float clock, float pha
 	float move_phase = c0.w - 2.0 * float(code);
 	int kind = code / 4;
 	int easing = code - kind * 4;
-	vec3 local = effect_vertex(v - c0.xyz, n, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING), phase,
+	vec3 local = effect_vertex(v - c0.xyz, n, tex_v, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING | FLAG_RIBBON), phase,
 		mat4(1.0), clock);
 	float wave = move_wave(easing, fract(time / c3.w + move_phase));
 	float magnitude = length(c3.xyz);

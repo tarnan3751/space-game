@@ -36,10 +36,10 @@ void vertex() {
 	vec3 normal = NORMAL;
 	float clock = effect_clock(flags, MODEL_MATRIX);
 	vec3 rigged = VERTEX;
-	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, rigged, normal);
+	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, UV.y, rigged, normal);
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, rigged, normal);
 	vec3 spun = effect_gait(rigged, INSTANCE_CUSTOM);
-	vec3 moved = effect_vertex(spun, normal, move_after_flags(flags), phase, MODEL_MATRIX, clock);
+	vec3 moved = effect_vertex(spun, normal, UV.y, move_after_flags(flags), phase, MODEL_MATRIX, clock);
 	vec3 pushed = moved + normalize(normal) * width / scale;
 	pushed.y = max(pushed.y, min(moved.y, -MODEL_MATRIX[3][1] / scale));
 	VERTEX = pushed;

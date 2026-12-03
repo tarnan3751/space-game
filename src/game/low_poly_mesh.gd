@@ -565,6 +565,37 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, surf: Surf) -> void:
 			normal, surf, false)
 
 
+## A flat strip through `points`, `widths[i]` across at point i, spread along `across[i]` (a unit
+## vector at right angles to the strip): a quad from each point to the next, its U from 0 on the
+## -across edge to 1 on the +across one, its V the length along the strip times the surface's
+## uv_scale, so every vertex at one point shares its V; each quad wound to face `facing`; every
+## vertex flagged Surf.RIBBON, so the shaders key a LIGHTNING ribbon's shake on V and whiten it
+## across U. A lightning arc's ribbons (Parts.arc). Flat shaded.
+func ribbon(points: PackedVector3Array, across: PackedVector3Array, widths: PackedFloat32Array, facing: Vector3,
+		surf: Surf) -> void:
+	var start := _vertices.size()
+	var own := flags
+	flags |= Surf.RIBBON
+	var length := 0.0
+	for i: int in points.size() - 1:
+		var v0 := -length * surf.uv_scale
+		length += points[i].distance_to(points[i + 1])
+		var v1 := -length * surf.uv_scale
+		var a0 := points[i] - across[i] * widths[i] * 0.5
+		var a1 := points[i] + across[i] * widths[i] * 0.5
+		var b0 := points[i + 1] - across[i + 1] * widths[i + 1] * 0.5
+		var b1 := points[i + 1] + across[i + 1] * widths[i + 1] * 0.5
+		var normal := (a1 - a0).cross(b0 - a0)
+		if normal.dot(facing) < 0.0:
+			_tri(a0, b0, a1, Vector2(0, v0), Vector2(0, v1), Vector2(1, v0), surf, true)
+			_tri(a1, b0, b1, Vector2(1, v0), Vector2(0, v1), Vector2(1, v1), surf, true)
+		else:
+			_tri(a0, a1, b0, Vector2(0, v0), Vector2(1, v0), Vector2(0, v1), surf, true)
+			_tri(a1, b1, b0, Vector2(1, v0), Vector2(1, v1), Vector2(0, v1), surf, true)
+	flags = own
+	_finish(start, surf)
+
+
 ## A flat convex face; corners counter-clockwise seen from the front.
 func polygon(corners: PackedVector3Array, surf: Surf) -> void:
 	var start := _vertices.size()

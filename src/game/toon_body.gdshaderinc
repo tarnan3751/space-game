@@ -13,7 +13,8 @@
 // The surface flags in UV2.y animate a part from anim_time, offset by its phase in COLOR.a
 // (effects.gdshaderinc), on the instance's clock (a building's own, SPREAD): the vertex moves
 // (MOVE, RIG, BOB, RISE, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the colour,
-// emission included, brightens and dims (PULSE, BLINK).
+// emission included, brightens and dims (PULSE, BLINK); a lightning arc whitens towards the middle
+// of its ribbons (LIGHTNING with RIBBON).
 
 #include "res://src/game/toon_common.gdshaderinc"
 
@@ -30,9 +31,9 @@ void vertex() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
 	clock = effect_clock(flags, MODEL_MATRIX);
-	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, VERTEX, NORMAL);
+	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, UV.y, VERTEX, NORMAL);
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, VERTEX, NORMAL);
-	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, move_after_flags(flags), phase,
+	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
 	if (rival > 0.5) {
@@ -45,6 +46,10 @@ void fragment() {
 	float phase = surf_phase(COLOR);
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
 	vec3 albedo = effect_colour(mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a), flags, phase, clock);
+	if (has_flag(flags, FLAG_LIGHTNING) && has_flag(flags, FLAG_RIBBON)) {
+		float middle = 1.0 - abs(2.0 * UV.x - 1.0);
+		albedo = mix(albedo, vec3(1.0), LIGHTNING_CORE * middle * middle);
+	}
 	albedo = mix(albedo, vec3(1.0), hit_flash * FLASH_WHITE);
 	if (is_unlit(UV2)) {
 		ALBEDO = vec3(0.0);
