@@ -20,10 +20,18 @@ extends HarnessScenario
 ## - "rows-24": the five rows at camera size 24, the gameplay view: each unit's silhouette, and the
 ##   tiers side by side.
 ## - "<tier>-10-1", "<tier>-10-2": each tier's row alone at size 10, in two halves.
-## - "<type>-base-4", "<type>-crown-4": each unit alone at size 4 at Base and at Crown (under the
-##   camera's own closest zoom, set directly): the forms, the paint and the pilots.
-## - "backs-10-1", "backs-10-2": the Base row alone at size 10 in two halves, every unit turned 180
-##   degrees.
+## - "<type>-<tier>-4": each unit alone at size 4 at every tier (under the camera's own closest
+##   zoom, set directly): the forms, the paint and the pilots. A unit too tall to stand clear of the
+##   HUD's rows at size 4 (the titan) is shot at the size that fits it (CLOSE_FIT), named for it.
+## - "lamps-lit-<type>-<tier>": the breacher, the siege walker and the titan at Base and at Crown,
+##   close, at a fixed clock in their lamps' BLINK on phase (LIT_CLOCK), so a lamp's lit colour
+##   shows.
+## - "backs-<tier>-10-1", "backs-<tier>-10-2": each tier's row alone at size 10 in two halves,
+##   every unit turned 180 degrees: the view of an attacker, which mostly faces away from the
+##   camera.
+## - "far-<tier>-20", "far-<tier>-44": the far versions (UnitModels.meshes with `far`, what the
+##   battle draws from camera size 20 out) of the Base and the Crown row on the bare field, without
+##   their pads, at size 20 and at the widest zoom.
 
 ## Body and moving parts' triangles a unit may have (a study value; step 5 fixes the real one).
 const BUDGETS := {
@@ -61,13 +69,21 @@ const ROW_DEPTH := 4.2
 const ACADEMY_GAP := 2.4
 ## Degrees the units are turned from facing the camera: a three-quarter view.
 const TURN := 25.0
+## The close-ups' camera size, and the share of it a unit's height takes at most, so a taller one is
+## shot wider (its height over CLOSE_FIT): at size 4 the titan's 2.5 reached the HUD's DEV row.
+const CLOSE_SIZE := 4.0
+const CLOSE_FIT := 0.5
+## A clock (seconds) in a phase-0 BLINK's on phase (effects.gdshaderinc: lit 0.2 s of every 1.2 s).
+const LIT_CLOCK := 0.05
+## The tiers whose far versions are shot.
+const FAR_TIERS: Array[int] = [Parts.Tier.BASE, Parts.Tier.CROWN]
 ## The least space, in pixels, between a shot's units and the screen's left edge.
 const EDGE := 8.0
 const SETTLE_SECONDS := 0.5
 const SETTLE_FRAMES := 10
 
 var _row_nodes: Array[Node3D] = []
-## The units per tier row, Base first, in the catalog's order.
+## The units per tier row, Base first, in the catalog's order, then the far rows (FAR_TIERS).
 var _rows: Array[Array] = []
 ## Every unit node and its model-space bounds (_check_unit), for the HUD check.
 var _units: Array[Node3D] = []
@@ -135,6 +151,23 @@ func run(main: MainScript) -> void:
 		academy.position = across * (along + ACADEMY_GAP - GAP) + down * back
 		row_node.add_child(academy)
 		_rows.append(row)
+	# The far rows: each a copy of its tier's row built from the far meshes, on the bare field.
+	for tier: int in FAR_TIERS:
+		var far_node := Node3D.new()
+		root.add_child(far_node)
+		_row_nodes.append(far_node)
+		var far_row: Array[Node3D] = []
+		var near: Array = _rows[tier]
+		for k: int in types.size():
+			var unit := BuildingModels.assemble(UnitModels.meshes(types[k], tier, true))
+			var twin := near[k] as Node3D
+			unit.transform = twin.transform
+			far_node.add_child(unit)
+			far_row.append(unit)
+			_bounds.append(_bounds[_units.find(twin)])
+			_units.append(unit)
+			_labels.append("%s at %s, far" % [types[k], _tier_name(tier)])
+		_rows.append(far_row)
 
 	var update := _update_movers
 	main.get_tree().process_frame.connect(update)
@@ -142,23 +175,45 @@ func run(main: MainScript) -> void:
 	await _shot(main, 24.0, middle, "rows-24")
 	# The small units first, the four big machines in the second half: about as wide on the screen.
 	var half := types.size() - 4
-	for r: int in _rows.size():
+	for r: int in tiers.size():
 		for part: int in 2:
 			_show(r, _half(_rows[r], part, half))
 			await _shot(main, 10.0, _half_middle(_rows[r], part, half), "%s-10-%d" % [_tier_name(r), part + 1])
-	for r: int in [Parts.Tier.BASE, Parts.Tier.CROWN]:
+	for r: int in tiers.size():
 		var row: Array = _rows[r]
 		for k: int in types.size():
 			var size: Array = SIZES.get(types[k], [0.8, 0.0, 0.0, 0.0])
 			var high := maxf(size[0], 0.6) * 0.5 + float(size[3])
+			var close := maxf(CLOSE_SIZE, float(size[0]) / CLOSE_FIT)
 			_show(r, [row[k]])
-			await _shot(main, 4.0, (row[k] as Node3D).position + Vector3(0, high, 0), "%s-%s-4" % [types[k], _tier_name(r)])
-	var base_row: Array = _rows[Parts.Tier.BASE]
-	for unit: Node3D in base_row:
-		unit.rotation.y += PI
-	for part: int in 2:
-		_show(Parts.Tier.BASE, _half(base_row, part, half))
-		await _shot(main, 10.0, _half_middle(base_row, part, half), "backs-10-%d" % (part + 1))
+			await _shot(main, close, (row[k] as Node3D).position + Vector3(0, high, 0), "%s-%s-%d" % [types[k], _tier_name(r),
+				roundi(close)])
+	# The lamps lit: the breacher's fuse, the walker's and the titan's mast lamps, at Base and Crown.
+	fix_clock(LIT_CLOCK)
+	for r: int in [Parts.Tier.BASE, Parts.Tier.CROWN]:
+		for k: int in types.size():
+			if not types[k] in ["breacher", "siege_walker", "titan"]:
+				continue
+			var lamp_unit := (_rows[r] as Array)[k] as Node3D
+			var size: Array = SIZES.get(types[k], [0.8, 0.0, 0.0, 0.0])
+			var close := maxf(CLOSE_SIZE, float(size[0]) / CLOSE_FIT)
+			_show(r, [lamp_unit])
+			await _shot(main, close, lamp_unit.position + Vector3(0, float(size[0]) * 0.5, 0), "lamps-lit-%s-%s" % [types[k],
+				_tier_name(r)])
+	release_clock()
+	for r: int in tiers.size():
+		var turned: Array = _rows[r]
+		for unit: Node3D in turned:
+			unit.rotation.y += PI
+		for part: int in 2:
+			_show(r, _half(turned, part, half))
+			await _shot(main, 10.0, _half_middle(turned, part, half), "backs-%s-10-%d" % [_tier_name(r), part + 1])
+	for f: int in FAR_TIERS.size():
+		var r := tiers.size() + f
+		_show(r, _rows[r])
+		var far_middle := _half_middle(_rows[r], 0, _rows[r].size())
+		for size: float in [20.0, 44.0]:
+			await _shot(main, size, far_middle, "far-%s-%d" % [_tier_name(FAR_TIERS[f]), roundi(size)])
 	main.get_tree().process_frame.disconnect(update)
 	root.queue_free()
 

@@ -553,9 +553,16 @@ that the first unit comes within 8 px of the screen's left edge), and checks in 
 modes that every unit showing is on the screen and clear of the HUD's Build, Template base and Reset
 base buttons. Rendered, it shoots the five rows at camera size 24 (the silhouettes and the tiers
 side by side), each tier's row alone at size 10 in two halves (the seven smaller units, then the
-four big machines), each unit alone at size 4 at Base and at Crown (set directly, under the
-camera's closest zoom), and the Base row at size 10 in two halves with every unit turned 180
-degrees.
+four big machines), each unit alone at size 4 at every tier (set directly, under the camera's
+closest zoom; a unit whose height is over half the size, the titan, at the size that fits it,
+5, named for it, so it stands clear of the HUD's DEV row), the breacher, the siege walker and the
+titan at Base and Crown with the clock held in their lamps' BLINK on phase (`lamps-lit-<type>-<tier>`),
+every tier's row at size 10 in two halves with every unit turned 180 degrees (`backs-<tier>-10-N`,
+an attacker's usual view), and the far versions (`UnitModels.meshes(type, tier, true)`, what the
+battle draws from size 20 out) of the Base and the Crown row on the bare field, without pads, at
+size 20 and 44 (`far-<tier>-20`, `-44`). Every shot, the far rows' included, goes through the same
+on-screen and clear-of-the-HUD check. No rival tint is shot: no unit is drawn tinted for a rival
+(the rival colonies field no units).
 
 `scenarios/rig.gd` proves the part rig, sockets and defence aim (`docs/reference/art-style.md`,
 **Rig** and **Sockets**; `docs/reference/battle-view.md`, **Aim and muzzles**) on the ranger and
