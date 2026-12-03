@@ -116,9 +116,9 @@ static func build_jet_trooper(p: Parts) -> void:
 	m.flags = 0
 
 
-## The brawler: the automaton made heavier, crouched low with its guard up: big fists, broad orange
-## shoulder plates edged in the tier's trim and an armoured girdle of the tier's hull round its
-## middle. Rigged: its legs walk (Figures.walk_rig) and its arms counter-swing (Figures.swing_arms),
+## The brawler: the automaton made heavier, crouched low with its guard up: big orange fists, a
+## boxer's yoke of broad shoulder plates (its tier piece) and an armoured girdle of the tier's hull
+## round its middle. Rigged: its legs walk (Figures.walk_rig) and its arms counter-swing (Figures.swing_arms),
 ## and as it attacks its fists punch in turn, the left on even blows (Rig.SHOULDER, ELBOW); the
 ## fists' fronts are its `muzzle` (left) and `muzzle_2` (right) sockets, where its blows land.
 static func build_brawler(p: Parts) -> void:
@@ -138,7 +138,7 @@ static func build_brawler(p: Parts) -> void:
 		_shoulder_plate(m, j.waist, j.shoulders[side].origin, k, Figures.SIDES[side], p.tier)
 		Figures.stamp(m, [rigging.elbows[side], rigging.shoulders[side]])
 		_fist(m, j.wrists[side], k, p.tier)
-		m.socket("muzzle" if side == 0 else "muzzle_2", j.wrists[side] * (Vector3(0, -0.1, 0) * k),
+		m.socket("muzzle" if side == 0 else "muzzle_2", j.wrists[side] * (Vector3(0, -0.12, 0) * k),
 			-j.wrists[side].basis.y.normalized())
 		Figures.stamp(m, [])
 	m.ink = ink
@@ -412,19 +412,20 @@ static func _girdle(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier:
 static func _shoulder_plate(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float,
 		tier: int) -> void:
 	var xf := Transform3D(waist.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(-side * 24.0))),
-		shoulder + waist.basis * Vector3(side * 0.02, 0.03, 0) * k)
-	m.box_chamfered(Vector3(0.16, 0.05, 0.15) * k, 0.03 * k, xf.origin, _plate(tier), UnitModels.euler(xf))
-	m.box_chamfered(Vector3(0.03, 0.058, 0.152) * k, 0.012 * k, xf * (Vector3(side * 0.068, 0, 0) * k),
+		shoulder + waist.basis * Vector3(side * 0.04, 0.035, 0) * k)
+	m.box_chamfered(Vector3(0.22, 0.06, 0.2) * k, 0.03 * k, xf.origin, _plate(tier), UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.03, 0.068, 0.202) * k, 0.012 * k, xf * (Vector3(side * 0.098, 0, 0) * k),
 		UnitModels.trim(tier) if tier == Parts.Tier.BASE else ORANGE_SMALL,
 		UnitModels.euler(xf))
 
 
-## A big fist on the wrist joint `xf`, over the automaton's hand: a gunmetal mitt half again its
-## size, a knuckle band of the tier's trim across it.
+## A big fist on the wrist joint `xf`, over the automaton's hand: an army-orange mitt nearly twice
+## its size at every tier, so the brawler reads as two big fists on the dark field, a knuckle band
+## of the tier's trim across it (gunmetal at Base, where the trim is hull mid).
 static func _fist(m: LowPolyMesh, xf: Transform3D, k: float, tier: int) -> void:
 	var down := UnitModels.euler(xf, Vector3(180, 0, 0))
 	m.lathe(PackedVector2Array([
-		Vector2(0.048 * k, -0.012 * k), Vector2(0.074 * k, 0.03 * k), Vector2(0.066 * k, 0.09 * k), Vector2(0, 0.104 * k),
-	]), 10, xf.origin, Parts.GUNMETAL, down)
-	m.lathe(PackedVector2Array([Vector2(0.077 * k, 0.05 * k), Vector2(0.075 * k, 0.074 * k)]), 10,
-		xf.origin, UnitModels.trim(tier, true), down)
+		Vector2(0.056 * k, -0.014 * k), Vector2(0.088 * k, 0.036 * k), Vector2(0.078 * k, 0.106 * k), Vector2(0, 0.122 * k),
+	]), 10, xf.origin, Figures.ARMY_SMALL, down)
+	m.lathe(PackedVector2Array([Vector2(0.091 * k, 0.058 * k), Vector2(0.089 * k, 0.086 * k)]), 10,
+		xf.origin, Parts.GUNMETAL if tier == Parts.Tier.BASE else UnitModels.trim(tier, true), down)
