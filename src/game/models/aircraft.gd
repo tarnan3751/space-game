@@ -16,6 +16,11 @@ const SKIMMER_HOVER := 0.62
 const GUNSHIP_HOVER := 1.24
 const BOMBER_HOVER := 1.6
 
+## The pilots' scale in the gunship and the bomber, a step over the old 0.4 and 0.44 so a helmet
+## reads at camera size 10.
+const GUNSHIP_PILOT := 0.46
+const BOMBER_PILOT := 0.48
+
 ## The gunship's rotors: radians a second, counter-rotating, the blades' reach and the glow
 ## ring's width at their tips.
 const ROTOR_RATE := 9.0
@@ -119,9 +124,11 @@ static func build_gunship(p: Parts) -> void:
 	m.box_chamfered(Vector3(0.04, 0.22, 0.16), 0.015, Vector3(0, bottom + 0.22, -0.54), ORANGE, Vector3(-12, 0, 0))
 	m.box_chamfered(Vector3(0.36, 0.035, 0.12), 0.012, Vector3(0, bottom + 0.2, -0.54), ORANGE)
 	m.box_chamfered(Vector3(0.86, 0.06, 0.2), 0.025, Vector3(0, bottom + 0.16, -0.02), UnitModels.panel(tier))
-	var seat := UnitModels.seat_under(bottom + 0.24 + UnitModels.canopy_top(0.14, 60.0), 0.4)
-	UnitModels.pilot(m, Vector3(0, seat, 0.38), 0.0, 0.4)
-	UnitModels.canopy(m, UnitModels.pivot(Vector3(0, bottom + 0.24, 0.39)), 0.14, 0.018, 60.0, 10.0, 170.0, tier, 16)
+	var cockpit := UnitModels.pivot(Vector3(0, bottom + 0.24, 0.37))
+	var seat := UnitModels.seat_under(bottom + 0.24 + UnitModels.canopy_top(0.16, 42.0), GUNSHIP_PILOT)
+	UnitModels.pilot(m, Vector3(0, seat, 0.36), 0.0, GUNSHIP_PILOT)
+	UnitModels.canopy(m, cockpit, 0.16, 0.018, 42.0, 25.0, 155.0, tier, 16, 1.8)
+	UnitModels.headrest(m, cockpit, 0.11, 0.12, tier)
 	_chin_gun(m, UnitModels.pivot(Vector3(0, bottom, 0.45)), tier)
 	for side: float in [1.0, -1.0]:
 		var hub := Vector3(side * 0.48, bottom + 0.06, -0.02)
@@ -213,9 +220,11 @@ static func build_bomber(p: Parts) -> void:
 	m.box_chamfered(Vector3(0.045, 0.24, 0.24), 0.015, Vector3(0, axis + 0.12, -0.36), ORANGE, Vector3(-16, 0, 0))
 	_bomb_bay(m, UnitModels.pivot(Vector3(0, axis - BOMBER_BODY, -0.08)), body, tier)
 	var top := axis + BOMBER_BODY * 0.8
-	var seat := UnitModels.seat_under(top + UnitModels.canopy_top(0.12, 60.0), 0.44)
-	UnitModels.pilot(m, Vector3(0, seat, 0.24), 0.0, 0.44)
-	UnitModels.canopy(m, UnitModels.pivot(Vector3(0, top, 0.25)), 0.12, 0.016, 60.0, 10.0, 170.0, tier, 16)
+	var cockpit := UnitModels.pivot(Vector3(0, top, 0.24))
+	var seat := UnitModels.seat_under(top + UnitModels.canopy_top(0.15, 42.0), BOMBER_PILOT)
+	UnitModels.pilot(m, Vector3(0, seat, 0.23), 0.0, BOMBER_PILOT)
+	UnitModels.canopy(m, cockpit, 0.15, 0.016, 42.0, 25.0, 155.0, tier, 16, 1.8)
+	UnitModels.headrest(m, cockpit, 0.1, 0.11, tier)
 	m.rig = Vector4.ZERO
 	m.flags = 0
 

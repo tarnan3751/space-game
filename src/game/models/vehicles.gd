@@ -141,7 +141,8 @@ static func build_siege_walker(p: Parts) -> void:
 	var canopy := UnitModels.pivot(Vector3(0, 1.14, 0.04))
 	m.box_chamfered(Vector3(0.26, 0.08, 0.07), 0.02, Vector3(0, 1.14, 0.13), Parts.GUNMETAL)
 	UnitModels.pilot(m, Vector3(0, UnitModels.seat_under(1.14 + UnitModels.canopy_top(0.22, 60.0), 0.55), 0.03), 0.0, 0.55)
-	UnitModels.canopy(m, canopy, 0.22, 0.02, 60.0, 0.0, 180.0, tier, 16)
+	UnitModels.canopy(m, canopy, 0.22, 0.02, 60.0, 20.0, 160.0, tier, 6, 1.8)
+	UnitModels.headrest(m, canopy, 0.17, 0.2, tier, 6)
 	Parts.mast(m, Vector3(-0.16, 1.26, -0.2), 0.2, 0.035, UnitModels.glow(tier, Surf.BLINK))
 
 
@@ -289,13 +290,17 @@ static func _turret(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 
 ## The hatch on the pivot `xf` (the turret's top): a ring of the tier's trim, the pilot sunk in it
-## (UnitModels.seat_under) so the helmet and shoulders show, and a small windscreen before them.
+## (UnitModels.seat_under) so the helmet and shoulders show, a small windscreen arc before them and
+## the hatch's lid of the tier's trim stood open behind.
 static func _hatch(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	const RADIUS := 0.13
 	m.ring(0.1, RADIUS, 0.03, 12, xf.origin, UnitModels.trim(tier, true), UnitModels.euler(xf))
 	var seat := UnitModels.seat_under(UnitModels.canopy_top(RADIUS, 60.0), 0.5)
 	UnitModels.pilot(m, xf * Vector3(0, seat, 0), 0.0, 0.5)
-	UnitModels.canopy(m, xf, RADIUS, 0.015, 60.0, 0.0, 180.0, tier, 16)
+	UnitModels.canopy(m, xf, RADIUS, 0.015, 60.0, 20.0, 160.0, tier, 16, 1.8)
+	# The hatch's lid, stood open behind the pilot's head.
+	m.lathe(PackedVector2Array([Vector2(RADIUS, 0.0), Vector2(RADIUS, 0.025), Vector2(0.0, 0.025)]), 12,
+		xf * Vector3(0, 0.02, -RADIUS - 0.02), UnitModels.trim(tier, true), UnitModels.euler(xf, Vector3(-75, 0, 0)))
 
 
 # --- The titan ---------------------------------------------------------------------

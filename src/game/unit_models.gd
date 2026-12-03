@@ -297,11 +297,12 @@ static func canopy_top(radius: float, rise: float) -> float:
 ## A canopy on the pivot `xf`: a curved glass windscreen of `radius` and `depth` thick wrapping
 ## the pivot's front (its +Z), rising `rise` degrees from its foot, swept from `from_deg` to
 ## `to_deg` round its +Y (90 dead ahead), in a gunmetal frame: a lip at its foot and a rim along its
-## top edge. Open above and behind, so the pilot seated in it (pilot(), seat_under()) shows over it:
-## the glass is opaque. The frame is gunmetal at every tier, so `_tier` is unused: the tier shows
-## on the machine's deck plate (deck()) instead.
+## top edge, `rim` times the glass's depth thick (a windscreen's arc reads as a cockpit's frame
+## from the camera at about 1.8). Open above and behind, so the pilot seated in it (pilot(),
+## seat_under()) shows over it: the glass is opaque. The frame is gunmetal at every tier, so `_tier`
+## is unused: the tier shows on the machine's deck plate (deck()) instead.
 static func canopy(m: LowPolyMesh, xf: Transform3D, radius: float, depth: float, rise: float, from_deg: float,
-		to_deg: float, _tier: int, sides: int = 24) -> void:
+		to_deg: float, _tier: int, sides: int = 24, rim: float = 1.0) -> void:
 	const STEPS := 3
 	var profile := PackedVector2Array()
 	for i: int in STEPS + 1:
@@ -319,7 +320,17 @@ static func canopy(m: LowPolyMesh, xf: Transform3D, radius: float, depth: float,
 	var top := deg_to_rad(rise)
 	var edge := (radius - depth * 0.5) * cos(top)
 	var height := radius * sin(top)
+	var thick := depth * rim
 	m.lathe(PackedVector2Array([
-		Vector2(edge + depth, height - depth), Vector2(edge + depth, height + depth * 0.8),
-		Vector2(edge - depth, height + depth * 0.8),
+		Vector2(edge + thick, height - thick), Vector2(edge + thick, height + thick * 0.8),
+		Vector2(edge - thick, height + thick * 0.8),
 	]), sides, xf.origin, Parts.GUNMETAL, euler(xf), from_deg - 2.0, to_deg + 2.0)
+
+
+## The seat's back behind a pilot on the pivot `xf` (the canopy's): a collar of the tier's hull
+## `radius` out round the pivot's back half, from its foot up `height`, so the pilot's helmet sits
+## inside a cockpit ring (windscreen before it, collar behind) rather than on a ball of glass.
+static func headrest(m: LowPolyMesh, xf: Transform3D, radius: float, height: float, tier: int, sides: int = 12) -> void:
+	m.lathe(PackedVector2Array([
+		Vector2(radius, 0.0), Vector2(radius, height), Vector2(radius * 0.7, height),
+	]), sides, xf.origin, hull(tier, true), euler(xf), 205.0, 335.0)

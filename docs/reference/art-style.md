@@ -892,15 +892,22 @@ sockets (**Sockets**), which the battle fires its shots from.
   `seat`, its legs left out where the hull hides them, returning its joints for the controls in
   its hands), never another human design. The glass is opaque, so a pilot sits sunk in its
   machine behind its windscreen (`UnitModels.canopy(m, xf, radius, depth, rise, from_deg, to_deg,
-  tier, sides)`: a curved glass shell round the pivot's front rising 60 degrees (the titan's wide
-  one 34), swept 0 to 180 degrees or near it, in a gunmetal frame of a lip at its foot and a rim
-  along its top edge at every tier, open above and behind): `UnitModels.seat_under(top, scale)`
-  puts the seat where the helmet's top stands `SEAT_SHOW` (1.25) helmet radii over the glass's top
-  edge (`canopy_top(radius, rise)` over the pivot), so the helmet and its visor show over the
-  glass and the rest of the pilot is in the hull. The titan and the siege walker have a gunmetal
-  dashboard under the arc. Pilots are 0.6 (the dune runner's open seat, not sunk), 0.55 (the
-  walker), 0.5 (the hover tank, in a hatch), 0.44 (the bomber), 0.42 (the titan's two) and 0.4
-  (the gunship) of the colonist. A see-through hologram canopy would cost a draw a unit.
+  tier, sides, rim)`: a curved glass arc round the pivot's front, in a gunmetal frame of a lip at
+  its foot and a rim along its top edge `rim` times the glass's depth thick, at every tier, open
+  above and behind): `UnitModels.seat_under(top, scale)` puts the seat where the helmet's top
+  stands `SEAT_SHOW` (1.25) helmet radii over the glass's top edge (`canopy_top(radius, rise)` over
+  the pivot), so the helmet and its visor show over the glass and the rest of the pilot is in the
+  hull. Not a ball of glass with a head on it, a cockpit: the windscreens are a front arc of 130 to
+  140 degrees with a thick rim (1.8), and a collar of the tier's hull behind the pilot
+  (`UnitModels.headrest(m, xf, radius, height, tier, sides)`, swept round the pivot's back) holds
+  the helmet inside a ring, varied by machine: the siege walker's a six-sided frame rising 60
+  degrees over its dashboard, with a six-sided collar; the hover tank's a small arc in its hatch
+  ring with the hatch's lid (the tier's trim) stood open behind the head; the gunship's and the
+  bomber's a longer, lower screen rising 42 degrees, with a collar; the titan's its wide arc
+  (34 degrees, swept 28 to 152) over a gunmetal dashboard and two crew, as before. Pilots are 0.6
+  (the dune runner's open seat, not sunk), 0.55 (the walker), 0.5 (the hover tank, in a hatch),
+  0.48 (the bomber), 0.46 (the gunship) and 0.42 (the titan's two) of the colonist. A see-through
+  hologram canopy would cost a draw a unit.
 - **Ink.** Every figure, pilot included, carries the figures' lines (`FIGURE_INK`, and
   `FIGURE_INK_MASS` on its masses: **Figures**), and so does what an infantry unit wears and
   carries, its packs in `FIGURE_INK_MASS` as the backpack; a machine carries the full line.
