@@ -195,7 +195,7 @@ const MORTAR_BALCONY_RADIUS := 0.56
 const MORTAR_RACK := 0.34
 const MORTAR_CANISTER := 0.13
 const MORTAR_CANISTER_HEIGHT := 0.52
-## The flak cannon: the bell mount's height under the head before the 0.12 a level it grows, how
+## The flak cannon: the bell mount's height under the head before the 0.12 a level it grows to L4, how
 ## much higher than the head's top its radar stands, and to L6 its fat barrels' radius and their
 ## muzzle brakes'.
 const FLAK_RISE := 0.65
@@ -921,7 +921,8 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 		Parts.torus(m, 0.3, 0.05, 20, 8, orb + Vector3(0, orb_radius + 0.1, 0), HALO_GOLD)
 
 
-## The head stands high on a bell mount that keeps growing taller every level: to L6 a red
+## The head stands high on a bell mount that grows taller each level to L4, braced by three fat
+## pipes (0.2 across) from the plinth, so it never towers over the orbital cannon: to L6 a red
 ## carriage (the tier's plate from L5) between armour packs, cream to the Gold tier and red above,
 ## with fat barrels angled 50 degrees up, one a side and two a side from L3, each with a muzzle
 ## brake (gold from the Gold tier), and a big radar on a fat mast on the carriage's back. The
@@ -937,7 +938,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.35 if level < 7 else (0.55 if level < 8 else 0.6)
 	var top := _plinth(m, 3, 1.15, plinth, ARMOUR, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
-	var rise := FLAK_RISE + 0.12 * level
+	var rise := FLAK_RISE + 0.12 * mini(level, 4)
 	m.lathe(PackedVector2Array([
 		Vector2(0.62, 0), Vector2(0.62, 0.12), Vector2(0.4, 0.26), Vector2(0.3, rise), Vector2(0, rise),
 	]), 20, Vector3(0, top, 0), _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
@@ -945,7 +946,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 	if level >= 2:
 		for degrees: float in [45.0, 225.0, 315.0]:
 			Parts.pipe_run(m, PackedVector3Array([Parts.around(0.95, degrees, top), Parts.around(0.34, degrees, deck - 0.05)]),
-				0.07, Parts.GUNMETAL)
+				0.1, Parts.GUNMETAL)
 	_crate(m, Parts.around(1.42, 315.0, Parts.PAD_HEIGHT))
 	var yaw := 120.0
 	var heading := Vector3(0, yaw, 0)
@@ -1052,7 +1053,7 @@ static func build_flak_cannon(p: Parts, level: int) -> void:
 ## A glowing ammo belt from a crate's lid `from` over the plinth's edge at `over` to `to` on the
 ## guns: a pipe of `surf` (a current running towards the guns), its ends tucked in.
 static func _belt(m: LowPolyMesh, from: Vector3, over: Vector3, to: Vector3, surf: Surf) -> void:
-	Parts.pipe_run(m, PackedVector3Array([from + Vector3(0, 0.04, 0), over, to]), 0.065, surf, 10)
+	Parts.pipe_run(m, PackedVector3Array([from + Vector3(0, 0.04, 0), over, to]), 0.09, surf, 10)
 
 
 ## The radius of the flak cannon's bell mount, `rise` tall, at height `h` up its neck (from 0.26).
