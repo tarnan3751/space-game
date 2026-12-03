@@ -91,6 +91,17 @@ const TRAIL_STEP := 0.04
 ## A streak's life, a ring flash's, a burst of sparks', a glow decal's, a blast's fireball's (per
 ## size, small to big), a debris chunk's, and how fast debris falls.
 const STREAK_SECONDS := 0.12
+## A beam's least width (world units) as it fades, and how often its slugs travel its length.
+const BEAM_LEAST := 0.04
+const BEAM_FLOW := 2.5
+## A railgun's streak: the rings it leaves along its path (STREAK_RING_SPACING apart from the
+## muzzle, as many as fit short of the target, one STREAK_RING_GAP after the last), their size
+## against its width, and their life.
+const STREAK_RINGS := 3
+const STREAK_RING_SPACING := 1.3
+const STREAK_RING_GAP := 0.04
+const STREAK_RING_SIZE := 2.2
+const STREAK_RING_SECONDS := 0.16
 const RING_SECONDS := 0.22
 const SPARK_SECONDS := 0.16
 const GLOW_SECONDS := 0.28
@@ -545,8 +556,11 @@ class Flights:
 
 
 ## Stretched glows from one MultiMesh, each from a start to an end (a unit-long mesh along +Z,
-## scaled to the distance), `width` across, thinning to nothing over its seconds by its share of
-## its life raised to `power` (1: a streak fading at once; higher: a beam held, then gone).
+## scaled to the distance: a white-hot core with slugs travelling along it in a hologram sheath of
+## its colour), `width` across times the shots' growth for the camera (`scale`), fading out over
+## its seconds by its share of its life raised to `power` (1: a streak fading at once; higher: a
+## beam held, then gone), by its colour's alpha and its sheath's fade, narrowing to half its width
+## as it goes and never under BEAM_LEAST, so it never thins into dots.
 class Beams:
 	var multimesh: MultiMesh
 	var buffer: Instances
@@ -593,7 +607,7 @@ class Beams:
 		power[i] = power[count]
 		color[i] = color[count]
 
-	func draw(now: float) -> void:
+	func draw(now: float, scale: float) -> void:
 		if count == 0 and _empty:
 			return
 		var i := 0
@@ -602,10 +616,13 @@ class Beams:
 			if t >= 1.0:
 				remove(i)
 				continue
-			var across := width[i] * (1.0 - pow(maxf(t, 0.0), power[i])) if t >= 0.0 else 0.0
+			var fade := pow(clampf(t, 0.0, 1.0), power[i])
+			var across := maxf(width[i] * scale * (1.0 - 0.5 * fade), BEAM_LEAST) if t >= 0.0 else 0.0
 			var line := to[i] - from[i]
-			buffer.put(i, BattleEffects.along(line.normalized(), across, line.length()), from[i], color[i],
-				Color(0, 0, 0, 0))
+			var tint := color[i]
+			tint.a *= 1.0 - fade
+			buffer.put(i, BattleEffects.along(line.normalized(), across, line.length()), from[i], tint,
+				Color(0, 0, 0, fade))
 			i += 1
 		multimesh.buffer = buffer.data
 		multimesh.visible_instance_count = count
@@ -769,8 +786,6 @@ static var ABILITY_HOLO := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, S
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 ## The strike's fireball: an opaque unlit dome the instance colour tints, popping.
 static var FIREBALL := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
-## A beam: an unlit glow whose texture flows along it.
-static var BEAM := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.FLOW, true, false)
 ## A debris chunk: lit plate the instance colour tints.
 static var CHUNK := Surf.make(MaterialKit.Layer.PLATE, Color.WHITE, 1.0, Surf.LIT, false, false)
 ## The missile's: its hull, nose, fins and flame; the bomb's casing and fins.
@@ -917,10 +932,11 @@ func setup(walls: int, area: AABB) -> void:
 	pulse.ring(0.36, 0.5, 0.1, 20, Vector3(0, 0, -0.05), BOLT, Vector3(90, 0, 0))
 	_pulses = Flights.new(_multimesh(pulse.to_mesh(), MAX_PULSES, area, false), MAX_PULSES, true)
 
-	# A beam: a six-sided rod a unit across and a unit long along +Z.
+	# A beam: a white-hot core rod in a sheath, a unit across and a unit long along +Z.
 	var rod := LowPolyMesh.new()
-	Parts.pipe(rod, Vector3.ZERO, Vector3(0, 0, 1), 0.5, BEAM, 6, false)
-	_beams = Beams.new(_multimesh(rod.to_mesh(), MAX_BEAMS, area, false), MAX_BEAMS)
+	Parts.pipe(rod, Vector3.ZERO, Vector3(0, 0, 1), 0.2, CORE, 6, false)
+	Parts.pipe(rod, Vector3.ZERO, Vector3(0, 0, 1), 0.5, BOLT_SHEATH, 8, false)
+	_beams = Beams.new(_multimesh(_core(rod.to_mesh(), BEAM_FLOW), MAX_BEAMS, area, false), MAX_BEAMS)
 	# A vortex: two banded strands twisting round a pale core, a unit across and long along +Z.
 	_vortices = Vortices.new(_multimesh(_vortex_mesh(), MAX_VORTICES * 2, area, false), MAX_VORTICES)
 	# The vortices' rings: a unit-wide ring standing across +Z, as the pulses' (its own list, so it
@@ -1134,6 +1150,15 @@ func fire(weapon: Weapons.Weapon, from: Vector3, to: Vector3, building: int, uni
 			var streak := weapon.kind == Weapons.Kind.STREAK
 			var hold := STREAK_SECONDS if streak else (seconds if seconds > 0.0 else weapon.hold)
 			_beams.add(from, to, now, hold, weapon.width, 1.0 if streak else 6.0, weapon.color)
+			if streak:
+				# Rings left along its path, one after another from the muzzle.
+				# Spaced by distance from the muzzle, so a close shot leaves fewer rather than bunched ones.
+				for k: int in STREAK_RINGS:
+					var out := STREAK_RING_SPACING * (k + 1)
+					if out > distance - STREAK_RING_SPACING * 0.5:
+						break
+					ring_flash(from.lerp(to, out / distance), weapon.width * STREAK_RING_SIZE,
+						weapon.color.lerp(Color.WHITE, 0.5), now + k * STREAK_RING_GAP, STREAK_RING_SECONDS)
 			_arrive(weapon, from, to, impact, building, unit, now)
 		Weapons.Kind.LIGHTNING:
 			_strike(from, to, now)
@@ -1158,6 +1183,8 @@ func land(weapon: Weapons.Weapon, at: Vector3, size: float, now: float) -> void:
 			impact(at, r * 0.8, c, now, IMPACT_SECONDS * 0.7)
 		Weapons.Impact.RING:
 			impact(at, r, c, now)
+			ring_flash(at, r * 0.9, c.lerp(Color.WHITE, 0.4), now)
+			sparks(at, r, c.lerp(Color.WHITE, 0.5), now)
 		Weapons.Impact.BLAST_S:
 			blast(at, r, 0, now)
 		Weapons.Impact.BLAST_M:
@@ -1310,10 +1337,11 @@ func end_vortices(well: int, unit: int, now: float) -> void:
 			if _vortices.well[i] == _wells[k]:
 				_well_until[k] = maxf(_well_until[k], _vortices.start[i] + _vortices.seconds[i])
 
-## A stretched glow from `from` to `to`, `width` across, in `color`, from `now` for `seconds`,
-## thinning by its share of its life raised to `power`.
-func beam(from: Vector3, to: Vector3, width: float, color: Color, now: float, seconds: float, power: float) -> void:
-	_beams.add(from, to, now, seconds, width, power, color)
+## A flak mine's canister thrown up from `from` to the aircraft at `to` from `now`, by `weapon` (its
+## record: a shell trailing smoke at its speed), bursting there by its impact (land()).
+func canister(weapon: Weapons.Weapon, from: Vector3, to: Vector3, now: float) -> void:
+	var flight := maxf(BOLT_MIN_SECONDS, from.distance_to(to) / weapon.speed)
+	_bolts.add(from, to, now, flight, 0.0, weapon.width, weapon.length, weapon.color, weapon.impact_size, weapon, 0, 0)
 
 
 ## `count` debris chunks thrown from `at`, about `spread` far, each about `size` across, from
@@ -1504,7 +1532,7 @@ func draw(now: float) -> void:
 	_draw_flights(_pulses, now)
 	if profiled:
 		started = Profile.since(&"fx_flights", started)
-	_beams.draw(now)
+	_beams.draw(now, shot_scale)
 	_draw_vortices(now)
 	if profiled:
 		started = Profile.since(&"fx_beams_vortices", started)

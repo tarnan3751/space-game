@@ -1116,7 +1116,7 @@ func _settle(id: int) -> void:
 
 ## Trap `id` sprang at `at`: its model pops up out of the ground (TRAP_POP), then goes off by its
 ## weapon record: a mine's blast with its ring, scorch and debris (a mega mine's bigger, shaking the
-## camera), a flak mine's flash up to each air unit over it bursting there, a grav trap's funnel
+## camera), a flak mine's canister thrown up to each air unit over it bursting there, a grav trap's funnel
 ## spinning in a violet ring as it throws.
 func _spring(id: int, at: Vector3) -> void:
 	var weapon := _weapons[id]
@@ -1149,10 +1149,9 @@ func _spring(id: int, at: Vector3) -> void:
 		Weapons.Kind.FLAK_MINE:
 			effects.impact(at, maxf(1.0, reach), weapon.color, goes)
 			effects.flash(at + Vector3.UP * 0.3, 0.5, weapon.color, goes)
-			for unit: int in _in_reach(id, reach):
+			for unit: int in _in_reach(id, reach, true):
 				var over := units.aim_point(unit)
-				effects.beam(at + Vector3.UP * 0.2, over, weapon.width, weapon.color, goes, 0.18, 2.0)
-				effects.land(weapon, over, weapon.impact_size, goes + 0.05)
+				effects.canister(weapon, at + Vector3.UP * 0.2, over, goes)
 		Weapons.Kind.GRAV_TRAP:
 			effects.impact(at, maxf(1.0, reach), MINE_BLAST, goes)
 			effects.impact(at + Vector3.UP * 0.05, weapon.impact_size, weapon.color, _clock, FUNNEL_SECONDS)
@@ -1311,13 +1310,14 @@ func _decloak(id: int) -> void:
 
 
 ## The live units of the class building `id` targets within `range_cells` of its centre (world
-## units), in id order; the list is reused.
-func _in_reach(id: int, range_cells: float) -> PackedInt32Array:
+## units), in id order, with those dying this tick too when `dying` (a mine's victims: the sim hits
+## them on the tick it detonates); the list is reused.
+func _in_reach(id: int, range_cells: float, dying: bool = false) -> PackedInt32Array:
 	_found.clear()
 	var targets := catalog.targets_of(_types[id])
 	var centre := _centres[id]
 	for unit: int in range(1, sim.unit_count() + 1):
-		if sim.unit_state(unit) == BattleArmy.DEAD:
+		if sim.unit_state(unit) == BattleArmy.DEAD and not (dying and _dies_now(unit)):
 			continue
 		var unit_class := catalog.unit_class(sim.unit_type(unit))
 		if targets != "both" and targets != unit_class:
@@ -1326,6 +1326,15 @@ func _in_reach(id: int, range_cells: float) -> PackedInt32Array:
 		if Vector2(at.x, at.z).distance_to(centre) <= range_cells:
 			_found.append(unit)
 	return _found
+
+
+## Whether unit `id` dies on the tick just stepped (a DEATH among its events).
+func _dies_now(unit: int) -> bool:
+	var events := sim.events
+	for i: int in events.count:
+		if events.kind[i] == BattleEvents.DEATH and events.target[i] == unit:
+			return true
+	return false
 
 
 ## Hidden defence `id`, just revealed, fades in (BuildingView.set_reveal) over REVEAL_SECONDS.

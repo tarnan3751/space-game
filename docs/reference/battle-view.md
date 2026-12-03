@@ -156,8 +156,9 @@ The view stays on the field after the end, its last effects finishing, until `le
   the ground over `TRAP_POP` (0.15 s), then goes off by its weapon record (**Weapons**) and hides
   again: a proximity mine's hazard blast with its ring, scorch and debris; a mega mine's bigger,
   which also shakes the camera (its `h_offset` and `v_offset`, `QUAKE` 0.18 for `QUAKE_SECONDS`
-  0.45, easing to exactly zero, and cleared when the view leaves the tree); a flak mine's flash
-  column up to each air unit over it, bursting there; a grav trap's funnel spinning for
+  0.45, easing to exactly zero, and cleared when the view leaves the tree); a flak mine's canister
+  thrown up to each air unit over it as a shell trailing smoke, bursting there
+  (`BattleEffects.canister`); a grav trap's funnel spinning for
   `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away. A glow decal lights
   the ground under each. The sim's rule is untouched: a trap is never shown before it springs.
 - **Shields**: the shield generators' pools are faint hologram domes in energy cyan over their
@@ -287,12 +288,12 @@ flickers or fades and once more after:
 
 The primitives (`BattleEffects`), none with a shadow or an outline:
 
-- **The shots' cores and their growth**: a bolt's core is drawn by `CORE_SHADER`, unlit, the
+- **The shots' cores and their growth**: a bolt's, a beam's and the strike's bolt's cores are drawn by `CORE_SHADER`, unlit, the
   instance colour washed three quarters of the way to white, so a shot is white-hot whatever its
-  tint and keeps its colour in its hologram sheath. Bolts grow with the camera's size (`set_zoom`,
+  tint and keeps its colour in its hologram sheath. Bolts and beams grow with the camera's size (`set_zoom`,
   from `BattleView` each frame): `shot_scale` is 1 at size `SHOT_ZOOM_FROM` (10) and `SHOT_GROWTH`
   (0.08) more a unit of size, at most `SHOT_SCALE_MAX` (2.1, about the play camera's 24 and out),
-  across, and its square root along, so a shot keeps a size on the screen as the camera pulls out.
+  across, and its square root along a bolt, so a shot keeps a size on the screen as the camera pulls out.
 - **Bolts** (`MAX_BOLTS` 384): a white-hot core in a soft hologram sheath, a unit across,
   stretched to the record's width and length along its flight, tinted per instance; straight at
   the record's speed, or on an arc (its peak the record's `arc` times the distance) over a flight
@@ -304,9 +305,13 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   **Bombs** (32): an orange casing with a hazard band and fins, carried along at their speed while
   they fall under `BOMB_GRAVITY` from the bay, nose turning down. **Pulses** (32): a ring standing
   across its flight, growing as it goes.
-- **Beams** (64): a six-sided unlit rod with FLOW, stretched between the two ends and thinning to
-  nothing: at once for a streak (`STREAK_SECONDS`, 0.12 s), after a hold for a beam (the record's
-  `hold`).
+- **Beams** (64): a white-hot core rod with two bright slugs travelling along it from its start
+  `BEAM_FLOW` (2.5) times a second, in a hologram sheath of its colour, stretched between the two
+  ends and fading out by alpha, narrowing to half its width and never under `BEAM_LEAST` (0.04): at
+  once for a streak (`STREAK_SECONDS`, 0.12 s), after a hold for a beam (the record's `hold`). A
+  streak (the railgun's) leaves up to `STREAK_RINGS` (3) ring flashes along its path,
+  `STREAK_RING_SPACING` (1.3) apart from the muzzle, as many as fit short of the target, one
+  `STREAK_RING_GAP` (0.04 s) after another.
 - **Ground rings** (`MAX_GROUND_RINGS` 96, `ground_ring`): flat level rings of 40 sides, on the
   ground or at a height, closing on or swelling to their radius over their life (Timed's RIPPLE):
   the strike's countdown and the rings down its bolt.
@@ -399,12 +404,12 @@ timed by `BattleUnits.death_seconds`), `hold` (a beam's).
 | cloaked sentry | short red laser bolts | red sparks |
 | gravity well | a twisting double-helix vortex to each air unit it holds, rings sliding along it to the well, its plinth glowing | a ring tightening round the unit |
 | EMP tower | a yellow pulse ring travelling to the unit | EMP arcs, then the stun crackle |
-| railgun | a cyan streak, instant, fading in 0.12 s | cyan sparks |
-| ion beam | a white-cyan beam held 0.2 s, a ring flash at the lens | a burn |
+| railgun | a cyan streak, instant, fading in 0.12 s, three rings left along its path | a cyan ring and sparks |
+| ion beam | a white-cyan beam held 0.2 s, its slugs travelling to the target, a ring flash at the lens | a burn |
 | orbital cannon | a big bright ball on a high arc with a glowing trail, a big star flash | a big blast |
 | shield generator | (its dome) | |
 | proximity, mega mine | the trap popping up | a medium, a big blast (the mega mine shakes the camera) |
-| flak mine | a flash column to each air unit over it | an air burst there |
+| flak mine | its canister thrown up to each air unit over it, trailing smoke | an air burst there |
 | grav trap | its funnel spinning in a violet ring | (the throw) |
 | ranger | cyan rifle bolts | sparks |
 | breacher | its charge at the wall | a medium blast with debris (its death) |
