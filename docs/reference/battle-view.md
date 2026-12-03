@@ -468,8 +468,10 @@ rolls, or its middle where the model has none, as the skimmer, whose weapon is i
 none since its pods went: its death effects centre on its body through `socket_point`'s
 fallback; where its fall left it once it is over), at its model's middle's height as built, an air
 unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too: a
-**wreck** is a fireball and a glow `WRECK_BLAST` (0.3) of the way through, then dark smoke and a
-scorch where it came to rest; a **crash** trails smoke from the aircraft as it spirals down (a puff
+**wreck** is a medium blast (the titan's big) on its hull, not its gun, with a glow and
+`WRECK_CHUNKS` (4) chunks in the unit's cream hull and army orange, `WRECK_BLAST` (0.85) of the way
+through, as the hull shrinks away, so the blast covers it going; then a scorch where it came to rest
+and a smoke column rising `WRECK_SMOKE_SECONDS` (1.5 s); a **crash** trails smoke from the aircraft as it spirals down (a puff
 every `CRASH_STEP`, 60 ms, at the first of `CRASH_SOCKETS` its model has, as last drawn: its
 `exhaust`, which the skimmer, the gunship and the bomber all have, else its `muzzle`, else the
 model's middle), then a blast and a scorch land where

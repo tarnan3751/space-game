@@ -131,9 +131,13 @@ const LOB_TURN := 1.5
 ## longest a shot is held (seconds of battle).
 const AIM_READY := 0.12
 const AIM_HOLD := 0.4
-## A wreck's fireball, its share of the way through the death, and the socket a death's effects
-## follow.
-const WRECK_BLAST := 0.3
+## A wreck's fireball, its share of the way through the death (as the hull starts to shrink away,
+## so the blast covers it going), the chunks it throws, the type whose wreck is a big blast, and how
+## long its smoke column rises; the socket a death's effects follow.
+const WRECK_BLAST := 0.85
+const WRECK_CHUNKS := 4
+const WRECK_BIG := "titan"
+const WRECK_SMOKE_SECONDS := 1.5
 const DEATH_SOCKET := "muzzle"
 ## A punch: how long after the blow it lands at the fist, its ring's size against the record's
 ## impact size, its white flash's.
@@ -1014,7 +1018,9 @@ func _finish_deaths() -> void:
 		var size := clampf(middle.y * 1.4, 0.45, 1.4)
 		if weapon.death == Weapons.Death.WRECK and since >= seconds * WRECK_BLAST and not _wrecked.has(unit):
 			_wrecked[unit] = true
-			effects.blast(at, size, 0, _clock)
+			# On the hull, not its gun, so it covers the hull going; its chunks in the unit's own colours.
+			effects.blast(middle, size, 2 if weapon.type == WRECK_BIG else 1, _clock)
+			effects.debris(middle, WRECK_CHUNKS, size * 0.6, 0.1, _clock, MaterialKit.HULL_LIGHT, MaterialKit.ARMY)
 			effects.sound(Sounds.DEATH_END[weapon.death], _clock)
 			effects.glow(ground, size * 1.2, Weapons.BLAST_RIM, _clock, 0.4)
 		if since < seconds:
@@ -1025,9 +1031,7 @@ func _finish_deaths() -> void:
 		match weapon.death:
 			Weapons.Death.WRECK:
 				effects.scorch(ground, size * 0.5)
-				for k: int in 3:
-					effects.puff(ground + Parts.around(size * 0.2, 120.0 * k, 0.3), size * 0.3, Weapons.DARK_SMOKE,
-						_clock + 0.2 * k, 1.5, 1.0)
+				effects.smoke_column(ground, size * 0.35, _clock, WRECK_SMOKE_SECONDS)
 			Weapons.Death.CRASH:
 				effects.blast(ground + Vector3.UP * 0.2, size, 1, _clock, true)
 				effects.glow(ground, size * 1.4, Weapons.BLAST_RIM, _clock, 0.4)
