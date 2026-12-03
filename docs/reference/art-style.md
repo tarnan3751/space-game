@@ -835,7 +835,7 @@ sockets (**Sockets**), which the battle fires its shots from.
   | Gold | cream | `HULL_MID` | `GOLD_TRIM` | cyan |
   | Chrome | `CHROME` | `HULL_MID` | `CYAN_STRIP` (glowing, PULSE) | cyan, PULSE |
   | Obsidian | `UnitModels.OBSIDIAN` | violet veins | `OBSIDIAN_TRIM` (violet light strips) | `FF6CF0`, steady |
-  | Crown | `UnitModels.OBSIDIAN` | violet veins | gold filigree (`CROWN_TRIM`) | `FFC93C`, steady |
+  | Crown | `UnitModels.OBSIDIAN` | violet veins | gold filigree (`CROWN_TRIM`) | `FFF6DC` (white-hot), steady |
 
   A unit's obsidian (`UnitModels.OBSIDIAN`, `OBSIDIAN_ROUND`) is the buildings' at
   `OBSIDIAN_REPEAT` (0.3 repeats a unit, a third of theirs), so a unit's plate lies inside one
@@ -852,8 +852,9 @@ sockets (**Sockets**), which the battle fires its shots from.
   the obsidian read as grey). `CROWN_TRIM` is gold filigree on the bands layer at five repeats a
   unit, finer than the buildings' so a small plate still shows a band. The two top tiers' glows
   are saturated and steady (`glow()` takes PULSE off from Obsidian up, whatever the caller asks):
-  a hot magenta at Obsidian, which parts from the field's blue-violet by its hue, and a hot gold
-  at Crown, its filigree's colour, so the top tier is the loudest. The near-white violets they
+  a hot magenta at Obsidian, which parts from the field's blue-violet by its hue, and a white-hot
+  just warmed towards gold at Crown, the hottest light of the ladder (a gold glow was the very
+  yellow of Crown's gold trim, so a muzzle bell merged with the gold shroud or collar round it). The near-white violets they
   replace (`DCC4FF`, `EAD6FF`), dimmed to 0.55 by PULSE, read as grey paint on a muzzle, and the
   buildings' violets (`ANTIMATTER`, `C9A2FF`) sink into the field and read as holes. Chrome's cyan
   glows pulse. A flame adds PULSE (from Obsidian up it stays steady), a lamp BLINK.

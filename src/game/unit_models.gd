@@ -43,12 +43,14 @@ const FAR_DETAIL := 0.5
 const MAX_MOVING := 0
 
 ## The glows' tint per tier: the kit's energy cyan to Chrome, then a hot magenta at Obsidian and a
-## hot gold at Crown, saturated and steady (glow()), so the two top tiers' muzzles, lamps and rings
-## read as light. A near-white violet pulsing down to 0.55 read as grey paint, and the buildings'
-## violets (ANTIMATTER, the cores' C9A2FF) sink into the violet field and read as holes; a magenta
-## parts from the field's blue-violet by its hue, and Crown's gold matches its filigree.
+## white-hot at Crown, steady (glow()), so the two top tiers' muzzles, lamps and rings read as light.
+## A near-white violet pulsing down to 0.55 read as grey paint, and the buildings' violets
+## (ANTIMATTER, the cores' C9A2FF) sink into the violet field and read as holes; a magenta parts
+## from the field's blue-violet by its hue. Crown's is a white just warmed towards gold, the
+## hottest light of the ladder: a gold glow was the very yellow of Crown's gold trim, so a muzzle
+## bell merged with the gold shroud or collar round it.
 const GLOW_TINTS: Array[Color] = [
-	MaterialKit.ENERGY, MaterialKit.ENERGY, MaterialKit.ENERGY, Color("ff6cf0"), Color("ffc93c"),
+	MaterialKit.ENERGY, MaterialKit.ENERGY, MaterialKit.ENERGY, Color("ff6cf0"), Color("fff6dc"),
 ]
 
 ## Crown's trim: gold filigree, the bands layer in core gold, at a finer repeat than the
