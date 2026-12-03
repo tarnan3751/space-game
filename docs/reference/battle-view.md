@@ -153,13 +153,18 @@ The view stays on the field after the end, its last effects finishing, until `le
 - **Hidden** buildings: the cloaked sentry is drawn once `is_revealed`, with a shimmer of energy
   rings and pale wisps. **Traps** are hidden until they spring: each has a `BuildingView` made at
   setup (so its meshes are built before the battle) and hidden; on `DETONATE` it pops up out of
-  the ground over `TRAP_POP` (0.15 s), then goes off by its weapon record (**Weapons**) and hides
+  the ground over `TRAP_POP` (0.15 s; a mine blinking red twice as it rises and a red ring flashing
+  on it `MINE_RING`, 0.05 s, before it goes off, all inside that pop: the sim hits the units on the
+  tick it detonates and gives no earlier sign, so the blast is never held back further), then goes off by its weapon record (**Weapons**) and hides
   again: a proximity mine's hazard blast with its ring, scorch and debris; a mega mine's bigger,
   which also shakes the camera (its `h_offset` and `v_offset`, `QUAKE` 0.18 for `QUAKE_SECONDS`
   0.45, easing to exactly zero, and cleared when the view leaves the tree); a flak mine's canister
   thrown up to each air unit over it as a shell trailing smoke, bursting there
   (`BattleEffects.canister`); a grav trap's funnel spinning for
-  `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away. A glow decal lights
+  `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away, pulling each unit it
+  catches with a vortex from its mouth on the ground for `GRAV_PULL` (all) of that, its end
+  following the unit as it is thrown (`BattleEffects.follow_vortices`), and
+  `GRAV_RINGS` (3) rings tightening on it `GRAV_RING_STEP` (0.12 s) apart. A glow decal lights
   the ground under each. The sim's rule is untouched: a trap is never shown before it springs.
 - **Shields**: the shield generators' pools are energy domes in cyan over their ranges, one
   MultiMesh for all of them (`BattleEffects.add_shield`, at most `MAX_SHIELDS`, 16), up while the
@@ -434,9 +439,9 @@ stand for their width; `debris`, chunks it throws in that colour).
 | ion beam | a white-cyan beam held 0.2 s, its slugs travelling to the target, a ring flash at the lens | a burn |
 | orbital cannon | a long white-cyan comet on a high arc with a sparkling tail, a ring and star flash at the muzzle, a ring closing on the spot `BALL_WARNING` (0.25 s) before it lands | a big blast in energy cyan, tall, with chunks |
 | shield generator | (its dome) | |
-| proximity, mega mine | the trap popping up | a medium, a big blast (the mega mine shakes the camera) |
+| proximity, mega mine | the trap popping up, blinking red, a ring flashing on it | a medium, a big squat hazard-yellow blast (the mega mine shakes the camera) |
 | flak mine | its canister thrown up to each air unit over it, trailing smoke | an air burst there |
-| grav trap | its funnel spinning in a violet ring | (the throw) |
+| grav trap | its funnel spinning in a violet ring, a vortex to each unit it catches, rings tightening on it | (the throw) |
 | ranger | cyan rifle bolts | sparks |
 | breacher | its charge at the wall | a medium blast with debris (its death) |
 | jet trooper | two short cyan bolts a shot | sparks; dies in a small blast |

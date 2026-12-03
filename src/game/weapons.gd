@@ -112,7 +112,8 @@ const TABLE := {
 		"trail": Trail.SMOKE, "impact": Impact.AIR_BURST, "impact_size": 0.7, "light": 0.8},
 	"mega_mine": {"kind": Kind.MEGA_MINE, "color": MaterialKit.HAZARD, "impact": Impact.BLAST_L, "impact_size": 1.8,
 		"light": 2.2, "blast": MaterialKit.HAZARD, "blast_height": 0.75},
-	"grav_trap": {"kind": Kind.GRAV_TRAP, "color": MaterialKit.ANTIMATTER, "impact_size": 1.0, "light": 0.8},
+	"grav_trap": {"kind": Kind.GRAV_TRAP, "color": MaterialKit.ANTIMATTER, "width": 0.5, "impact_size": 1.0,
+		"light": 0.8},
 	# The units.
 	"ranger": {"kind": Kind.BOLT, "color": MaterialKit.ENERGY, "width": 0.09, "length": 0.45, "speed": 30.0,
 		"flash": 0.14, "sockets": ONE, "impact": Impact.SPARKS, "impact_size": 0.2, "light": 0.25},

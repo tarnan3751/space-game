@@ -1468,6 +1468,14 @@ func vortex(weapon: Weapons.Weapon, well: int, unit: int, from: Vector3, to: Vec
 	_well_until[k] = maxf(_well_until[k], now + seconds)
 
 
+## Every vortex of well `well` (a grav trap's) holding unit `unit` now ends at `to`: its pull follows
+## the unit as it is thrown.
+func follow_vortices(well: int, unit: int, to: Vector3) -> void:
+	for i: int in _vortices.count:
+		if _vortices.well[i] == well and _vortices.unit[i] == unit:
+			_vortices.to[i] = to
+
+
 ## Ends now (over VORTEX_FADE_OUT) every vortex of well `well` (0 for any) holding unit `unit` (0
 ## for any): a held unit died, or the well fell.
 func end_vortices(well: int, unit: int, now: float) -> void:

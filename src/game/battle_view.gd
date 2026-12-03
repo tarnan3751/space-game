@@ -168,6 +168,17 @@ const CRASH_SOCKETS: Array[String] = ["exhaust", "muzzle"]
 ## A sprung trap: how long its model takes to pop up before it goes off, how long a grav trap's
 ## funnel spins and how fast, and how long it takes to sink away after.
 const TRAP_POP := 0.15
+## A mine's anticipation, inside its TRAP_POP (the sim hits the units on the tick it detonates and
+## gives no earlier sign, so the blast is never held back further): it blinks red MINE_BLINKS times
+## as it rises, then a ring flashes on it MINE_RING before it goes off.
+const MINE_BLINKS := 2
+const MINE_RING := 0.05
+## A grav trap's pull: its vortex from its mouth on the ground to each unit it catches, for this
+## share of FUNNEL_SECONDS, and
+## rings tightening on it, GRAV_RINGS of them GRAV_RING_STEP apart.
+const GRAV_PULL := 1.0
+const GRAV_RINGS := 3
+const GRAV_RING_STEP := 0.12
 const FUNNEL_SECONDS := 0.6
 const FUNNEL_SPIN := 14.0
 const FUNNEL_SINK := 0.2
@@ -274,6 +285,8 @@ var _crash_puff: Dictionary[int, float] = {}
 ## The traps, each a hidden view shown while it springs, and when each sprang.
 var _traps: Dictionary[int, BuildingView] = {}
 var _sprung: Dictionary[int, float] = {}
+## The units each grav trap caught, so its pull follows each as it is thrown.
+var _caught: Dictionary[int, PackedInt32Array] = {}
 ## The camera shake: its strength and when it started and ends (-1: none).
 var _quake: float = 0.0
 var _quake_from: float = 0.0
@@ -1187,6 +1200,13 @@ func _spring(id: int, at: Vector3) -> void:
 	else:
 		effects.sound(key, goes)
 	match weapon.kind:
+		Weapons.Kind.MINE, Weapons.Kind.MEGA_MINE:
+			# Anticipation: red blinks on the mine as it pops, then a ring flashes on it.
+			for k: int in MINE_BLINKS:
+				effects.flash(at + Vector3.UP * 0.3, 0.35, DEFENCE_SHOT, _clock + (k + 0.5) * (TRAP_POP - MINE_RING) / MINE_BLINKS)
+			effects.ring_flash(at + Vector3.UP * 0.25, 0.6 * maxf(1.0, reach * 0.5), DEFENCE_SHOT.lerp(Color.WHITE, 0.3),
+				goes - MINE_RING, MINE_RING)
+	match weapon.kind:
 		Weapons.Kind.MINE:
 			effects.impact(at, maxf(1.0, reach), MINE_BLAST, goes)
 			effects.land(weapon, at + Vector3.UP * 0.25, weapon.impact_size, goes)
@@ -1209,6 +1229,13 @@ func _spring(id: int, at: Vector3) -> void:
 			effects.impact(at, maxf(1.0, reach), MINE_BLAST, goes)
 			effects.impact(at + Vector3.UP * 0.05, weapon.impact_size, weapon.color, _clock, FUNNEL_SECONDS)
 			effects.ring_flash(at + Vector3.UP * 0.4, 0.8, weapon.color, goes, 0.35)
+			for k: int in GRAV_RINGS:
+				effects.ground_ring(at + Vector3.UP * 0.05, weapon.impact_size, weapon.color.lerp(Color.WHITE, 0.3),
+					_clock + k * GRAV_RING_STEP, GRAV_RING_STEP * 2.0, maxf(reach, 1.0))
+			var funnel := at + Vector3.UP * 0.05
+			_caught[id] = _in_reach(id, reach).duplicate()
+			for unit: int in _caught[id]:
+				effects.vortex(weapon, id, unit, funnel, units.aim_point(unit), 0.6, _clock, FUNNEL_SECONDS * GRAV_PULL)
 
 
 ## The sprung traps' models: popping up over TRAP_POP and gone as their blast covers them; a grav
@@ -1221,21 +1248,27 @@ func _draw_traps() -> void:
 		var view := _traps[id]
 		var t := _clock - _sprung[id]
 		var funnel := _weapons[id].kind == Weapons.Kind.GRAV_TRAP
-		var ends := TRAP_POP + (FUNNEL_SECONDS + FUNNEL_SINK if funnel else 0.05)
+		var pop := TRAP_POP
+		var ends := pop + (FUNNEL_SECONDS + FUNNEL_SINK if funnel else 0.05)
 		if t >= ends:
 			view.visible = false
 			_done.append(id)
 			continue
 		var up := clampf(t / (TRAP_POP * 0.6), 0.0, 1.0)
-		var size := up * (1.0 + 0.2 * sin(PI * clampf(t / TRAP_POP, 0.0, 1.0)))
+		var size := up * (1.0 + 0.2 * sin(PI * clampf(t / pop, 0.0, 1.0)))
 		if funnel:
 			size *= clampf((ends - t) / FUNNEL_SINK, 0.0, 1.0)
 			view.rotation.y = FUNNEL_SPIN * maxf(t - TRAP_POP * 0.5, 0.0)
+			# The pull follows each caught unit as it is thrown.
+			if _caught.has(id):
+				for unit: int in _caught[id]:
+					effects.follow_vortices(id, unit, units.aim_point(unit))
 		var centre := _centres[id]
-		view.position = Vector3(centre.x, 0.12 * sin(PI * clampf(t / TRAP_POP, 0.0, 1.0)), centre.y)
+		view.position = Vector3(centre.x, 0.12 * sin(PI * clampf(t / pop, 0.0, 1.0)), centre.y)
 		view.scale = Vector3.ONE * maxf(size, 0.01)
 	for id: int in _done:
 		_sprung.erase(id)
+		_caught.erase(id)
 
 
 ## Shakes the camera (its offsets) while a quake is on, easing out to exactly none at its end.
