@@ -51,6 +51,12 @@ const CLOSE_UP_SIZE := 20.0
 const DETAIL_SIZE := 10.0
 ## The widest stretch of a row (cells) one close-up shows: a row is shot in even parts no wider.
 const ROW_PART_CELLS := 20
+## The defences' and traps' level rows (_defence_levels): levels a row, cells between levels, the
+## play camera's size they are shot at, and the trap close-ups' camera size a cell of footprint.
+const LEVELS_PER_ROW := 5
+const LEVEL_GAP := 3
+const PLAY_SIZE := 24.0
+const TRAP_CLOSE_SIZE := 2.2
 ## Seconds the overview is held before the frame rate is read. Performance.TIME_FPS counts the
 ## last whole second, so only after two does it cover a second with the page already settled.
 const SETTLE_SECONDS := 2.1
@@ -142,6 +148,49 @@ func run(main: MainScript) -> void:
 			await frames(2)
 			await screenshot(name)
 		gallery.queue_free()
+		await frames(1)
+	await _defence_levels(main)
+
+
+## Each defence's and trap's levels apart from any other model, so none hides another: a row of
+## at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot at the play camera
+## (PLAY_SIZE) as "<type>-levels"; and each trap at its first, middle and top level close up
+## (TRAP_CLOSE_SIZE, under the camera's own closest zoom, so its parts can be told apart), as
+## "<type>-<level>-close".
+func _defence_levels(main: MainScript) -> void:
+	var catalog: Catalog = main.state.catalog
+	var grid: Vector2i = catalog.grid_size
+	for type: String in catalog.types():
+		var category := catalog.category_of(type)
+		if type == WALL_TYPE or (category != "defense" and category != "traps"):
+			continue
+		var size := catalog.size_of(type)
+		var levels := catalog.max_level(type)
+		var step := size + LEVEL_GAP
+		var columns := mini(levels, LEVELS_PER_ROW)
+		var rows := ceili(levels / float(LEVELS_PER_ROW))
+		var origin := Vector2i((grid.x - columns * step + LEVEL_GAP) / 2, (grid.y - rows * step + LEVEL_GAP) / 2)
+		var holder := Node3D.new()
+		main.add_child(holder)
+		var views: Array[BuildingView] = []
+		for level: int in range(1, levels + 1):
+			var view := BuildingView.new()
+			view.setup(0, type, level, size, BuildingModels.tier_of(catalog, type, level))
+			var index := level - 1
+			view.position = main.base_view.cell_to_world(origin + Vector2i(index % LEVELS_PER_ROW, index / LEVELS_PER_ROW) * step, size)
+			holder.add_child(view)
+			views.append(view)
+		# The block's middle: between its first view and the far corner of its last row's span.
+		var far := views[columns - 1].position + views[(rows - 1) * LEVELS_PER_ROW].position - views[0].position
+		zoom_to(main, PLAY_SIZE, (views[0].position + far) * 0.5)
+		await frames(4)
+		await screenshot("%s-levels" % type)
+		if category == "traps":
+			for level: int in [1, (levels + 1) / 2, levels]:
+				frame_world(main, TRAP_CLOSE_SIZE * size, views[level - 1].position + Vector3(0, 0.3, 0))
+				await frames(4)
+				await screenshot("%s-%d-close" % [type, level])
+		holder.queue_free()
 		await frames(1)
 
 

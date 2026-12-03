@@ -21,8 +21,9 @@ extends HarnessScenario
 const WALL := "barrier_wall"
 const WallModels := preload("res://src/game/models/walls.gd")
 ## The pattern's top-left cell, clear of a fresh base's Command Center (22-25 x 22-25) and
-## drone bay (28-29 x 23-24). Shapes are in cells from it.
-const ORIGIN := Vector2i(10, 10)
+## drone bay (28-29 x 23-24), and far enough from the Command Center that its top, grown to level
+## 10, never covers the two-level shapes in the shots. Shapes are in cells from it.
+const ORIGIN := Vector2i(4, 4)
 const CENTRE := Vector2i(5, 1)
 const CROSS_CENTRE := Vector2i(5, 5)
 ## Where the lifted wall is carried: a free cell, clear of the info panel at this zoom.

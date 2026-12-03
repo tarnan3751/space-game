@@ -352,7 +352,10 @@ zoom (camera size 10), where outlines, bands and textures can be read; all are f
 `camera.zoom_at` and `camera.pan`. Each close-up and detail shot checks, in both modes, that
 every model in it has its footprint's corners and its top on the screen and outside the Build
 button. The frame rate is only meaningful when
-nothing else is loading the machine.
+nothing else is loading the machine. After the pages, each defence's and trap's levels (the wall
+aside) stand on the field alone, five to a row, three cells apart, so no model hides another, shot
+at the play camera (size 24) as `<type>-levels`; and each trap at its first, middle and top level
+close up (camera size 2.2 a cell of footprint, closer than a player zooms) as `<type>-<level>-close`.
 In both modes it checks every model, built for its level's tier (`BuildingModels.tier_of`): one
 body `MeshInstance3D` and up to `Parts.max_moving(tier)` more (the moving parts that stay nodes:
 three at most, four at Crown; the folded ones are in the body), each with an outline instance beside it on `MaterialKit.ink()` that casts
@@ -930,7 +933,10 @@ strip. Each battle is surrendered and left before the next.
   the gravity well 8 at 150 ms), close on the unit (camera size 6, cropped) from its next shot (a
   new projectile in the defence's colour): the projectile arriving and its impact; then
   `building-fall` (12, 100 ms, from 250 ms before a Hover Tank's last shot on a Drone Bay: the
-  collapse, the rubble popping up, debris and smoke) and `wall-break` (12, 50 ms: a level 4
+  collapse, the rubble popping up, debris and smoke), then every heap a battle can leave laid
+  beside it, a row per accent and a heap per footprint 1 to 5, in the variants and quarter turns the
+  battle view gives them, `rubble-heaps-24-1` and `-2` (camera size 24) and `rubble-heaps-12-1` to
+  `-3` (size 12), and `wall-break` (12, 50 ms: a level 4
   Breacher on a Barrier Wall). It first checks that every armed type (one that targets, holds,
   throws or shields) and every unit has a weapon record of its own (`Weapons.has`).
 - `scenarios/anim_aim.gd`: every defence that aims, at level 1 (and the plasma mortar, flak

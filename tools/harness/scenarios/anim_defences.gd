@@ -24,7 +24,9 @@ extends HarnessScenario
 ## acted on the unit (its hull dropped, it was held, or the trap went off).
 ##
 ## Then "building-fall": a Hover Tank on a Drone Bay, the strip (FALL_FRAMES at FALL_STEP_MS)
-## started FALL_LEAD_MS before the shot that fells it: the flash, the fall, the dust and the rubble. And
+## started FALL_LEAD_MS before the shot that fells it: the flash, the fall, the dust and the rubble;
+## then every heap a battle can leave (each footprint in each accent, in its variants and turns)
+## beside it, "rubble-heaps-24-*" and "rubble-heaps-12-*". And
 ## "wall-break": a Breacher at BREACHER_LEVEL (its blast is more than a level 1 wall's hull) on a
 ## Barrier Wall, the strip started as it closes in. Each of those layouts keeps a silo far off, so
 ## the battle does not end at the fall.
@@ -84,6 +86,11 @@ const FALL_STEP_MS := 100
 ## How long before the felling shot the fall strip starts, so the shot is in it.
 const FALL_LEAD_MS := 250
 const FALL_ZOOM := 6.0
+## The heaps shot beside the fall: the first heap's cell, the cells between rows, and the close-ups'
+## camera size.
+const HEAPS_CELL := Vector2i(27, 4)
+const HEAP_ROW := 6
+const HEAPS_ZOOM := 12.0
 const WALL := "barrier_wall"
 const BREACHER := "breacher"
 const BREACHER_LEVEL := 4
@@ -230,7 +237,40 @@ func _building_fall(main: MainScript) -> void:
 	await strip("building-fall", FALL_FRAMES, FALL_STEP_MS)
 	await _until(view, func() -> bool: return view.sim.is_destroyed(1))
 	check(view.sim.is_destroyed(1), "the drone bay fell")
+	await _heaps(main, view)
 	await _leave(main)
+
+
+## Every heap a battle can leave (BuildingModels.create_rubble), laid out beside the fallen drone
+## bay's: a row per accent (RubbleModels.ACCENTS), a heap per footprint 1 to 5 along it, each in the
+## variant and the quarter turn the battle view could give it (cycling along the rows, so every turn
+## shows), shot at the play camera, "rubble-heaps-24-1" and "-2" (half the rows each), and close,
+## "rubble-heaps-12-1" to "-3" (two rows each).
+func _heaps(main: MainScript, view: BattleView) -> void:
+	var heaps := Node3D.new()
+	view.add_child(heaps)
+	var accents: Array[String] = []
+	accents.assign(BuildingModels.RubbleModels.ACCENTS.keys())
+	var rows: Array[Vector3] = []
+	for row: int in accents.size():
+		var x := 0
+		for size: int in range(1, 6):
+			var turn := row + size
+			var heap := BuildingModels.create_rubble(size, accents[row], turn % BuildingModels.RubbleModels.VARIANTS)
+			heap.position = view.field.cell_to_world(HEAPS_CELL + Vector2i(x, HEAP_ROW * row), size)
+			heap.rotation.y = PI * 0.5 * (turn % 4)
+			heaps.add_child(heap)
+			x += size + 1
+		rows.append(view.field.cell_to_world(HEAPS_CELL + Vector2i(x / 2, HEAP_ROW * row + 2), 0))
+	for half: int in 2:
+		zoom_to(main, 24.0, (rows[3 * half] + rows[3 * half + 2]) * 0.5)
+		await frames(4)
+		await screenshot("rubble-heaps-24-%d" % (half + 1))
+	for pair: int in 3:
+		frame_world(main, HEAPS_ZOOM, (rows[2 * pair] + rows[2 * pair + 1]) * 0.5)
+		await frames(4)
+		await screenshot("rubble-heaps-12-%d" % (pair + 1))
+	heaps.queue_free()
 
 
 ## A Breacher blows up a Barrier Wall.
