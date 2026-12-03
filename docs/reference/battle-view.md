@@ -285,7 +285,7 @@ flickers or fades and once more after:
 | `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
 | `SHOT` | the defence's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its centre `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defence's `stun_ms` from when its pulse arrives |
 | `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
-| `HOLD` | a violet pull round the gravity well, half its range, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |
+| `HOLD` | a violet pull round the gravity well, half its range but no wider than twice its plinth's glow, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |
 | `DETONATE`, `THROW` | the trap sprung (**The field and the buildings**); the thrown units' flights |
 | `REVEAL` | the sentry shown, fading in over 0.3 s (**Aim and muzzles**), in a shimmer of energy rings and wisps |
 | `FALL` | the building's collapse and rubble, or the wall's strip with chunks and dust |
@@ -337,7 +337,9 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
     than their gaps, turning at `VORTEX_SPIN` so the bands scroll from the unit to the well.
 
   Every sheath takes the low instances and every strand the ones after, so no sheath is drawn over
-  a strand. A vortex fades in over `VORTEX_FADE_IN` (0.15 s) and out over `VORTEX_FADE_OUT` (0.3 s),
+  a strand. A well holding more than one unit draws each of its sheaths `VORTEX_CROWD_WIDTH` (0.6)
+  as wide and `VORTEX_CROWD_ALPHA` (0.6) as opaque, and its strands `VORTEX_CROWD_STRANDS` (0.75)
+  as wide, so several beams do not pile into one mass; a single beam is as it was. A vortex fades in over `VORTEX_FADE_IN` (0.15 s) and out over `VORTEX_FADE_OUT` (0.3 s),
   at its hold's end, or at once when its unit dies or its well falls (`end_vortices`).
 
   While it holds, a violet ring tightens round the unit every 0.5 s, and a thick violet ring

@@ -148,6 +148,11 @@ const VORTEX_FADE_IN := 0.15
 const VORTEX_FADE_OUT := 0.3
 const VORTEX_PULSE := 1.5
 const VORTEX_SWELL := 0.15
+## A well holding more than one unit draws each sheath this much narrower and fainter, and its
+## strands this much narrower, so several beams do not pile into one mass.
+const VORTEX_CROWD_WIDTH := 0.6
+const VORTEX_CROWD_ALPHA := 0.6
+const VORTEX_CROWD_STRANDS := 0.75
 const VORTEX_RING_SECONDS := 0.5
 const VORTEX_RING_SIZE := 0.55
 const VORTEX_SLIDE_STEP := 0.3
@@ -1973,8 +1978,16 @@ func _draw_vortices(now: float) -> void:
 		var w := list.width[v]
 		var tint := Color(1, 1, 1, fade)
 		var sheath := w * (1.0 + VORTEX_SWELL * sin(TAU * VORTEX_PULSE * t))
-		list.buffer.put(v, along(forward, sheath, line.length()), from, tint, Color(0, 0, 0, 0))
-		list.buffer.put(n + v, Basis(forward, VORTEX_SPIN * t) * along(forward, w, line.length()), from, tint,
+		var crowd := Color(1, 1, 1, fade)
+		var strands := w
+		for other: int in n:
+			if other != v and list.well[other] == list.well[v]:
+				sheath *= VORTEX_CROWD_WIDTH
+				crowd.a *= VORTEX_CROWD_ALPHA
+				strands *= VORTEX_CROWD_STRANDS
+				break
+		list.buffer.put(v, along(forward, sheath, line.length()), from, crowd, Color(0, 0, 0, 0))
+		list.buffer.put(n + v, Basis(forward, VORTEX_SPIN * t) * along(forward, strands, line.length()), from, tint,
 			Color(1, 0, 0, 0))
 		# Its rings, none once it fades: the tightening ring, then the sliding ones.
 		var r := v * VORTEX_RINGS

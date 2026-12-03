@@ -1371,10 +1371,12 @@ func _fire_defence(id: int, target: int) -> void:
 ## (BattleEffects.vortex); a held unit that dies or a well that falls ends its vortices.
 func _hold(id: int, at: Vector3) -> void:
 	var range_cells := float(_stat(id, "range_cells"))
-	effects.impact(at, range_cells * 0.5, WELL_PULL, _clock)
+	var rim := _sizes[id] * WELL_RIM
+	# The pull's flash on the ground, no wider than twice the plinth's glow, so it never washes over
+	# the whole field.
+	effects.impact(at, minf(range_cells * 0.5, rim * 2.0), WELL_PULL, _clock)
 	var hold := float(_stat(id, "hold_ms")) / 1000.0
 	var from := _muzzle(id)
-	var rim := _sizes[id] * WELL_RIM
 	for unit: int in _in_reach(id, range_cells):
 		effects.vortex(_weapons[id], id, unit, from, units.aim_point(unit), rim, _clock, hold)
 	if not _found.is_empty():
