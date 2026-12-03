@@ -37,10 +37,11 @@ const SKIMMER_DECK := 0.21
 
 ## The skimmer: a hover drone that hunts defences, a lens-shaped saucer, its underside the tier's
 ## hull and its top veined (UnitModels.veined), a rim of the tier's trim and a second trim ring round
-## its crown, four glow slots round a glass sensor dome with a dark
-## iris and a glowing pupil, a tall orange heading fin behind, two gunmetal gun pods under its front
-## rim with glowing tips and a glowing ring under it, whose rear holds its `exhaust` (right) and
-## `exhaust_2` (left) sockets; hovering and bobbing.
+## its crown, four glow slots round a glass sensor
+## dome whose eye is its weapon: a fat lens barrel standing out of the dome's front, a collar of the
+## tier's trim round its mouth and the glowing pupil its bore, the `eye` socket, where its beam
+## leaves; a tall orange heading fin behind and a glowing ring under it, whose rear holds its
+## `exhaust` (right) and `exhaust_2` (left) sockets; hovering and bobbing.
 static func build_skimmer(p: Parts) -> void:
 	var m := p.body
 	m.flags = Surf.BOB
@@ -76,27 +77,22 @@ static func _saucer(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 			xf.basis * Vector3(0, -1, -1))
 	m.box_chamfered(Vector3(0.045, 0.2, 0.26), 0.015, xf * Vector3(0, 0.1, -0.18), ORANGE, UnitModels.euler(xf, Vector3(-18, 0, 0)))
 	_dome_eye(m, xf * UnitModels.pivot(Vector3(0, 0.162, -0.01)), tier)
-	for side: float in [1.0, -1.0]:
-		_gun_pod(m, xf * UnitModels.pivot(Vector3(side * 0.15, -0.012, 0.13)), tier, "muzzle" if side > 0.0 else "muzzle_2")
 
 
-## The sensor dome on the pivot `xf` (its foot), looking along its +Z: a glass dome with a dark iris
-## on its front and a pupil glowing in the tier's glow.
+## The sensor dome on the pivot `xf` (its foot), looking along its +Z: a glass dome and its eye, the
+## weapon: a fat gunmetal lens barrel out of the dome's front past the crown's edge, a dark iris
+## ring and a collar of the tier's trim round its mouth, and the pupil glowing in the tier's glow in
+## the bore, the socket `eye` just in front of it.
 static func _dome_eye(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	m.dome(0.14, 0.1, 16, 3, xf.origin, Parts.GLASS, UnitModels.euler(xf))
-	var iris := xf * Vector3(0, 0.055, 0.105)
-	m.orb(0.052, 12, 4, iris, Figures.VISOR, UnitModels.euler(xf))
-	m.orb(0.022, 8, 3, iris + xf.basis * Vector3(0, 0.008, 0.042), UnitModels.glow(tier, Surf.PULSE, false))
-	m.socket("eye", iris + xf.basis * Vector3(0, 0.008, 0.06), xf.basis.z)
-
-
-## A gun pod on the pivot `xf` (its back, under the lens), firing along its +Z: a stubby gunmetal
-## barrel and a tip glowing in the tier's glow, the socket `muzzle`.
-static func _gun_pod(m: LowPolyMesh, xf: Transform3D, tier: int, muzzle: String) -> void:
-	var tip := xf * Vector3(0, 0, 0.15)
-	Parts.pipe(m, xf.origin, tip, 0.04, Parts.GUNMETAL, 10, false)
-	m.orb(0.03, 10, 3, tip, UnitModels.glow(tier, Surf.PULSE))
-	m.socket(muzzle, tip, xf.basis.z)
+	var bore := xf * Vector3(0, 0.05, 0.05)
+	var mouth := xf * Vector3(0, 0.05, 0.24)
+	var ahead := UnitModels.euler(xf, Vector3(90, 0, 0))
+	Parts.pipe(m, bore, mouth, 0.07, Parts.GUNMETAL, 12, false)
+	m.tube(0.05, 0.085, 0.05, 12, mouth - xf.basis.z * 0.045, UnitModels.trim(tier, true), ahead)
+	m.disc(0.05, 12, mouth + xf.basis.z * 0.004, Figures.VISOR, ahead)
+	m.disc(0.034, 10, mouth + xf.basis.z * 0.008, UnitModels.glow(tier, Surf.PULSE, false), ahead)
+	m.socket("eye", mouth + xf.basis.z * 0.02, xf.basis.z)
 
 
 # --- The gunship ----------------------------------------------------------------------

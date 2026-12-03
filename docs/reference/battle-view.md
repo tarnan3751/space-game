@@ -411,7 +411,9 @@ timed by `BattleUnits.death_seconds`), `hold` (a beam's).
 
 Deaths, timed by the body's fall (`BattleUnits.death_seconds`) and drawn where the body is drawn
 (its `muzzle` socket as last drawn, `BattleUnits.socket_point`, which turns with the body as it
-rolls; where its fall left it once it is over), at its model's middle's height as built, an air
+rolls, or its middle where the model has none, as the skimmer, whose weapon is its `eye`, has
+none since its pods went: its death effects centre on its body through `socket_point`'s
+fallback; where its fall left it once it is over), at its model's middle's height as built, an air
 unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too: a
 **wreck** is a fireball and a glow `WRECK_BLAST` (0.3) of the way through, then dark smoke and a
 scorch where it came to rest; a **crash** trails smoke from the aircraft as it spirals down (a puff
