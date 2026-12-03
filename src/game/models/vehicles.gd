@@ -104,9 +104,11 @@ static func _roll_cage(m: LowPolyMesh, tier: int) -> void:
 
 
 ## The pintle twin gun on the pivot `xf` (its receiver's foot on the cage's top bar), firing along
-## the pivot's +Z: a gunmetal receiver, an ammo drum of the tier's trim on its left, a gun shield
-## before it, cream at Base and the tier's trim above (the gun's light part, so it is not all dark),
-## two long barrels side by side through it and their muzzles in the tier's glow.
+## the pivot's +Z, one gun mass: a gunmetal receiver, an ammo drum of the tier's trim on its left, a
+## gun shield before it, cream at Base and the tier's trim above (the gun's light part, so it is not
+## all dark), and both barrels in one long gunmetal shroud through it, their short ends and dark
+## bores just past its mouth. The bores do not glow, so the pair never reads as two eyes or two
+## lamps from the front; the muzzle flash shows the shot.
 static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	var rot := UnitModels.euler(xf)
 	m.box_chamfered(Vector3(0.11, 0.07, 0.12), 0.02, xf.origin, Parts.GUNMETAL, rot)
@@ -114,11 +116,11 @@ static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 		UnitModels.euler(xf, Vector3(0, 0, -90)))
 	m.box_chamfered(Vector3(0.2, 0.1, 0.025), 0.01, xf * Vector3(0, 0.0, 0.09),
 		Parts.HULL_LIGHT if tier == Parts.Tier.BASE else UnitModels.trim(tier), rot)
+	m.box_chamfered(Vector3(0.14, 0.075, 0.26), 0.025, xf * Vector3(0, 0.003, 0.18), Parts.GUNMETAL, rot)
 	for k: float in [1.0, -1.0]:
 		var to := xf * Vector3(k * 0.036, 0.04, 0.34)
-		Parts.pipe(m, xf * Vector3(k * 0.036, 0.04, 0.04), to, 0.035, Parts.GUNMETAL, 8)
-		m.disc(0.024, 8, to + xf.basis * Vector3(0, 0, 0.002), UnitModels.glow(tier, Surf.PULSE, false),
-			UnitModels.euler(xf, Vector3(90, 0, 0)))
+		Parts.pipe(m, xf * Vector3(k * 0.036, 0.04, 0.3), to, 0.03, Parts.GUNMETAL, 8, false)
+		m.disc(0.022, 8, to, Parts.HULL_DARK, UnitModels.euler(xf, Vector3(90, 0, 0)))
 		m.socket("muzzle" if k > 0.0 else "muzzle_2", to, xf.basis.z)
 
 
