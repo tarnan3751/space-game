@@ -15,13 +15,20 @@ extends HarnessScenario
 ##
 ## The shield: a Shield Generator beside a silo a Hover Tank attacks: "shield-hit" (8 at 100 ms)
 ## as its shots land on the pool, "shield-drop" (8 at 100 ms) from just before the shot that
-## empties it. The rubble: a Hover Tank fells a Drone Bay; "rubble-settle" (12 at 100 ms) from the
+## empties it, and both again in a battle of its own at the play camera ("-play"). The rubble: a Hover Tank fells a Drone Bay; "rubble-settle" (12 at 100 ms) from the
 ## fall, "smoke-column" (8 at 150 ms) framed up the column SMOKE_DELAY_SECONDS later.
 ##
 ## The abilities are shot twice, each time a battle of its own: close (the sizes above), then at
 ## the play camera (PLAY_ZOOM, each strip's name ending "-play"; no emp-wake). Every strip is shot on
 ## the battle's clock (_battle_strip: BattleView.frame_step, each frame the same seconds of battle
 ## whatever it took to capture), so its frames are evenly spaced.
+##
+## Last, the crowd: the worst case the pooled rings are sized for, short of a whole base, a cluster
+## of CROWD_DEFENCES defences and CROWD_SHIELDS shield generators, an EMP Burst cast on it and the
+## rest of the six-ability stock as Orbital Strikes round it (CROWD_STRIKES), then held CROWD_TICKS,
+## shot once halfway at the play camera ("crowd-emp-play": the disabled defences crackling). Checks: the ground rings and the stun crackles drop nothing (BattleEffects' Timed
+## lists' `dropped`) and the burst disables some of the crowd; the most ground rings live at once and
+## the most defences shown disabled are logged.
 ##
 ## Checks: every cast is accepted, the turret is shown disabled, the strike hits the silo, the
 ## shield's pool empties and the drone bay falls.
@@ -56,6 +63,14 @@ const FALL_CELL := Vector2i(24, 24)
 const FAR_CELL := Vector2i(4, 4)
 const SMOKE_DELAY_SECONDS := 2.0
 const WAIT_TICKS := 1200
+## The crowd: its defences (laser turrets, in rows of four from CROWD_CELL) and shield generators,
+## the strikes cast round it, and how long it is held.
+const CROWD_CELL := Vector2i(16, 16)
+const CROWD_DEFENCE := "laser_turret"
+const CROWD_DEFENCES := 12
+const CROWD_SHIELDS := 3
+const CROWD_STRIKES := 5
+const CROWD_TICKS := 60
 
 var _catalog: Catalog
 
@@ -64,8 +79,10 @@ func run(main: MainScript) -> void:
 	_catalog = main.catalog
 	await _abilities(main, false)
 	await _abilities(main, true)
-	await _shield(main)
+	await _shield(main, false)
+	await _shield(main, true)
 	await _rubble(main)
+	await _crowd(main)
 
 
 ## The three abilities over a turret, a silo and two tanks, close or at the play camera (`play`).
@@ -135,8 +152,10 @@ func _abilities(main: MainScript, play: bool) -> void:
 	await _leave(main)
 
 
-## A shield generator's pool over a silo, taking a tank's shots until it empties.
-func _shield(main: MainScript) -> void:
+## A shield generator's pool over a silo, taking a tank's shots until it empties: close, or at the
+## play camera (`play`, the strips' names ending "-play").
+func _shield(main: MainScript, play: bool) -> void:
+	var tail := "-play" if play else ""
 	var buildings := [
 		{"id": 1, "type": SILO, "level": SILO_LEVEL, "cell": [SILO_CELL.x, SILO_CELL.y]},
 		{"id": 2, "type": SHIELD, "level": 1, "cell": [SHIELD_CELL.x, SHIELD_CELL.y]},
@@ -145,14 +164,14 @@ func _shield(main: MainScript) -> void:
 		return
 	var view: BattleView = main.battle
 	var damage := int(_catalog.unit_level_stats(UNIT, 1).get("damage", 0))
-	frame_world(main, WIDE_ZOOM, (view.building_centre(1) + view.building_centre(2)) * 0.5)
+	frame_world(main, PLAY_ZOOM if play else WIDE_ZOOM, (view.building_centre(1) + view.building_centre(2)) * 0.5)
 	check(view.deploy(UNIT, UNIT_CELLS[0]) == "", "a hover tank deployed by the silo")
 	await _until(view, func() -> bool: return view.sim.shield_hp(2) < int(_catalog.level_stats(SHIELD, 1).get("shield_hp", 0)))
-	await _battle_strip(main, view, "shield-hit", 8, 100)
+	await _battle_strip(main, view, "shield-hit" + tail, 8, 100)
 	var due := func() -> bool:
 		return view.sim.shield_hp(2) <= damage and view.sim.army.cooldown[0] <= LEAD_MS
 	await _until(view, due)
-	await _battle_strip(main, view, "shield-drop", 8, 100)
+	await _battle_strip(main, view, "shield-drop" + tail, 8, 100)
 	await _until(view, func() -> bool: return view.sim.shield_hp(2) == 0)
 	check(view.sim.shield_hp(2) == 0, "the shield's pool emptied")
 	await _leave(main)
@@ -193,6 +212,51 @@ func _battle_strip(main: MainScript, view: BattleView, name: String, count: int,
 	while Engine.get_process_frames() - started < count + 2:
 		await main.get_tree().process_frame
 	view.frame_step = 0.0
+
+
+## The worst case for the pooled rings, short of a whole base: an EMP over a cluster of defences and
+## shield generators and five strikes round it at once; nothing may be dropped.
+func _crowd(main: MainScript) -> void:
+	var buildings := []
+	var id := 1
+	for k: int in CROWD_DEFENCES:
+		var cell := CROWD_CELL + Vector2i(3 * (k % 4), 3 * (k / 4))
+		buildings.append({"id": id, "type": CROWD_DEFENCE, "level": 1, "cell": [cell.x, cell.y]})
+		id += 1
+	for k: int in CROWD_SHIELDS:
+		var cell := CROWD_CELL + Vector2i(3 * k, 9)
+		buildings.append({"id": id, "type": SHIELD, "level": 1, "cell": [cell.x, cell.y]})
+		id += 1
+	if not _open(main, buildings, {UNIT: 2}, {"emp_burst": 1, "orbital_strike": CROWD_STRIKES}):
+		return
+	var view: BattleView = main.battle
+	frame_world(main, PLAY_ZOOM, view.field.cell_to_world(CROWD_CELL + Vector2i(5, 5), 1))
+	await frames(2)
+	check(view.cast("emp_burst", CROWD_CELL + Vector2i(5, 4)) == "", "the EMP burst is cast on the crowd")
+	for k: int in CROWD_STRIKES:
+		check(view.cast("orbital_strike", CROWD_CELL + Vector2i(2 * k, 11)) == "", "strike %d is cast by the crowd" % k)
+	var most := 0
+	var disabled := 0
+	var limit := view.sim.tick + CROWD_TICKS
+	var shot := false
+	while view.sim.tick < limit and not view.sim.is_over():
+		most = maxi(most, view.effects._ground_rings.count)
+		var down := 0
+		for b: int in range(1, id):
+			if view.is_shown_disabled(b):
+				down += 1
+		disabled = maxi(disabled, down)
+		if not shot and view.sim.tick >= limit - CROWD_TICKS / 2:
+			shot = true
+			await screenshot("crowd-emp-play")
+		await frames(1)
+	say("the crowd: %d buildings shown disabled at most, %d ground rings live at most of %d" % [disabled, most,
+		BattleEffects.MAX_GROUND_RINGS])
+	check(disabled > 0, "the crowd's burst disabled some of it (%d)" % disabled)
+	check(view.effects._ground_rings.dropped == 0 and view.effects._stuns.dropped == 0,
+		"the crowd drops no ground ring (%d) and no stun crackle (%d)" % [view.effects._ground_rings.dropped,
+		view.effects._stuns.dropped])
+	await _leave(main)
 
 
 ## Opens a practice battle of `buildings` against `army` (level 1) bringing `abilities`, its HUD

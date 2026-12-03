@@ -254,9 +254,10 @@ var _reveal_at: Dictionary[int, float] = {}
 var _done := PackedInt32Array()
 ## The shield generators.
 var _shields := PackedInt32Array()
-## The defences an EMP burst has disabled, dimmed until the sim wakes them, and the ids done this
-## step, reused.
-var _disabled: Dictionary[int, bool] = {}
+## The defences an EMP burst has disabled, dimmed until the sim wakes them, each with when its
+## crackle's next beat is due (BattleEffects.disabled_beat, every EMP_PULSE_STEP for as long as the
+## sim holds it disabled, a second burst's extension included), and the ids done this step, reused.
+var _disabled: Dictionary[int, float] = {}
 var _woken := PackedInt32Array()
 ## The buildings collapsing (their views, out of _views) and when each fell; the rubble popping up
 ## and when each began.
@@ -729,7 +730,8 @@ func _hum_shields() -> void:
 	_hold_loop(&"shield_hum", up)
 
 
-## The defences an EMP burst disabled whose time is up wake (_woke).
+## The defences an EMP burst disabled whose time is up wake (_woke); the rest crackle on, a beat
+## every EMP_PULSE_STEP.
 func _wake_defences() -> void:
 	if _disabled.is_empty():
 		return
@@ -741,8 +743,14 @@ func _wake_defences() -> void:
 		_disabled.erase(id)
 		if _views.has(id):
 			_woke(id)
+		else:
+			effects.disabled_ended(Vector3(_centres[id].x, 0.0, _centres[id].y), _clock)
 	if _disabled.is_empty():
 		_hold_loop(&"emp_hold", false)
+	for id: int in _disabled:
+		if _clock >= _disabled[id]:
+			_disabled[id] = _clock + BattleEffects.EMP_PULSE_STEP
+			effects.disabled_beat(Vector3(_centres[id].x, 0.0, _centres[id].y), _sizes[id], EMP_RING, _clock)
 
 
 ## Drawn defence `id` wakes from an EMP burst: it loses its grey and its moving parts snap back to
@@ -750,6 +758,7 @@ func _wake_defences() -> void:
 func _woke(id: int) -> void:
 	_views[id].set_disabled(false)
 	var centre := _centres[id]
+	effects.disabled_ended(Vector3(centre.x, 0.0, centre.y), _clock)
 	var top := Vector3(centre.x, _muzzles[id], centre.y)
 	var size := 0.4 + 0.2 * _sizes[id]
 	effects.flash(top, size, MaterialKit.ENERGY, _clock)
@@ -831,11 +840,11 @@ func _ability_used(index: int, x: int, y: int, until: int) -> void:
 			effects.sound(&"swarm_cast", _clock)
 			_loop_for(&"swarm_hum", _clock + seconds)
 		"emp":
-			effects.impact(at, radius, EMP_RING, _clock)
+			effects.emp_burst(at, radius, EMP_RING, _clock)
 			effects.sound(&"emp_burst", _clock, 0.03)
 			for id: int in _views:
 				if not _disabled.has(id) and sim.building_disabled(id):
-					_disabled[id] = true
+					_disabled[id] = _clock
 					_views[id].set_disabled(true)
 			_hold_loop(&"emp_hold", not _disabled.is_empty())
 		_:

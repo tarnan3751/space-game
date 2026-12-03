@@ -43,16 +43,22 @@ const MAX_SPARKS := 96
 const MAX_DEBRIS := 192
 const MAX_PUFFS := 384
 const MAX_GLOWS := 128
-const MAX_STUNS := 64
+## Stun crackles at once: two live a disabled building as its beats join (82 for 41) and the EMP
+## towers' stunned units (about two a tower), so 128.
+const MAX_STUNS := 128
 const MAX_IMPACTS := 256
 const MAX_ARCS := 96
 const MAX_SCORCH := 64
 const MAX_BARS := 768
 ## The abilities' effects at once: swarm domes, strike markers.
 const MAX_ABILITY_EFFECTS := 32
-## Rings on the ground at once (ground_ring): a strike's countdown and the rings sliding down its
-## bolt, and the like.
-const MAX_GROUND_RINGS := 96
+## Rings on the ground at once (ground_ring), counted for the worst case at Command Center 10: a
+## disabled building's beat, one live each, 41 at most (the 38 armed defences and the 3 shield
+## generators); the ability stock of six, at most five strikes (eight each reserved at the cast:
+## four countdown rings and four down the bolt) and an EMP (two), 42; the shields' hit rings, one a
+## generator at a time, 3; the orbital cannon's warning, 1; the grav traps' tightening rings, three
+## each, 18: 105, so 128. The anim_effects scenario's crowd checks none is dropped.
+const MAX_GROUND_RINGS := 128
 ## Muzzle flashes at once, and how long one lasts.
 const MAX_FLASHES := 128
 const FLASH_SECONDS := 0.06
@@ -251,6 +257,18 @@ const SWARM_MOTE_SECONDS := 0.8
 ## with room to spare; their motes at once (SWARM_MOTE_SECONDS over SWARM_MOTE_STEP, eight a swarm).
 const MAX_SWARMS := 8
 const MAX_MOTES := 96
+## An EMP burst: its two rings swelling out to its radius (the second EMP_SECOND_RING later), from
+## EMP_RING_FROM less, over EMP_RING_SECONDS; and on a building it disables a ring swelling round its
+## footprint every EMP_PULSE_STEP while it is down, from EMP_PULSE_FROM less.
+const EMP_SECOND_RING := 0.08
+const EMP_RING_FROM := -0.75
+const EMP_RING_SECONDS := 0.35
+const EMP_PULSE_STEP := 0.6
+## A disabled building's crackle: its arcs' reach for its footprint, and how long each beat's arcs
+## outlast the step, so beats join without a gap.
+const EMP_CRACKLE := 0.6
+const EMP_BEAT_JOIN := 0.05
+const EMP_PULSE_FROM := -0.5
 ## A shot's width and length grow with the camera's size, so a shot holds a readable size on the
 ## screen as the camera pulls out: times 1 at the closest zoom (SHOT_ZOOM_FROM) and SHOT_GROWTH more
 ## a unit of camera size, at most SHOT_SCALE_MAX (about the play camera's 24 and out); a bolt's length
@@ -313,6 +331,8 @@ class Timed:
 	var lift := PackedFloat32Array()
 	## Whether the buffer was last handed over with nothing in it.
 	var _empty := false
+	## Harness hook, read by no game code: entries refused because the list was full.
+	var dropped := 0
 	## MARK only, whose entries stand still most of their life: whether an entry was added since the
 	## last draw, and whether that draw wrote one still to start or shrinking.
 	var _added := false
@@ -330,7 +350,10 @@ class Timed:
 		lift.resize(capacity)
 
 	func add(point: Vector3, size: float, now: float, length: float, tint: Color, rise: float = RISE) -> void:
-		if count == at.size() or size <= 0.0:
+		if size <= 0.0:
+			return
+		if count == at.size():
+			dropped += 1
 			return
 		at[count] = point
 		radius[count] = size
@@ -975,10 +998,15 @@ func setup(walls: int, area: AABB) -> void:
 		bomb.box(Vector3(0.01, 0.06, 0.06), out + Vector3(0, 0, -0.13), FINS, Vector3(0, 0, 90.0 * k + 90.0))
 	_bombs = Flights.new(_multimesh(bomb.to_mesh(), MAX_BOMBS, area, false), MAX_BOMBS)
 
-	# An EMP pulse: a unit-wide ring standing across its flight (+Z), growing as it goes.
+	# An EMP pulse: a thick unit-wide ring standing across its flight (+Z), a white-hot inner edge
+	# inside its colour, growing as it goes.
+	var emp := LowPolyMesh.new()
+	emp.ring(0.12, 0.26, 0.14, 24, Vector3(0, 0, -0.07), CORE, Vector3(90, 0, 0))
+	emp.ring(0.26, 0.5, 0.12, 24, Vector3(0, 0, -0.06), BOLT_SHEATH, Vector3(90, 0, 0))
+	_pulses = Flights.new(_multimesh(_core(emp.to_mesh()), MAX_PULSES, area, false), MAX_PULSES, true)
+	# The vortices' rings: a unit-wide ring standing across +Z.
 	var pulse := LowPolyMesh.new()
 	pulse.ring(0.36, 0.5, 0.1, 20, Vector3(0, 0, -0.05), BOLT, Vector3(90, 0, 0))
-	_pulses = Flights.new(_multimesh(pulse.to_mesh(), MAX_PULSES, area, false), MAX_PULSES, true)
 
 	# A beam: a white-hot core rod in a sheath, a unit across and a unit long along +Z.
 	var rod := LowPolyMesh.new()
@@ -1512,6 +1540,36 @@ func _draw_swarms(now: float) -> void:
 ## A unit healed at `at` by a swarm of `color`, at `now`: a ring flash round it.
 func healed(at: Vector3, color: Color, now: float) -> void:
 	ring_flash(at, 0.45, color.lerp(Color.WHITE, 0.3), now, 0.3)
+
+
+## An EMP burst at `at`, `radius` across, in `color`, at `now`: two rings swelling out to its radius
+## one after the other, a disc and its light on the ground.
+func emp_burst(at: Vector3, radius: float, color: Color, now: float) -> void:
+	var ground := Vector3(at.x, 0.05, at.z)
+	ground_ring(ground, radius, color.lerp(Color.WHITE, 0.5), now, EMP_RING_SECONDS, EMP_RING_FROM)
+	ground_ring(ground, radius * 0.85, color, now + EMP_SECOND_RING, EMP_RING_SECONDS, EMP_RING_FROM)
+	impact(ground, radius, color, now, EMP_RING_SECONDS * 1.5)
+	glow(ground, radius, color, now, EMP_RING_SECONDS * 2.0)
+
+
+## One beat of a building disabled by an EMP, at `at` (its centre on the ground), its footprint
+## `size` across, in `color`, from `now`: arcs crawling over it, a ring swelling round its footprint
+## and a light under it, for EMP_PULSE_STEP (the arcs a little longer, so beats join). BattleView
+## calls it every EMP_PULSE_STEP for as long as the sim holds the building disabled, so nothing is
+## reserved ahead and a second burst's extension crackles on; disabled_ended stops it at once.
+func disabled_beat(at: Vector3, size: float, color: Color, now: float) -> void:
+	var ground := Vector3(at.x, 0.0, at.z)
+	stun(ground, size * EMP_CRACKLE, color.lerp(Color.WHITE, 0.2), now, EMP_PULSE_STEP + EMP_BEAT_JOIN)
+	ground_ring(ground + Vector3.UP * 0.05, size * 0.75, color.lerp(Color.WHITE, 0.35), now, EMP_PULSE_STEP * 0.6,
+		EMP_PULSE_FROM)
+	glow(ground, size * 1.1, color.lerp(Color.WHITE, 0.25), now, EMP_PULSE_STEP)
+
+
+## The building at `at` woke at `now` (or fell): its arcs, rings and light end.
+func disabled_ended(at: Vector3, now: float) -> void:
+	_stuns.end_at(at, now)
+	_ground_rings.end_at(at, now)
+	_glows.end_at(at, now)
 
 
 ## An orbital strike aimed at `at`, `radius` across, from `now` until it lands `seconds` later,
