@@ -53,7 +53,9 @@ static var PULL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.ligh
 static var LASER := _glow(MaterialKit.DEFENCE)
 static var PLASMA := _glow(MaterialKit.ANTIMATTER)
 static var ION := _glow(MaterialKit.ENERGY)
-## The cloaked sentry's shimmer: a hologram, phasing.
+## The cloaked sentry's shimmer: a hologram, phasing; its pod to L5, a deep teal, stealthy by its
+## shape, not by black.
+static var SENTRY_SHELL := Surf.make(MaterialKit.Layer.PLATE, Color("2f7189"), 1.0, Surf.LIT, true)
 static var SHIMMER := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO)
 ## The laser turret's red deck, its plates creeping round it.
 static var BELT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.FLOW_U, false, true, 0.6)
@@ -1151,8 +1153,9 @@ static func build_arc_tower(p: Parts, level: int) -> void:
 		Parts.torus(m, sphere - 0.01, 0.035, 20, 6, centre - Vector3(0, 0.035, 0), Parts.GOLD_ROUND)
 
 
-## A tall hex pod with a red lens eye on the face towards the camera, a red band round it and a
-## glowing cyan ring round its foot. From L4 an armoured hex skirt lifts the pod higher every
+## A tall hex pod in deep teal, stealthy by its shape, not by black, with a red lens eye on the face
+## towards the camera, a red band round it, a red lid and a glowing cyan skirt round its foot; on
+## the lid one stubby fat gun, a third of the pod's width, two slimmer guns from L5. From L4 an armoured hex skirt lifts the pod higher every
 ## level. L4 (Chrome): a chrome skirt
 ## banded in defence red, a chrome lid and gun heads with chrome barrels, cyan seams up the pod's
 ## corners the camera sees and round its shoulder, and a cyan cloak shimmering over the pod's
@@ -1175,27 +1178,25 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([Vector2(0.78, 0), Vector2(0.78, rise - 0.03), Vector2(0.75, rise), Vector2(0, rise)]), 6,
 			ground, _by_tier(p.tier, POD, Parts.CHROME, Parts.OBSIDIAN))
 		m.lathe(PackedVector2Array([Vector2(0.79, 0), Vector2(0.79, 0.05)]), 6, ground + Vector3(0, rise * 0.4 - 0.025, 0), ARMOUR)
-	# The shimmer ring round the pod's foot: a steady cyan glow, so it shows in build mode too.
-	Parts.torus(m, 0.83, 0.04, 6, 8, base, ION_PULSE)
-	var pod := POD if level < 6 else Parts.OBSIDIAN
+	# The glowing skirt round the pod's foot: a steady cyan glow, so it shows in build mode too.
+	m.ring(0.745, 0.84, 0.1, 6, base, ION_PULSE)
+	var pod := SENTRY_SHELL if level < 6 else Parts.OBSIDIAN
 	var top := SENTRY_POD
 	m.lathe(PackedVector2Array([
 		Vector2(0.74, 0), Vector2(0.74, top - 0.14), Vector2(0.58, top), Vector2(0, top),
 	]), 6, base, pod)
 	m.ring(0.72, 0.77, 0.1, 6, base + Vector3(0, 0.1, 0), ARMOUR)
-	for degrees: float in [30.0, 90.0]:
-		m.box_chamfered(Vector3(0.36, 0.1, 0.03), 0.01, Parts.around(0.65, degrees, base.y + 0.07), VENT,
-			Vector3(0, 90.0 - degrees, 0))
 	# The red lens eye on the face towards the camera.
 	var eye := Parts.around(1.0, 30.0, 0.0)
 	m.dome(SENTRY_EYE, 0.05, 12, 3, eye * 0.645 + base + Vector3(0, 0.28, 0), LASER_PULSE, Parts.facing(eye))
-	Parts.drum(m, 0.44, 0.05, 0.02, 6, base + Vector3(0, top, 0), _by_tier(p.tier, Parts.HULL_DARK, Parts.CHROME, Parts.OBSIDIAN))
+	# The lid in defence red at every tier, the sentry's big red part.
+	Parts.drum(m, 0.5, 0.05, 0.02, 6, base + Vector3(0, top, 0), ARMOUR)
 	if level >= 3:
-		m.ring(0.43, 0.47, 0.1, 6, base + Vector3(0, top - 0.04, 0), GOLD if p.tier >= Parts.Tier.GOLD else Parts.HULL_DARK)
+		m.ring(0.49, 0.53, 0.1, 6, base + Vector3(0, top - 0.04, 0), GOLD if p.tier >= Parts.Tier.GOLD else Parts.HULL_DARK)
 	# The lid gun scans, turning about the pod's axis.
 	var lid := p.moving(base + Vector3(0, top + 0.05, 0), Motion.swing(Vector3.UP, 30.0, 5.0))
 	var guns: Array[float] = [0.0]
-	if level >= 2:
+	if level >= 5:
 		guns = [-0.17, 0.17]
 	var yaw := SCREEN_RIGHT - 30.0
 	# The gun heads pitch on their own part riding the lid, about a trunnion through them, so the pod
@@ -1208,8 +1209,7 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 	var shift := Vector3.ZERO if on_lid else trunnion
 	heads.socket("trunnion", trunnion - shift, Vector3.UP)
 	for k: int in guns.size():
-		_sentry_gun(heads, LowPolyMesh.turn(Vector3(guns[k], 0, 0), Vector3(0, yaw, 0)) - shift, yaw, level, p.tier, k,
-			guns.size())
+		_sentry_gun(heads, LowPolyMesh.turn(Vector3(guns[k], 0, 0), Vector3(0, yaw, 0)) - shift, yaw, level, p.tier, k)
 	if level >= 5:
 		# A broad armoured mantlet bridging the two gun heads, standing on two cheeks either side of
 		# them, high enough that they pitch up under it; its front edge and a sensor dome on it lit
@@ -2015,25 +2015,34 @@ static func _vane(s: LowPolyMesh, root: Vector3, tip: Vector3, width: float, thi
 				s.triangle(a, b, end, surf)
 
 
-## The cloaked sentry's gun: a low head on the lid with a short barrel and a red sight. From L4 a
-## chrome head and barrel (obsidian from the Obsidian tier), twin longer barrels from L5. Each barrel's
-## end is a muzzle socket, the `guns` guns' in turn (this is gun `gun`), then their second barrels.
-static func _sentry_gun(m: LowPolyMesh, pos: Vector3, yaw: float, level: int, tier: int, gun: int, guns: int) -> void:
+## The cloaked sentry's gun: a low head on the lid with one stubby fat barrel (to L4 alone on the
+## lid, its barrel a third of the pod's width with its muzzle brake, behind a broad gun shield from
+## L2; from L5 one of two, slimmer and
+## longer) and a red sight. From L4 a chrome head and barrel (obsidian from the Obsidian tier). Each
+## barrel's end is a muzzle socket, the guns' in turn (this is gun `gun`).
+static func _sentry_gun(m: LowPolyMesh, pos: Vector3, yaw: float, level: int, tier: int, gun: int) -> void:
 	var heading := Vector3(0, yaw, 0)
-	m.box_chamfered(Vector3(0.26, 0.15, 0.34), 0.04, pos, _by_tier(tier, SHELL_MID, Parts.CHROME, Parts.OBSIDIAN), heading)
+	var single := level < 5
+	var head := Vector3(0.4, 0.22, 0.4) if single else Vector3(0.28, 0.18, 0.36)
+	# Standing a little off the lid, so the gun pitches clear of it.
+	pos += Vector3(0, 0.04, 0)
+	m.box_chamfered(head, 0.05, pos, _by_tier(tier, SHELL_MID, Parts.CHROME, Parts.OBSIDIAN), heading)
 	var aim := Vector3(84, yaw, 0)
 	var barrel := BARREL if tier < Parts.Tier.CHROME else Parts.CHROME_ROUND
-	var across: Array[float] = [0.0]
-	if level >= 5:
-		across = [-0.055, 0.055]
-	var length := 0.42 if level < 5 else 0.52
-	for k: int in across.size():
-		var root := _at(pos, Vector3(across[k], 0.08, 0.12), heading)
-		m.prism(0.045 if level < 5 else 0.038, 0.045 if level < 5 else 0.038, length, 16, root, barrel, aim)
-		var muzzle := k * guns + gun
-		m.socket("muzzle" if muzzle == 0 else "muzzle_%d" % (muzzle + 1), _at(root, Vector3(0, length + 0.02, 0), aim),
-			LowPolyMesh.turn(Vector3.UP, aim))
-	m.box(Vector3(0.1, 0.04, 0.02), _at(pos, Vector3(0, 0.08 if level < 5 else 0.125, 0.171), heading), LASER, heading)
+	var bore := 0.12 if single else 0.085
+	var length := 0.4 if single else 0.5
+	var root := _at(pos, Vector3(0, head.y * 0.5, 0.1), heading)
+	m.prism(bore, bore, length, 16, root, barrel, aim)
+	m.tube(bore * 0.55, bore + 0.03, 0.1, 16, _at(root, Vector3(0, length - 0.08, 0), aim), GOLD if tier >= Parts.Tier.GOLD else
+		Parts.GUNMETAL, aim)
+	m.socket("muzzle" if gun == 0 else "muzzle_%d" % (gun + 1), _at(root, Vector3(0, length + 0.02, 0), aim),
+		LowPolyMesh.turn(Vector3.UP, aim))
+	if single and level >= 2:
+		# From L2 a broad gun shield in hull-light (the tier's plate from L4) across the head's front, the
+		# barrel through it: the step that shows at the play camera.
+		m.box_chamfered(Vector3(0.6, 0.34, 0.07), 0.03, _at(pos, Vector3(0, -0.04, head.z * 0.5 + 0.035), heading),
+			_by_tier(tier, SHELL, Parts.CHROME, Parts.OBSIDIAN), heading)
+	m.box(Vector3(0.14, 0.02, 0.06), _at(pos, Vector3(0, head.y, head.z * 0.5 - 0.06), heading), LASER, heading)
 
 
 ## A tesla coil standing on `base`: a dark column `height` tall stacked with white insulator
