@@ -61,12 +61,13 @@ const SOCKET_REACH := 0.12
 const SETTLE_SECONDS := 0.5
 const SETTLE_FRAMES := 10
 ## The battle: the turret's id and level, the rangers deployed, the tick the walk is shot at, and
-## the most frames a wait takes.
+## the most battle ticks a wait takes (a minute of battle). Counted in ticks, not frames: the battle
+## runs on real time, and a window off the screen draws many times the display's frames a second.
 const TURRET := 2
 const TURRET_LEVEL := 3
 const RANGERS := 6
 const WALK_TICK := 40
-const MAX_WAIT_FRAMES := 3000
+const MAX_WAIT_TICKS := 1200
 
 var _turret_shots: Array[String] = []
 var _bolts_seen := 0
@@ -252,7 +253,7 @@ func _battle(main: MainScript) -> void:
 	main.get_tree().process_frame.connect(_on_frame.bind(view))
 	var field_point := view.building_centre(TURRET) + Vector3(1.0, 0.4, 5.0)
 
-	await _until(main, func() -> bool: return view.sim.tick >= WALK_TICK)
+	await _until(view, func() -> bool: return view.sim.tick >= WALK_TICK)
 	view.speed = 0
 	await frame_settled(main, 24.0, field_point, SETTLE_SECONDS, SETTLE_FRAMES)
 	await screenshot("battle-walk-24")
@@ -260,8 +261,11 @@ func _battle(main: MainScript) -> void:
 	await screenshot("battle-walk-10")
 	view.speed = 1
 
-	await _until(main, func() -> bool: return _turret_shots.size() >= 3)
+	await _until(view, func() -> bool: return _turret_shots.size() >= 3)
 	check(_turret_shots.size() >= 3, "the turret fired three times (%d)" % _turret_shots.size())
+	if _turret_shots.size() < 3:
+		main.get_tree().process_frame.disconnect(_on_frame)
+		return
 	check(_worst_aim <= AIM_TOLERANCE, "every turret bolt left with the head facing its target (worst %.1f degrees)"
 		% _worst_aim)
 	for k: int in 3:
@@ -271,7 +275,7 @@ func _battle(main: MainScript) -> void:
 				% [k, k + 1, _turret_shots[k - 1], _turret_shots[k]])
 	# The next shot: pause a frame after it, while its flash shows.
 	var shots := _turret_shots.size()
-	await _until(main, func() -> bool: return _turret_shots.size() > shots)
+	await _until(view, func() -> bool: return _turret_shots.size() > shots)
 	await frames(1)
 	view.speed = 0
 	var target := view.sim.building_target(TURRET)
@@ -288,12 +292,12 @@ func _battle(main: MainScript) -> void:
 	await screenshot("battle-shot-10")
 	view.speed = 1
 
-	await _until(main, func() -> bool: return _ranger_bolts >= 2)
+	await _until(view, func() -> bool: return _ranger_bolts >= 2)
 	check(_ranger_bolts >= 2, "rangers fired (%d bolts checked)" % _ranger_bolts)
 	check(_ranger_bad == 0, "every ranger bolt left in front of its ranger, at its rifle, not its middle (%d did not)"
 		% _ranger_bad)
 	var shooter := _last_shooter
-	await _until(main, func() -> bool: return _last_shooter != shooter and _last_shooter > 0)
+	await _until(view, func() -> bool: return _last_shooter != shooter and _last_shooter > 0)
 	if _last_shooter > 0:
 		view.speed = 0
 		await frame_settled(main, 6.0, view.units.aim_point(_last_shooter), SETTLE_SECONDS, SETTLE_FRAMES)
@@ -301,7 +305,7 @@ func _battle(main: MainScript) -> void:
 	view.speed = 1
 	main.get_tree().process_frame.disconnect(_on_frame)
 	view.surrender()
-	await _until(main, func() -> bool: return view.sim.is_over())
+	await _until(view, func() -> bool: return view.sim.is_over())
 	view.leave()
 	await frames(2)
 
@@ -350,9 +354,8 @@ func _on_frame(view: BattleView) -> void:
 			_ranger_bad += 1
 
 
-## Awaits frames until `done` holds, or MAX_WAIT_FRAMES.
-func _until(main: MainScript, done: Callable) -> void:
-	var waited := 0
-	while not done.call() and waited < MAX_WAIT_FRAMES:
-		await main.get_tree().process_frame
-		waited += 1
+## Awaits frames until `done` holds, the battle is over, or MAX_WAIT_TICKS of it have passed.
+func _until(view: BattleView, done: Callable) -> void:
+	var limit := view.sim.tick + MAX_WAIT_TICKS
+	while not done.call() and not view.sim.is_over() and view.sim.tick < limit:
+		await frames(1)
