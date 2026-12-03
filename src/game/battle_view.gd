@@ -193,10 +193,11 @@ const FUNNEL_SINK := 0.2
 ## A camera shake's strength (world units) and length for a mega mine and an orbital strike.
 const QUAKE := 0.18
 const QUAKE_SECONDS := 0.45
-## The abilities' tints: the swarm's dome, the EMP's ring, the strike's marker (the defence red,
+## The abilities' tints: the swarm's dome, the EMP's ring (the EMP tower's hazard yellow: one colour
+## for EMP everywhere), the strike's marker (the defence red,
 ## lightened, so it stands out on the violet ground) and its blast.
 const SWARM_GLOW := MaterialKit.NANITE_GREEN
-const EMP_RING := MaterialKit.ARC_BLUE
+const EMP_RING := MaterialKit.HAZARD
 const STRIKE_MARKER := Color("f0878f")
 const STRIKE_BLAST := Color("ff6a3d")
 const STRIKE_CORE := Color("fff6e0")

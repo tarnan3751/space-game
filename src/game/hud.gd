@@ -211,7 +211,7 @@ const TOAST_SOUNDS: Array[StringName] = [&"toast_info", &"ui_denied", &"toast_re
 ## coin's, which HudIcon holds to its coin value.
 const ABILITY_COLORS := {
 	"swarm": MaterialKit.NANITE_GREEN,
-	"emp": MaterialKit.ARC_BLUE,
+	"emp": MaterialKit.HAZARD,
 	"strike": MaterialKit.DEFENCE,
 }
 ## A unit level with no train_cost, shared so a lookup builds none.

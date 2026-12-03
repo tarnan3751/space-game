@@ -252,7 +252,8 @@ set by `Hud.show_ability_glyph`), each drawn with mass rather than lines: **swar
 three sizes overlapping, each with a darker lower band and a white highlight, the largest in front
 with a white "+" on it, in nanite green; **emp** three thick concentric arcs opening upward, each
 with a lighter inner edge, and a slim white zigzag bolt down through them, its jog below the
-innermost arc so all three show either side of it, in arc blue; **strike** a thick white crosshair
+innermost arc so all three show either side of it, in hazard yellow (the EMP's colour everywhere: the EMP
+tower's pulse, the burst's rings, the stun's crackle); **strike** a thick white crosshair
 (a ring in four arcs between four bars) round a dot of defence red, broken by a hazard-yellow bolt
 falling into it from the upper right, its corner kept inside a coin's ring.
 
