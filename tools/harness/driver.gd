@@ -12,7 +12,8 @@ extends SceneTree
 ## touches user://base.json. --no-cheats is main.gd's too: without it a debug build makes
 ## every level free and one second at most, so run.sh passes it and scenarios run on the
 ## real numbers. Headless runs check logic only; a rendered run (no
-## --headless) also saves screenshots. The exit code is 0 when every check passed.
+## --headless) also saves screenshots, and draws every frame whether its window can be seen or not
+## (Drawer). The exit code is 0 when every check passed.
 ##
 ## A watchdog ends a run that has not finished --timeout seconds (HARNESS_TIMEOUT_SECONDS by
 ## default) after the scenario started: one stopped by a runtime error, or awaiting a signal
@@ -88,6 +89,11 @@ func _initialize() -> void:
 		scenario_name, "headless" if headless else "rendered", out_dir])
 	say("harness: save %s, clock starts at %d, timeout %d s" % [save_path, _clock, timeout_seconds])
 
+	if not headless:
+		# The main loop sleeps between frames while no window can draw; drawn, it does not.
+		OS.low_processor_usage_mode_sleep_usec = 0
+		root.add_child(Drawer.new())
+
 	var scene: PackedScene = load(MAIN_SCENE)
 	_main = scene.instantiate()
 	root.add_child(_main)
@@ -121,6 +127,36 @@ func _run(scenario_path: String) -> void:
 	_main.audio.shut_down()
 	await create_timer(SILENCE_SECONDS).timeout
 	_finish()
+
+
+## Draws a frame whenever the engine's main loop did not draw the one before: it skips drawing while
+## its window cannot be drawn (minimised, covered, on another Space), which would leave the viewport
+## texture, and every screenshot after it, on the last frame drawn. Its node processes last in the
+## frame, where the main loop draws. A draw is forced only on a frame after one the main loop left
+## undrawn, so a window that cannot draw is drawn from its second frame on, and one that can is never
+## drawn twice.
+class Drawer extends Node:
+	var _drawn: bool = true
+	var _forcing: bool = false
+
+
+	func _ready() -> void:
+		process_priority = 1 << 30
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		RenderingServer.frame_post_draw.connect(_on_drawn)
+
+
+	func _process(delta: float) -> void:
+		if not _drawn:
+			_forcing = true
+			RenderingServer.force_draw(false, delta)
+			_forcing = false
+		_drawn = false
+
+
+	func _on_drawn() -> void:
+		if not _forcing:
+			_drawn = true
 
 
 func _on_timeout() -> void:
@@ -179,6 +215,16 @@ func advance(seconds: int) -> void:
 	say("advance %d s -> t=%d" % [seconds, _clock])
 
 
+## Returns two frames after a capture. Reading the texture back and encoding the PNG make the frame
+## that captures long (a fifth of a second or more), and the next frame's delta carries all of it: a
+## SceneTree timer created before that delta is applied, as one awaited right after a shot is, would
+## count the capture's time as its own and fire early, before a play Audio scheduled by the real clock
+## at the same moment.
+func _past_capture() -> void:
+	await process_frame
+	await process_frame
+
+
 func frames(count: int) -> void:
 	for i: int in maxi(count, 0):
 		await process_frame
@@ -203,6 +249,7 @@ func screenshot(name: String, may_repeat: bool = false) -> void:
 		say("screenshot %s (%dx%d)%s" % [file_name, image.get_width(), image.get_height(), marker])
 	else:
 		check(false, "could not save %s: %s" % [path, error_string(error)])
+	await _past_capture()
 
 
 ## `count` frames of the window about `step_ms` of real time apart, each downscaled to
@@ -257,3 +304,4 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 			step_ms, identical, _main.camera.size, ", centre half" if crop else "", " ".join(gaps)])
 	else:
 		check(false, "could not save %s: %s" % [path, error_string(error)])
+	await _past_capture()
