@@ -42,12 +42,13 @@ const FAR_DETAIL := 0.5
 ## mesh; a rotor spins through LowPolyMesh.set_motion instead.
 const MAX_MOVING := 0
 
-## The glows' tint per tier: the kit's energy cyan to Chrome, then near-white violets, a pale one
-## at Obsidian and a whiter one at Crown. A unit's glows are small and pulse down to 0.55, so the
-## buildings' violets (ANTIMATTER, the cores' C9A2FF) sink into the violet field and read as holes;
-## these stay glows against the field and the obsidian hull.
+## The glows' tint per tier: the kit's energy cyan to Chrome, then a hot magenta at Obsidian and a
+## hot gold at Crown, saturated and steady (glow()), so the two top tiers' muzzles, lamps and rings
+## read as light. A near-white violet pulsing down to 0.55 read as grey paint, and the buildings'
+## violets (ANTIMATTER, the cores' C9A2FF) sink into the violet field and read as holes; a magenta
+## parts from the field's blue-violet by its hue, and Crown's gold matches its filigree.
 const GLOW_TINTS: Array[Color] = [
-	MaterialKit.ENERGY, MaterialKit.ENERGY, MaterialKit.ENERGY, Color("dcc4ff"), Color("ead6ff"),
+	MaterialKit.ENERGY, MaterialKit.ENERGY, MaterialKit.ENERGY, Color("ff6cf0"), Color("ffc93c"),
 ]
 
 ## Crown's trim: gold filigree, the bands layer in core gold, at a finer repeat than the
@@ -57,10 +58,15 @@ static var CROWN_TRIM_ROUND := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CO
 ## Obsidian's and Crown's panels: the buildings' violet veins (Parts.VEINS) in the cores' bright
 ## violet, so they read as glowing panels on a unit's small faces, and still, at phase 0, since a
 ## phase is shared by every effect of a part and a hovering unit bobs every part on phase 0; a FLOW
-## phase would put its veins out of step.
+## phase would put its veins out of step. At VEIN_REPEAT, under half the buildings' repeat, so a
+## unit's plate carries two or three fat veins a camera-size-24 view can see, not a hairline web.
 const VEIN_TINT := Color("c9a2ff")
-static var VEINS := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, 1.0, Surf.UNLIT)
-static var VEINS_ROUND := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, 1.0, Surf.UNLIT, true)
+const VEIN_REPEAT := 0.4
+static var VEINS := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REPEAT, Surf.UNLIT)
+static var VEINS_ROUND := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REPEAT, Surf.UNLIT, true)
+## Obsidian's trim: a violet light strip, the glow layer in the veins' violet, unlit and steady, as
+## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as grey.
+static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Surf.UNLIT, true)
 
 ## How far a pilot's helmet shows over its windscreen's top edge, in helmet radii (seat_under()):
 ## a little over one, so the visor shows whole past the glass in front of it.
@@ -150,7 +156,7 @@ static func build(type: String, tier: int, detail: float = 1.0) -> Parts:
 # --- The tier palette ---------------------------------------------------------------
 # As the buildings' tiers (docs/reference/art-style.md, **Tiers**): a machine's hull is cream at
 # Base and Gold, chrome at Chrome, obsidian at Obsidian and Crown; its panels hull mid, then violet
-# veins from Obsidian; its trim hull mid, gold, cyan strips, chrome on the obsidian, and gold
+# veins from Obsidian; its trim hull mid, gold, cyan strips, violet strips on the obsidian, and gold
 # filigree at Crown. The crews keep their own paint.
 
 ## The main hull of `tier` (plates, chassis, fuselage, armour); `smooth` for the smooth version.
@@ -188,7 +194,7 @@ static func deck(m: LowPolyMesh, size: Vector3, pos: Vector3, tier: int, rot: Ve
 
 
 ## The trim of `tier` (rims, caps, bands, collars, edges): hull mid at Base, then gold, the cyan
-## light strips at Chrome, chrome on the obsidian and Crown's gold filigree.
+## light strips at Chrome, the violet light strips on the obsidian and Crown's gold filigree.
 static func trim(tier: int, smooth: bool = false) -> Surf:
 	match tier:
 		Parts.Tier.GOLD:
@@ -196,17 +202,20 @@ static func trim(tier: int, smooth: bool = false) -> Surf:
 		Parts.Tier.CHROME:
 			return Parts.CYAN_STRIP
 		Parts.Tier.OBSIDIAN:
-			return Parts.CHROME_ROUND if smooth else Parts.CHROME
+			return OBSIDIAN_TRIM
 		Parts.Tier.CROWN:
 			return CROWN_TRIM_ROUND if smooth else CROWN_TRIM
 	return Parts.HULL_MID_ROUND if smooth else Parts.HULL_MID
 
 
 ## A glow of `tier`: the glow layer in GLOW_TINTS[tier], unlit, smooth, with `flags` added (PULSE
-## for flames, BLINK for a lamp) and PULSE from Chrome up, so a higher tier's glows are livelier;
-## not outlined unless `outline` (a glow under 0.06 across). Made once per look and shared.
+## for flames, BLINK for a lamp) and PULSE at Chrome, so its cyan is livelier; from Obsidian up
+## steady, PULSE taken off, since its dip to 0.55 turned a small glow to paint; not outlined unless
+## `outline` (a glow under 0.06 across). Made once per look and shared.
 static func glow(tier: int, flags: int = 0, outline: bool = true) -> Surf:
-	var all := Surf.UNLIT | flags | (Surf.PULSE if tier >= Parts.Tier.CHROME and (flags & Surf.BLINK) == 0 else 0)
+	var all := Surf.UNLIT | flags | (Surf.PULSE if tier == Parts.Tier.CHROME and (flags & Surf.BLINK) == 0 else 0)
+	if tier >= Parts.Tier.OBSIDIAN:
+		all &= ~Surf.PULSE
 	var key := "%d/%d/%s" % [tier, all, outline]
 	_glows_lock.lock()
 	if not _glows.has(key):

@@ -825,24 +825,31 @@ sockets (**Sockets**), which the battle fires its shots from.
   | Base | `HULL_LIGHT` (cream) | `HULL_MID` | `HULL_MID` | `ENERGY` cyan |
   | Gold | cream | `HULL_MID` | `GOLD_TRIM` | cyan |
   | Chrome | `CHROME` | `HULL_MID` | `CYAN_STRIP` (glowing, PULSE) | cyan, PULSE |
-  | Obsidian | `OBSIDIAN` | violet veins | `CHROME` | `DCC4FF`, PULSE |
-  | Crown | `OBSIDIAN` | violet veins | gold filigree (`CROWN_TRIM`) | `EAD6FF`, PULSE |
+  | Obsidian | `OBSIDIAN` | violet veins | `OBSIDIAN_TRIM` (violet light strips) | `FF6CF0`, steady |
+  | Crown | `OBSIDIAN` | violet veins | gold filigree (`CROWN_TRIM`) | `FFC93C`, steady |
 
   The veins (`UnitModels.VEINS`) are the buildings' veins layer in the cores' bright violet
   (`C9A2FF`), unlit and still at phase 0 (a FLOW phase would put a bobbing unit's veins out of
-  step), so they read as glowing panels on a unit's small faces. `veined(tier)` is the hull to
-  Chrome and the veins from Obsidian, for the large surfaces that would leave a dark tier too dark
-  (the skimmer's saucer, the bomber's wings). `CROWN_TRIM` is gold filigree on the bands layer at
-  five repeats a unit, finer than the buildings' so a small plate still shows a band. The glows
-  are near-white violets above Chrome: a unit's glows are small and PULSE dims them to 0.55, so
-  the buildings' violets (`ANTIMATTER`, the cores' `C9A2FF`) sank into the violet field and a
-  muzzle's bore or a flame read as a hole; `DCC4FF` and `EAD6FF` stay glows against the field and
-  the obsidian. A flame adds PULSE, a lamp BLINK.
+  step), at `VEIN_REPEAT` (0.4 repeats a unit, under half the buildings'), so a unit's plate
+  carries two or three fat veins the play camera sees rather than a hairline web. `veined(tier)`
+  is the hull to Chrome and the veins from Obsidian, for the large camera-facing surfaces that
+  would leave a dark tier too dark: the skimmer's saucer top, the bomber's wings, the siege
+  walker's hull and the block behind its pilot, the titan's bridge and cannon housings, the
+  gunship's fuselage, and every deck plate. `OBSIDIAN_TRIM` is the glow layer in the veins'
+  violet, unlit and steady, Obsidian's light strip as `CYAN_STRIP` is Chrome's (chrome trim on
+  the obsidian read as grey). `CROWN_TRIM` is gold filigree on the bands layer at five repeats a
+  unit, finer than the buildings' so a small plate still shows a band. The two top tiers' glows
+  are saturated and steady (`glow()` takes PULSE off from Obsidian up, whatever the caller asks):
+  a hot magenta at Obsidian, which parts from the field's blue-violet by its hue, and a hot gold
+  at Crown, its filigree's colour, so the top tier is the loudest. The near-white violets they
+  replace (`DCC4FF`, `EAD6FF`), dimmed to 0.55 by PULSE, read as grey paint on a muzzle, and the
+  buildings' violets (`ANTIMATTER`, `C9A2FF`) sink into the field and read as holes. Chrome's cyan
+  glows pulse. A flame adds PULSE (from Obsidian up it stays steady), a lamp BLINK.
   **The deck rule:** every machine carries one camera-facing top plate,
   `UnitModels.deck(m, size, pos, tier, rot)`, so no tier reads as a dark lump from the camera: a
   thin plate of `veined(tier)` (the hull to Chrome, the veins from Obsidian) with, from Gold up, a
   strip of `trim(tier)` down its middle (half its width, 0.9 of its length: gold, the cyan strip,
-  chrome on the veins, Crown's filigree), as the titan's deck cap is a trim face. The dune runner's
+  the violet strip on the veins, Crown's filigree), as the titan's deck cap is a trim face. The dune runner's
   are a long fender along each side over the wheels and a rear deck round the engine block, where
   the camera sees them past the bonnet and the driver; the hover tank's on its hull round the turret, the walker's
   on the block behind its pilot, the gunship's on its roof and the bomber's along its body; the

@@ -130,10 +130,10 @@ const TITAN_RECOIL := 0.25
 static func build_siege_walker(p: Parts) -> void:
 	var m := p.body
 	var tier := p.tier
-	m.box_chamfered(Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), UnitModels.hull(tier))
+	m.box_chamfered(Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), UnitModels.veined(tier))
 	var band := ORANGE_FINE if tier <= Parts.Tier.GOLD else UnitModels.trim(tier)
 	m.box_chamfered(Vector3(0.44, 0.13, 0.05), 0.02, Vector3(0, 0.84, 0.27), band)
-	m.box_chamfered(Vector3(0.44, 0.12, 0.18), 0.04, Vector3(0, 1.14, -0.17), UnitModels.hull(tier))
+	m.box_chamfered(Vector3(0.44, 0.12, 0.18), 0.04, Vector3(0, 1.14, -0.17), UnitModels.veined(tier))
 	UnitModels.deck(m, Vector3(0.36, 0.012, 0.1), Vector3(0, 1.26, -0.17), tier)
 	for side: float in [1.0, -1.0]:
 		_walker_leg(m, UnitModels.pivot(Vector3(side * 0.31, 0.86, -0.02)), side, tier)
@@ -311,7 +311,7 @@ static func build_titan(p: Parts) -> void:
 	Parts.drum(m, 0.3, 0.22, 0.05, 16, Vector3(0, 1.1, 0), Parts.GUNMETAL)
 	for side: float in [1.0, -1.0]:
 		_titan_leg(m, UnitModels.pivot(Vector3(side * 0.42, 1.2, 0)), side, tier)
-	m.box_chamfered(Vector3(1.04, 0.42, 0.86), 0.09, Vector3(0, 1.3, 0), UnitModels.hull(tier))
+	m.box_chamfered(Vector3(1.04, 0.42, 0.86), 0.09, Vector3(0, 1.3, 0), UnitModels.veined(tier))
 	m.box_chamfered(Vector3(1.04, 0.32, 0.36), 0.08, Vector3(0, 1.72, -0.25), ORANGE)
 	m.box_chamfered(Vector3(0.9, 0.05, 0.3), 0.02, Vector3(0, 2.04, -0.25), UnitModels.trim(tier))
 	var seat := UnitModels.seat_under(1.72 + UnitModels.canopy_top(0.54, 34.0), 0.42)
@@ -366,7 +366,7 @@ static func _cannon_arm(m: LowPolyMesh, xf: Transform3D, side: float, tier: int)
 	Parts.drum(m, 0.14, 0.12, 0.03, 16, xf.origin, Parts.GUNMETAL, UnitModels.euler(xf, Vector3(0, 0, -side * 90.0)))
 	m.rig = Rig.part(Rig.SLIDE_L if side > 0.0 else Rig.SLIDE_R, xf.basis * Vector3(0, 0, -TITAN_RECOIL))
 	var housing := Vector3(side * 0.26, -0.15, 0.0)
-	m.box_chamfered(Vector3(0.3, 0.3, 0.64), 0.07, xf * housing, UnitModels.hull(tier), UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.3, 0.3, 0.64), 0.07, xf * housing, UnitModels.veined(tier), UnitModels.euler(xf))
 	m.box_chamfered(Vector3(0.22, 0.05, 0.5), 0.02, xf * (housing + Vector3(0, 0.3, -0.02)), ORANGE, UnitModels.euler(xf))
 	var bore := housing + Vector3(0, 0.15, 0)
 	Parts.pipe(m, xf * (bore + Vector3(0, 0, 0.3)), xf * (bore + Vector3(0, 0, 0.78)), 0.1, Parts.GUNMETAL, 16, false)

@@ -114,7 +114,7 @@ static func build_gunship(p: Parts) -> void:
 	var bottom := GUNSHIP_HOVER + 0.06
 	m.flags = Surf.BOB
 	m.rig = Rig.part(Rig.BANK, Vector3(0, bottom + 0.16, 0))
-	m.box_chamfered(Vector3(0.38, 0.32, 0.72), 0.08, Vector3(0, bottom, -0.02), UnitModels.hull(tier))
+	m.box_chamfered(Vector3(0.38, 0.32, 0.72), 0.08, Vector3(0, bottom, -0.02), UnitModels.veined(tier))
 	m.box_chamfered(Vector3(0.39, 0.08, 0.73), 0.02, Vector3(0, bottom - 0.002, -0.02), Parts.HULL_DARK)
 	UnitModels.deck(m, Vector3(0.22, 0.016, 0.56), Vector3(0, bottom + 0.32, -0.04), tier)
 	m.box_chamfered(Vector3(0.3, 0.24, 0.3), 0.07, Vector3(0, bottom, 0.4), UnitModels.hull(tier))
