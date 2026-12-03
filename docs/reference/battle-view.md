@@ -161,10 +161,12 @@ The view stays on the field after the end, its last effects finishing, until `le
   (`BattleEffects.canister`); a grav trap's funnel spinning for
   `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away. A glow decal lights
   the ground under each. The sim's rule is untouched: a trap is never shown before it springs.
-- **Shields**: the shield generators' pools are faint hologram domes in energy cyan over their
-  ranges, one MultiMesh for all of them (`BattleEffects.add_shield`, at most `MAX_SHIELDS`, 16),
-  up while the pool is; when the pool absorbs, the dome flickers for 0.3 s between full and
-  faded, brighter on the full beats, and never hides; when it is gone it fades out over
+- **Shields**: the shield generators' pools are energy domes in cyan over their ranges, one
+  MultiMesh for all of them (`BattleEffects.add_shield`, at most `MAX_SHIELDS`, 16), up while the
+  pool is: 40 sides on `DOME_SHADER`, clear at the crown (`SHIELD_CROWN`, 0.08) and denser at the
+  skirt (`SHIELD_SKIRT`, 0.5) with a rim, so the buildings under it show, and a bright ring on the
+  ground at its edge; when the pool absorbs, the dome flickers for 0.3 s between full and faded,
+  brighter on the full beats, and never hides, and a ring swells to its edge; when it is gone it fades out over
   `SHIELD_DROP_SECONDS` (0.4 s), swelling a little, inside an energy ring the size of its range.
 
 ## Units

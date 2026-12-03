@@ -223,6 +223,13 @@ const SHIELD_FLICKER_FADE := 0.55
 const SHIELD_FLICKER_BRIGHT := 1.6
 const SHIELD_DROP_SECONDS := 0.4
 const SHIELD_DROP_SWELL := 0.08
+## A shield dome's alpha at its skirt and its crown (DOME_SHADER), the inner edge of its ring on the
+## ground (a share of its radius), and how far a ring swells to its edge when its pool absorbs.
+const SHIELD_SKIRT := 0.5
+const SHIELD_CROWN := 0.08
+const SHIELD_RING := 0.95
+const SHIELD_HIT_FROM := -0.12
+const SHIELD_HIT_SECONDS := 0.3
 const MAX_SHIELDS := 16
 ## A sound dated less than this far ahead (seconds of real time) plays at once rather than
 ## scheduled: under a frame.
@@ -866,7 +873,7 @@ static var CORE := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLI
 static var BOLT_SHEATH := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var ARC := Surf.make(MaterialKit.Layer.GLOW, Color("cfe9ff"), 1.0, Surf.UNLIT | Surf.JITTER | Surf.LIGHTNING)
-static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
+static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false, 1.0)
 ## The strike's crosshair: an unlit glow the instance colour tints, pulsing.
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 ## The fireball (a blast's, the strike's): an opaque unlit burst the instance colour tints, popping,
@@ -986,6 +993,8 @@ var _shield_radius: Dictionary[int, float] = {}
 var _shield_pool: Dictionary[int, int] = {}
 var _shield_flicker: Dictionary[int, float] = {}
 var _shield_drop: Dictionary[int, float] = {}
+## When each shield's hit ring last swelled: one a shield at a time, however fast it absorbs.
+var _shield_rang: Dictionary[int, float] = {}
 ## Whether a shield was added or its pool moved since the domes were last handed over, and whether
 ## that draw wrote one flickering or fading.
 var _shields_changed := false
@@ -1223,9 +1232,14 @@ func setup(walls: int, area: AABB) -> void:
 			from = to
 	_stuns = Timed.new(_multimesh(crackle.to_mesh(), MAX_STUNS, area, false), MAX_STUNS)
 	# A shield's dome, unit radius, SHIELD_HEIGHT tall.
+	# Drawn by DOME_SHADER, clear at its crown and denser at its skirt, with a bright energy ring on
+	# the ground at its edge.
 	var shield := LowPolyMesh.new()
-	shield.dome(1.0, SHIELD_HEIGHT, 24, 6, Vector3.ZERO, SHIELD)
-	_shield_domes = _multimesh(shield.to_mesh(), MAX_SHIELDS, area, false)
+	shield.dome(1.0, SHIELD_HEIGHT, 40, 6, Vector3.ZERO, SHIELD)
+	var shield_mesh := _with_shader(shield.to_mesh(), DOME_SHADER, {"top": SHIELD_HEIGHT, "skirt": SHIELD_SKIRT,
+		"crown": SHIELD_CROWN})
+	_add_ground_ring(shield_mesh, SHIELD_RING, MaterialKit.ENERGY.lerp(Color.WHITE, 0.3))
+	_shield_domes = _multimesh(shield_mesh, MAX_SHIELDS, area, false)
 	_shield_buffer = Instances.new(MAX_SHIELDS)
 
 
@@ -1702,6 +1716,10 @@ func set_shield(id: int, pool: int, now: float) -> void:
 	_shields_changed = true
 	if pool < _shield_pool[id]:
 		_shield_flicker[id] = now
+		if now - _shield_rang.get(id, -INF) >= SHIELD_HIT_SECONDS:
+			_shield_rang[id] = now
+			ground_ring(_shield_at[id] + Vector3.UP * 0.05, _shield_radius[id], MaterialKit.ENERGY.lerp(Color.WHITE, 0.5),
+				now, SHIELD_HIT_SECONDS, SHIELD_HIT_FROM)
 		if pool <= 0:
 			_shield_drop[id] = now
 			impact(_shield_at[id], _shield_radius[id], MaterialKit.ENERGY, now, SHIELD_DROP_SECONDS)
@@ -2123,6 +2141,31 @@ static func _with_shader(mesh: ArrayMesh, code: String, parameters: Dictionary) 
 		if mesh.surface_get_material(surface) == MaterialKit.toon():
 			mesh.surface_set_material(surface, material)
 	return mesh
+
+
+## `mesh` with a flat ring on the ground of its own, from `inner` to 1 of its unit radius, in
+## `color`, unshaded and tinted by the instance colour.
+static func _add_ground_ring(mesh: ArrayMesh, inner: float, color: Color) -> void:
+	var vertices := PackedVector3Array()
+	var sides := 40
+	for k: int in sides:
+		var a := Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides))
+		var b := Vector3(cos(TAU * (k + 1) / sides), 0.0, sin(TAU * (k + 1) / sides))
+		for corner: Vector3 in [a * inner, b, a, a * inner, b * inner, b]:
+			vertices.append(corner + Vector3.UP * 0.03)
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	colors.fill(color)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 
 
 ## `mesh` with an ink shell of its own: its first surface's triangles again, `out` larger about the
