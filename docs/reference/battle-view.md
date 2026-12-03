@@ -418,7 +418,7 @@ stand for their width; `debris`, chunks it throws in that colour).
 | plasma mortar | a violet plasma blob on the sim's high arc trailing wisps, a ring flash at the chamber | a violet splash as wide as the splash, wisps |
 | flak cannon | yellow tracers, two a shot | an air burst at the unit |
 | arc tower | lightning with two branches, a ring flash at the coil | blue sparks |
-| cloaked sentry | short red laser bolts | red sparks |
+| cloaked sentry | cyan laser bolts from its twin guns, a ring flash at the muzzle (its hull's and its reveal's colour) | a faint cyan ring and sparks |
 | gravity well | a twisting double-helix vortex to each air unit it holds, rings sliding along it to the well, its plinth glowing | a ring tightening round the unit |
 | EMP tower | a yellow pulse ring travelling to the unit | EMP arcs, then the stun crackle |
 | railgun | a cyan streak, instant, fading in 0.12 s, three rings left along its path | a cyan ring and sparks |
