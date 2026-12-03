@@ -96,8 +96,10 @@ const MISSILE_MIN_LOFT := 0.6
 const BOMB_GRAVITY := 14.0
 const BOMB_MIN_SECONDS := 0.3
 const BOMB_MAX_SECONDS := 0.8
-## How often a projectile with a trail leaves a puff (seconds of battle).
+## How often a projectile with a trail leaves a puff (seconds of battle), and a sparkle trail's
+## stars' size against the bolt's width as drawn.
 const TRAIL_STEP := 0.04
+const STAR_TRAIL := 0.6
 ## A streak's life, a ring flash's, a burst of sparks', a glow decal's, a blast's fireball's (per
 ## size, small to big), a debris chunk's, and how fast debris falls.
 const STREAK_SECONDS := 0.12
@@ -2008,8 +2010,10 @@ func _draw_flights(list: Flights, now: float) -> void:
 			list.trail_at[i] = maxf(list.trail_at[i] + TRAIL_STEP, now)
 			if weapon.trail == Weapons.Trail.SMOKE:
 				puff(at - forward * 0.3 * list.width[i], 0.16, Weapons.SMOKE, now, 0.8, 0.25)
+			elif weapon.trail == Weapons.Trail.STARS:
+				flash(at - forward * length * 0.45, across * STAR_TRAIL, weapon.trail_color.lerp(Color.WHITE, 0.3), now)
 			else:
-				puff(at - forward * list.length[i] * 0.4, list.width[i] * 0.45, weapon.color, now, 0.35, 0.05)
+				puff(at - forward * list.length[i] * 0.4, list.width[i] * 0.45, weapon.trail_color, now, 0.35, 0.05)
 		i += 1
 	list.multimesh.buffer = list.buffer.data
 	list.multimesh.visible_instance_count = list.count

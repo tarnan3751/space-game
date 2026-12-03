@@ -22,8 +22,9 @@ extends RefCounted
 ## FLAK_MINE, MEGA_MINE, GRAV_TRAP. SHIELD draws its dome (BattleEffects.add_shield), NONE nothing.
 enum Kind { NONE, BOLT, LASER, TRACER, PLASMA, BALL, SHELL, MISSILE, BOMB, STREAK, BEAM, LIGHTNING,
 	PULSE, VORTEX, MELEE, CHARGE, MINE, FLAK_MINE, MEGA_MINE, GRAV_TRAP, SHIELD }
-## What a projectile leaves behind in flight: grey smoke puffs, or glowing wisps of its colour.
-enum Trail { NONE, SMOKE, GLOW }
+## What a projectile leaves behind in flight: grey smoke puffs, glowing wisps of its colour, or
+## sparkles (small stars of its trail colour, shrinking away: a comet's tail, a top tier's).
+enum Trail { NONE, SMOKE, GLOW, STARS }
 ## The muzzle flash: a comic star, or a ring swelling (a lens, a coil, a chamber).
 enum Flash { NONE, STAR, RING }
 ## What happens where it lands: a burst of sparks; a ring; a blast, small, medium or big (a
@@ -100,7 +101,7 @@ const TABLE := {
 		"flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.BURN, "impact_size": 0.4, "light": 0.7,
 		"recoil": 0.075},
 	"orbital_cannon": {"kind": Kind.BALL, "color": COMET, "width": 0.75, "length": 1.4, "arc": 0.35,
-		"trail": Trail.GLOW, "flash": 0.6, "flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.BLAST_L,
+		"trail": Trail.STARS, "flash": 0.6, "flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.BLAST_L,
 		"impact_size": 1.6, "light": 1.8, "recoil": 0.45, "blast": MaterialKit.ENERGY, "blast_height": 1.3,
 		"debris": 3},
 	"shield_generator": {"kind": Kind.SHIELD, "color": MaterialKit.ENERGY},
@@ -183,15 +184,28 @@ class Weapon:
 	var blast := BLAST_RIM
 	var blast_height := 1.0
 	var debris := 0
+	## The colour of a glowing trail's wisps: the shot's own, or its tier's (of()).
+	var trail_color := Color.WHITE
 
+
+## A defence's shot grows with its building's tier (BuildingModels.tier_of: Base 0 to Crown 4), so
+## an upgrade shows in what it fires: its width, length, muzzle flash, impact and light
+## TIER_GROWTH more a tier; a bolt from the Obsidian tier on trails sparkles of its tier's
+## colour (TIER_TRAILS), its weapon's colour kept in the bolt. The gravity well's vortex keeps its
+## size at every tier.
+const TIER_GROWTH := 0.12
+const TIER_TRAILS: Array[Color] = [Color.WHITE, Color.WHITE, Color.WHITE, Color("b48cff"), Color("f2b134")]
+const TRAIL_FROM_TIER := 3
 
 static var _cache: Dictionary[String, Weapon] = {}
 
 
-## The record of `type` (a building or unit type id); a record of Kind.NONE for a type with none.
-static func of(type: String) -> Weapon:
-	if _cache.has(type):
-		return _cache[type]
+## The record of `type` (a building or unit type id) at `tier` (a defence's; 0, Base, for a unit),
+## built once a (type, tier); a record of Kind.NONE for a type with none.
+static func of(type: String, tier: int = 0) -> Weapon:
+	var key := type if tier == 0 else "%s/%d" % [type, tier]
+	if _cache.has(key):
+		return _cache[key]
 	var weapon := Weapon.new()
 	weapon.type = type
 	var fields: Dictionary = DEFAULT.duplicate()
@@ -218,7 +232,18 @@ static func of(type: String) -> Weapon:
 	weapon.blast = fields["blast"]
 	weapon.blast_height = fields["blast_height"]
 	weapon.debris = fields["debris"]
-	_cache[type] = weapon
+	weapon.trail_color = weapon.color
+	if tier > 0 and weapon.kind != Kind.VORTEX:
+		var grow := 1.0 + TIER_GROWTH * tier
+		weapon.width *= grow
+		weapon.length *= grow
+		weapon.flash *= grow
+		weapon.impact_size *= grow
+		weapon.light *= grow
+		if tier >= TRAIL_FROM_TIER and weapon.kind in [Kind.BOLT, Kind.LASER, Kind.TRACER]:
+			weapon.trail = Trail.STARS
+			weapon.trail_color = TIER_TRAILS[mini(tier, TIER_TRAILS.size() - 1)]
+	_cache[key] = weapon
 	return weapon
 
 

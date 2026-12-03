@@ -300,7 +300,8 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   the record's speed, or on an arc (its peak the record's `arc` times the distance) over a flight
   the record's speed or the sim times. Lasers, rifle and carbine bolts, tracers, plasma, the
   orbital cannon's comet and shells are all bolts of their own sizes. A trail leaves a puff every
-  `TRAIL_STEP` (40 ms): grey smoke, or glowing wisps of the bolt's colour.
+  `TRAIL_STEP` (40 ms): grey smoke, glowing wisps of the bolt's colour, or sparkles (`Trail.STARS`:
+  a small star flash of its trail colour, `STAR_TRAIL` (0.6) of its width, shrinking away).
 - **Missiles** (64): a white hull, a red nose, four gunmetal fins and an orange flame with a hot
   core, on a lofted arc (`MISSILE_MIN_LOFT` at least) with a smoke trail and a puff at the tube.
   **Bombs** (32): an orange casing with a hazard band and fins, carried along at their speed while
@@ -393,8 +394,13 @@ one MultiMesh (`BattleEffects.Timed`).
 
 `Weapons` (`src/game/weapons.gd`) gives every defence, trap and unit type a record of how it
 attacks, read by `BattleView` and `BattleUnits` and drawn by `BattleEffects`: presentation only,
-so it lives in code, not in `data/` (the server never reads it). `Weapons.of(type)` builds a
-type's record once (its `TABLE` entry over `DEFAULT`) and caches it; a type with no entry gets a
+so it lives in code, not in `data/` (the server never reads it). `Weapons.of(type, tier)` builds a
+type's record once a tier (its `TABLE` entry over `DEFAULT`) and caches it; a defence's record is its
+building's tier's (`BuildingModels.tier_of`, Base 0 to Crown 4), so an upgrade shows in its shot:
+its width, length, muzzle flash, impact and light `TIER_GROWTH` (0.12) more a tier, and from the
+Obsidian tier (`TRAIL_FROM_TIER`) a bolt (a laser, a tracer) trails sparkles in its tier's
+colour (`TIER_TRAILS`: Obsidian's violet, Crown's gold; `trail_color`), the bolt keeping its
+weapon's colour; the gravity well's vortex keeps its size; a unit's record is its type's at Base; a type with no entry gets a
 record that draws nothing. The `anim_defences` scenario checks that every armed type (one that
 targets, holds, throws or shields) and every unit has an entry (`Weapons.has`).
 
@@ -423,7 +429,7 @@ stand for their width; `debris`, chunks it throws in that colour).
 | EMP tower | a yellow pulse ring travelling to the unit | EMP arcs, then the stun crackle |
 | railgun | a cyan streak, instant, fading in 0.12 s, three rings left along its path | a cyan ring and sparks |
 | ion beam | a white-cyan beam held 0.2 s, its slugs travelling to the target, a ring flash at the lens | a burn |
-| orbital cannon | a long white-cyan comet on a high arc with a glowing trail, a ring and star flash at the muzzle, a ring closing on the spot `BALL_WARNING` (0.25 s) before it lands | a big blast in energy cyan, tall, with chunks |
+| orbital cannon | a long white-cyan comet on a high arc with a sparkling tail, a ring and star flash at the muzzle, a ring closing on the spot `BALL_WARNING` (0.25 s) before it lands | a big blast in energy cyan, tall, with chunks |
 | shield generator | (its dome) | |
 | proximity, mega mine | the trap popping up | a medium, a big blast (the mega mine shakes the camera) |
 | flak mine | its canister thrown up to each air unit over it, trailing smoke | an air burst there |

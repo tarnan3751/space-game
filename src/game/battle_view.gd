@@ -376,7 +376,8 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 		_levels[id] = level
 		_cells[id] = cell
 		_sizes[id] = size
-		_weapons[id] = Weapons.of(type)
+		var tier := BuildingModels.tier_of(catalog, type, level)
+		_weapons[id] = Weapons.of(type, tier)
 		var centre := field.cell_to_world(cell, size)
 		_centres[id] = Vector2(centre.x, centre.z)
 		match catalog.battle_class(type):
@@ -386,7 +387,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 			Catalog.CLASS_TRAP:
 				# Hidden until it springs; made now so its meshes are built before the battle.
 				var trap := BuildingView.new()
-				trap.setup(id, type, level, size, BuildingModels.tier_of(catalog, type, level))
+				trap.setup(id, type, level, size, tier)
 				trap.position = centre
 				trap.visible = false
 				if rival:
@@ -395,7 +396,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 				_traps[id] = trap
 			_:
 				var view := BuildingView.new()
-				view.setup(id, type, level, size, BuildingModels.tier_of(catalog, type, level))
+				view.setup(id, type, level, size, tier)
 				view.position = centre
 				root.add_child(view)
 				view.visible = sim.is_revealed(id)
