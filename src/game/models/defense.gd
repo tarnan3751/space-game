@@ -175,7 +175,7 @@ const MORTAR_RISES := [0.2, 0.3, 0.45, 0.55]
 const MORTAR_LOADER := 1.45
 const MORTAR_WIDE := 1.38
 ## From L5 the bowl's outer wall is this much wider; the L6 loader's canister hangs this far over
-## the bowl's rim (its seat), more at the Crown, over the crown's spikes.
+## the bowl's rim (its seat), more at the Crown, where the arm stands on the ammunition rack.
 const MORTAR_BOWL := 1.1
 const MORTAR_LOADER_CLEAR := 0.4
 ## Where the loader arm's boom reaches (on the ground): over the bowl's left flank, far enough out
@@ -639,7 +639,7 @@ static func _pod(s: LowPolyMesh, trunnion: Vector3, aim: Vector3, x: float, colu
 ## round the chamber, and a heavy charge collar round the muzzle banded in glowing plasma. The
 ## barrel and its cheeks turn over the chamber: they scan, and aim in battle. L8 (Crown): gold
 ## filigree round the plinth and the pedestal, the charge collar gold, the pool the antimatter core
-## with a core ring round the chamber's foot, a gold crown round the bowl's rim, and an ammunition
+## with a core ring round the chamber's foot, a gold ring round the bowl's rim, and an ammunition
 ## rack on the near corner: an obsidian octagonal pedestal, gold-topped, where the loader arm
 ## stands, three upright plasma canisters banded gold in a gunmetal cradle beside it.
 static func build_plasma_mortar(p: Parts, level: int) -> void:
@@ -763,11 +763,8 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 		_plinth_filigree(m, radius)
 		m.ring(0.885, 0.905, 0.1, 20, Vector3(0, top + rise * 0.6, 0), Parts.FILIGREE)
 		Parts.torus(m, chamber + 0.04, 0.06, 20, 8, Vector3(0, seat, 0), Parts.CORE_GLOW)
-		# The gold crown round the bowl's rim.
+		# A gold ring round the bowl's rim.
 		Parts.torus(m, 0.86, 0.04, 24, 8, Vector3(0, seat - 0.06, 0), Parts.GOLD_ROUND)
-		# The spikes on the torus's outer side, clear of the gun's cheeks as they scan.
-		for k: int in 8:
-			m.cone(0.05, 0.16, 8, Parts.around(0.93, 22.5 + 45.0 * k, seat), Parts.GOLD_ROUND)
 		# The ammunition rack on the near corner: the loader arm stands on its pedestal, taller, and
 		# feeds the mortar from the canisters racked beside it on the camera's side.
 		var balcony := Parts.around(MORTAR_BALCONY, 45.0, Parts.PAD_HEIGHT)
@@ -788,7 +785,7 @@ static func build_plasma_mortar(p: Parts, level: int) -> void:
 			]), 12, stand, PLASMA_PULSE.phased(k / 3.0))
 			m.ring(MORTAR_CANISTER - 0.005, MORTAR_CANISTER + 0.02, 0.05, 12, stand + Vector3(0, MORTAR_CANISTER_HEIGHT * 0.55, 0),
 				Parts.GOLD_ROUND)
-		# The canister clears the crown's spikes.
+		# The canister hangs higher, as the arm stands on the rack.
 		_loader_arm(p, Vector3(balcony.x, top, balcony.z), MORTAR_REACH, p.tier,
 			seat + MORTAR_LOADER_CLEAR + 0.16 - top, false)
 
