@@ -186,9 +186,10 @@ static func _rotor(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 ## The bomber's fuselage: its radius and the height of its axis over its lowest point.
 const BOMBER_BODY := 0.19
 
-## Its bombs' surfaces: a dark body, a hazard-yellow nose band, both on the flat layer (a bomb is
-## under 0.12 across, where a layer's seams would cross it).
-static var BOMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_DARK, 1.0, Surf.LIT, true)
+## Its bombs' surfaces: an army-orange body, the colour its dropped bomb falls in (Weapons), and a
+## hazard-yellow nose band, both on the flat layer (a bomb is under 0.12 across, where a layer's
+## seams would cross it).
+static var BOMB := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 static var BOMB_BAND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.0, Surf.LIT, true)
 
 ## The bomber: a heavy flying wing in two masses at two heights. A deep round fuselage of the
@@ -197,7 +198,7 @@ static var BOMB_BAND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HAZARD, 1.
 ## Base, the tier's trim above; two round engine nacelles sitting proud on the wing roots, dark
 ## intakes in rings of the tier's trim facing forward and big glowing tail discs facing back, so it
 ## shows two bright circles from behind; two fat bombs along each wing's top, where the camera
-## sees them, each dark with a hazard-yellow nose band and fins; an orange tail fin; the
+## sees them, each orange with a hazard-yellow nose band and fins; an orange tail fin; the
 ## pilot sunk behind a small windscreen; under the belly the bay, its two doors of the tier's hull
 ## closed flat, which swing down to hang open as it aims (Rig.BAY_L, BAY_R), the `bay` socket
 ## between them; hovering and bobbing.
@@ -286,7 +287,7 @@ static func _bomb_bay(m: LowPolyMesh, xf: Transform3D, body: Vector4, tier: int)
 
 
 ## A fat bomb lying on the wing at `rest` (the middle of its underside), nose forward (+Z), sunk a
-## little into the wing: a dark body, a hazard-yellow band behind its nose and two crossed fins at
+## little into the wing: an orange body, a hazard-yellow band behind its nose and two crossed fins at
 ## its tail.
 static func _bomb(m: LowPolyMesh, rest: Vector3) -> void:
 	const R := 0.05
