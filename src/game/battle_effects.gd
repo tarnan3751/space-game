@@ -186,11 +186,19 @@ const SMOKE_COLUMN_RISE := 2.2
 ## An impact's life and how far it grows from its start.
 const IMPACT_SECONDS := 0.32
 const IMPACT_START := 0.25
-## A lightning arc's life, and its main strike's thickness against a branch's.
-const ARC_SECONDS := 0.28
+## A lightning arc's life, its main strike's thickness and its branches', its re-jag (it rolls a
+## quarter turn about its line every ARC_JAG, four poses of one mesh), its bright first moment, and
+## its main strike's white core's thickness against it, drawn a little towards the camera.
+const ARC_SECONDS := 0.2
 const ARC_MAIN := 1.3
-## The arcs' tint over their pale surface: the arc tower's blue, lightened.
-const ARC_TINT := Color(0.62, 0.78, 1.0)
+const ARC_FORK := 0.6
+const ARC_JAG := 0.06
+const ARC_BRIGHT := 0.06
+const ARC_CORE := 0.6
+## The arcs' tint over their pale surface: the arc tower's blue, deep enough that the white core
+## stands out of it; and the core's, which cancels the surface's pale blue to a white.
+const ARC_TINT := Color(0.38, 0.58, 1.0)
+const ARC_WHITE := Color(1.25, 1.1, 1.0)
 ## A health bar's size in world units (the fill inside the ink back) and its ink border.
 const BAR_SIZE := Vector2(0.7, 0.09)
 const BAR_BORDER := 0.03
@@ -903,9 +911,10 @@ var _arc_from := PackedVector3Array()
 var _arc_to := PackedVector3Array()
 var _arc_start := PackedFloat32Array()
 var _arc_width := PackedFloat32Array()
-## Whether an arc was added or dropped since the buffer was last handed over (an arc stands still
-## for its life; its shader moves it).
+## Whether an arc was added or dropped since the buffer was last handed over, and the re-jag step
+## the last hand-over drew (an arc stands still between steps; its shader jitters it).
 var _arcs_changed := false
+var _arc_step := -1
 
 ## The scorch marks, each from its start for SCORCH_SECONDS (a Timed list, MARK).
 var _scorches: Timed
@@ -1059,8 +1068,8 @@ func setup(walls: int, area: AABB) -> void:
 		var point := Vector3(0.0, 0.0, k / 6.0) + (Vector3(0.12 if k % 2 == 1 else -0.12, 0.05, 0) if k < 6 else Vector3.ZERO)
 		Parts.pipe(arc, last, point, 0.045, ARC, 3, false)
 		last = point
-	_arcs = _multimesh(arc.to_mesh(), MAX_ARCS, area, false)
-	_arc_buffer = Instances.new(MAX_ARCS)
+	_arcs = _multimesh(arc.to_mesh(), MAX_ARCS * 2, area, false)
+	_arc_buffer = Instances.new(MAX_ARCS * 2)
 	_arc_from.resize(MAX_ARCS)
 	_arc_to.resize(MAX_ARCS)
 	_arc_start.resize(MAX_ARCS)
@@ -1888,7 +1897,7 @@ func _strike(from: Vector3, to: Vector3, now: float) -> void:
 		var fork := from + line * (0.35 + 0.25 * k)
 		var reach := line.length() * 0.3
 		lightning(fork, fork + line.normalized() * reach * 0.6 + side * (reach * (0.6 if k == 0 else -0.6))
-			+ Vector3.DOWN * reach * 0.2, now)
+			+ Vector3.DOWN * reach * 0.2, now, ARC_FORK)
 
 
 ## The vortices at `now`: each one's sheath (the low instances) and strands (after), its sheath
@@ -2036,9 +2045,14 @@ func _draw_arcs(now: float) -> void:
 			_arcs_changed = true
 			continue
 		i += 1
-	if not _arcs_changed:
+	# Every arc re-jags on the same beat, so the buffer is handed over once a step, not a frame.
+	var step := int(now / ARC_JAG)
+	if not _arcs_changed and (_arc_count == 0 or step == _arc_step):
 		return
 	_arcs_changed = false
+	_arc_step = step
+	var toward := _rings.facing.z
+	var cores := 0
 	for k: int in _arc_count:
 		var from := _arc_from[k]
 		var along_arc := _arc_to[k] - from
@@ -2047,10 +2061,19 @@ func _draw_arcs(now: float) -> void:
 		if side.length_squared() < 0.0001:
 			side = Vector3.RIGHT
 		side = side.normalized()
+		var up := side.cross(forward)
+		var roll := (step + k) % 4 * PI * 0.5
+		var rolled := side * cos(roll) + up * sin(roll)
 		var w := _arc_width[k]
-		_arc_buffer.put(k, Basis(side * w, side.cross(forward) * w, along_arc), from, ARC_TINT, Color(0, 0, 0, 0))
+		var tint := ARC_TINT.lerp(Color.WHITE, 0.5) if now - _arc_start[k] < ARC_BRIGHT else ARC_TINT
+		_arc_buffer.put(k, Basis(rolled * w, rolled.cross(forward) * w, along_arc), from, tint, Color(0, 0, 0, 0))
+		if w >= ARC_MAIN:
+			var c := w * ARC_CORE
+			_arc_buffer.put(_arc_count + cores, Basis(rolled * c, rolled.cross(forward) * c, along_arc),
+				from + toward * (0.07 * w), ARC_WHITE, Color(0, 0, 0, 0))
+			cores += 1
 	_arcs.buffer = _arc_buffer.data
-	_arcs.visible_instance_count = _arc_count
+	_arcs.visible_instance_count = _arc_count + cores
 
 
 ## `mesh` (a LowPolyMesh's, its CORE parts its opaque surface) with that surface drawn by

@@ -267,8 +267,8 @@ speed) and each `land()` its landing's (`Sounds.land_key`), through `sound()`, w
 sound dated later on the battle's clock (a trap's blast) that far ahead in real time (`audio.md`,
 **Battle**). A list hands
 its buffer over only when what it draws changed: one empty since its last hand-over skips it; the
-lightning arcs, which stand still for their lives (their shader moves them), skip it until one is
-added or ends; the scorch marks, still for their first three quarters, until one is added or ends,
+lightning arcs, which stand still between their re-jags (their shader jitters them), skip it until
+one is added or ends or the re-jag steps; the scorch marks, still for their first three quarters, until one is added or ends,
 and while one is still to start or shrinking and once more after; the health bars until one is
 added, dropped or moved; the shield domes until one is added or its pool moves, and while one
 flickers or fades and once more after:
@@ -342,8 +342,11 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   round its plinth (a pale violet decal `WELL_RIM` (0.8) of its footprint across, pulsing) and
   swirls at its mouth (a ring 0.75 across, every 0.6 s).
 - **Lightning** (`MAX_ARCS` 96): the LIGHTNING surface on a kinked strip from the tower to the
-  unit, `ARC_MAIN` (1.3) times as thick, and two thinner branches forking off it towards the
-  target, for `ARC_SECONDS`, tinted `ARC_TINT`.
+  unit, `ARC_MAIN` (1.3) times as thick with a white core `ARC_CORE` (0.6) of it (`ARC_WHITE`) drawn a little
+  towards the camera, and two branches `ARC_FORK` (0.6) as thick forking off it towards the
+  target, for `ARC_SECONDS` (0.2 s), tinted `ARC_TINT`, a deep arc blue, whiter for its first `ARC_BRIGHT` (0.06 s).
+  It re-jags every `ARC_JAG` (0.06 s): each arc rolls a quarter turn about its line, four poses of
+  one mesh, so its kinks flicker; the buffer is handed over once a step while any arc lives.
 - **Muzzle flashes**: an unlit eight-pointed star facing the camera at its size on the frame it is
   fired, shrinking away over `FLASH_SECONDS` (0.06 s); **ring flashes** (64): a flat unlit ring
   facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defence).
