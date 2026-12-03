@@ -217,6 +217,40 @@ void fragment() {
 	ALPHA = COLOR.a;
 }
 """
+## The energy domes (a repair swarm's, a shield's): unlit, alpha-blended, both sides, no depth
+## written; clear at the crown (`crown`) and denser at the skirt (`skirt`), from the mesh's height
+## over `top`, with a rim where the view grazes it, in the instance's colour, faded out by its custom
+## data's w.
+const DOME_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+uniform float top = 1.0;
+uniform float skirt = 0.45;
+uniform float crown = 0.05;
+varying float height;
+varying float fade;
+void vertex() {
+	height = clamp(VERTEX.y / top, 0.0, 1.0);
+	fade = INSTANCE_CUSTOM.w;
+}
+void fragment() {
+	float rim = pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 2.0);
+	ALBEDO = COLOR.rgb;
+	ALPHA = clamp(mix(skirt, crown, pow(height, 0.6)) + 0.35 * rim, 0.0, 1.0) * (1.0 - fade);
+}
+"""
+## A repair swarm: a ring on the ground at its radius every SWARM_PULSE_STEP, swelling to it from
+## SWARM_PULSE_FROM less; nanite motes rising inside it, one every SWARM_MOTE_STEP, each
+## SWARM_MOTE_SIZE across, rising SWARM_MOTE_RISE over SWARM_MOTE_SECONDS; the motes at once.
+const SWARM_PULSE_STEP := 0.5
+const SWARM_PULSE_FROM := -0.12
+const SWARM_MOTE_STEP := 0.1
+const SWARM_MOTE_SIZE := 0.16
+const SWARM_MOTE_RISE := 1.1
+const SWARM_MOTE_SECONDS := 0.8
+## The swarms on at once (each a dome, a pulse ring and its motes): the ability's stock, six,
+## with room to spare; their motes at once (SWARM_MOTE_SECONDS over SWARM_MOTE_STEP, eight a swarm).
+const MAX_SWARMS := 8
+const MAX_MOTES := 96
 ## A shot's width and length grow with the camera's size, so a shot holds a readable size on the
 ## screen as the camera pulls out: times 1 at the closest zoom (SHOT_ZOOM_FROM) and SHOT_GROWTH more
 ## a unit of camera size, at most SHOT_SCALE_MAX (about the play camera's 24 and out); a bolt's length
@@ -262,8 +296,9 @@ class Timed:
 	## life raised to `fade_power` (a smoke puff, on a material that fades by its colour). MARK: on
 	## the ground at its radius, shrinking away over the last MARK_SHRINK of its life (a scorch).
 	## RIPPLE: level, from `lift` times its radius more than its radius (less for a negative lift) to
-	## its radius over its life (a ring closing or swelling).
-	enum Mode { GROUND, FACING, FALLING, RISING, POP, FLASH, SWELL, BURST, GLOW, CLOUD, MARK, RIPPLE }
+	## its radius over its life (a ring closing or swelling). MOTE: faces the camera, rising its
+	## `lift` over its life, growing to its radius and shrinking away again (a nanite).
+	enum Mode { GROUND, FACING, FALLING, RISING, POP, FLASH, SWELL, BURST, GLOW, CLOUD, MARK, RIPPLE, MOTE }
 	var mode: Mode = Mode.GROUND
 	## The camera's plane, for the modes facing it: its right, its up, towards it.
 	var facing := Basis()
@@ -385,6 +420,10 @@ class Timed:
 				Mode.RIPPLE:
 					var span := r * (1.0 + lift[i] * (1.0 - k))
 					basis = Basis.from_scale(Vector3(span, 1.0, span))
+				Mode.MOTE:
+					var mote := r * sin(PI * k)
+					basis = Basis(facing.x * mote, facing.z * mote, -facing.y * mote)
+					origin = at[i] + Vector3.UP * (lift[i] * k)
 			buffer.put(i, basis, origin, tint, Color(0, 0, 0, fade))
 			i += 1
 		multimesh.buffer = buffer.data
@@ -780,9 +819,7 @@ static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HO
 static var ARC := Surf.make(MaterialKit.Layer.GLOW, Color("cfe9ff"), 1.0, Surf.UNLIT | Surf.JITTER | Surf.LIGHTNING)
 static var SCORCH := Surf.make(MaterialKit.Layer.ROCK, Color("2c2838"), 1.0, Surf.LIT, false, false)
 static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
-## The abilities': a white hologram the instance colour tints (the swarm's dome), and the strike's
-## crosshair, an unlit glow the instance colour tints, pulsing.
-static var ABILITY_HOLO := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
+## The strike's crosshair: an unlit glow the instance colour tints, pulsing.
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 ## The strike's fireball: an opaque unlit dome the instance colour tints, popping.
 static var FIREBALL := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
@@ -862,6 +899,17 @@ var _up := Vector3.UP
 ## the sparks, the smoke puffs, the glow decals and the stun crackles: each a Timed list over its
 ## MultiMesh.
 var _domes: Timed
+## The repair swarms' motes: little nanite crosses rising (Timed's MOTE).
+var _motes: Timed
+## The swarms on now (swarm(), _draw_swarms): each its ground spot, radius, colour, until when, and
+## when its next pulse ring and its next mote are due.
+var _swarm_count := 0
+var _swarm_at := PackedVector3Array()
+var _swarm_radius := PackedFloat32Array()
+var _swarm_color := PackedColorArray()
+var _swarm_until := PackedFloat32Array()
+var _swarm_pulse := PackedFloat32Array()
+var _swarm_mote := PackedFloat32Array()
 var _markers: Timed
 var _hover_markers: Timed
 var _sky_bolts: Timed
@@ -1016,8 +1064,23 @@ func setup(walls: int, area: AABB) -> void:
 
 	# A unit dome, scaled to a swarm's radius and DOME_HEIGHT of it.
 	var dome := LowPolyMesh.new()
-	dome.dome(1.0, 1.0, 24, 6, Vector3.ZERO, ABILITY_HOLO)
-	_domes = Timed.new(_multimesh(dome.to_mesh(), MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS)
+	dome.dome(1.0, 1.0, 40, 6, Vector3.ZERO, CORE)
+	_domes = Timed.new(_multimesh(_with_shader(dome.to_mesh(), DOME_SHADER, {"skirt": 0.3, "crown": 0.0}),
+		MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS)
+	# A nanite mote: a flat plus of unit reach, its face up (MOTE turns it to the camera).
+	var mote := LowPolyMesh.new()
+	for k: int in 2:
+		var long := Vector3(1.0, 0.0, 0.3) if k == 0 else Vector3(0.3, 0.0, 1.0)
+		_both_faces(mote, Vector3(-long.x, 0, -long.z), Vector3(long.x, 0, -long.z), Vector3(long.x, 0, long.z))
+		_both_faces(mote, Vector3(-long.x, 0, -long.z), Vector3(long.x, 0, long.z), Vector3(-long.x, 0, long.z))
+	_motes = Timed.new(_multimesh(mote.to_mesh(), MAX_MOTES, area, false), MAX_MOTES, Timed.Mode.MOTE)
+	_swarm_at.resize(MAX_SWARMS)
+	_swarm_radius.resize(MAX_SWARMS)
+	_swarm_color.resize(MAX_SWARMS)
+	_swarm_until.resize(MAX_SWARMS)
+	_swarm_pulse.resize(MAX_SWARMS)
+	_swarm_mote.resize(MAX_SWARMS)
+	_motes.facing = view
 	# A unit crosshair on the ground: a ring and four ticks pointing in, scaled to a strike's radius.
 	var marker := LowPolyMesh.new()
 	marker.ring(0.86, 1.0, 0.04, 24, Vector3.ZERO, MARKER)
@@ -1400,10 +1463,55 @@ func wall_rubble(at: Vector3) -> void:
 		multimesh.visible_instance_count = _wall_rubble_count
 
 
-## A repair swarm at `at`, `radius` across, from `now` for `seconds`: a dome of `color` fading
-## over its life.
+## A repair swarm at `at`, `radius` across, from `now` for `seconds`, in `color`: a faint energy dome
+## fading over its life, clear at its crown and brighter at its skirt; a ring on the ground at its
+## radius pulsing every SWARM_PULSE_STEP; nanite motes rising inside it throughout.
 func swarm(at: Vector3, radius: float, now: float, seconds: float, color: Color) -> void:
-	_domes.add(Vector3(at.x, 0.0, at.z), radius, now, seconds, color)
+	var ground := Vector3(at.x, 0.0, at.z)
+	_domes.add(ground, radius, now, seconds, color)
+	if _swarm_count == MAX_SWARMS:
+		return
+	var k := _swarm_count
+	_swarm_count += 1
+	_swarm_at[k] = ground
+	_swarm_radius[k] = radius
+	_swarm_color[k] = color
+	_swarm_until[k] = now + seconds
+	_swarm_pulse[k] = now
+	_swarm_mote[k] = now
+
+
+## The swarms on at `now`: each its pulse ring and its next mote when they are due (emitted as it
+## goes, never reserved ahead), dropped once its seconds are up.
+func _draw_swarms(now: float) -> void:
+	var k := 0
+	while k < _swarm_count:
+		if now >= _swarm_until[k]:
+			_swarm_count -= 1
+			_swarm_at[k] = _swarm_at[_swarm_count]
+			_swarm_radius[k] = _swarm_radius[_swarm_count]
+			_swarm_color[k] = _swarm_color[_swarm_count]
+			_swarm_until[k] = _swarm_until[_swarm_count]
+			_swarm_pulse[k] = _swarm_pulse[_swarm_count]
+			_swarm_mote[k] = _swarm_mote[_swarm_count]
+			continue
+		var ground := _swarm_at[k]
+		var color := _swarm_color[k]
+		if now >= _swarm_pulse[k]:
+			_swarm_pulse[k] = now + SWARM_PULSE_STEP
+			ground_ring(ground + Vector3.UP * 0.04, _swarm_radius[k], color.lerp(Color.WHITE, 0.25), now, SWARM_PULSE_STEP,
+				SWARM_PULSE_FROM)
+		if now >= _swarm_mote[k] and now + SWARM_MOTE_SECONDS <= _swarm_until[k]:
+			_swarm_mote[k] = now + SWARM_MOTE_STEP
+			var spot := Parts.around(_swarm_radius[k] * 0.85 * sqrt(_noise(12)), 360.0 * _noise(13), 0.15 + 0.4 * _noise(14))
+			_motes.add(ground + spot, SWARM_MOTE_SIZE, now, SWARM_MOTE_SECONDS, color.lerp(Color.WHITE, 0.35),
+				SWARM_MOTE_RISE)
+		k += 1
+
+
+## A unit healed at `at` by a swarm of `color`, at `now`: a ring flash round it.
+func healed(at: Vector3, color: Color, now: float) -> void:
+	ring_flash(at, 0.45, color.lerp(Color.WHITE, 0.3), now, 0.3)
 
 
 ## An orbital strike aimed at `at`, `radius` across, from `now` until it lands `seconds` later,
@@ -1543,7 +1651,9 @@ func draw(now: float) -> void:
 	_draw_arcs(now)
 	if profiled:
 		started = Profile.since(&"fx_impacts_arcs", started)
+	_draw_swarms(now)
 	_domes.draw(now, DOME_HEIGHT, 1.0)
+	_motes.draw(now, 1.0, 0.0)
 	_markers.draw(now, 1.0, 0.0)
 	_hover_markers.draw(now, 1.0, 0.0)
 	_sky_bolts.draw(now, 1.0, 0.0)
@@ -1868,11 +1978,26 @@ func _draw_arcs(now: float) -> void:
 ## `mesh` (a LowPolyMesh's, its CORE parts its opaque surface) with that surface drawn by
 ## CORE_SHADER, its slugs travelling `flow` times a second (0 for none).
 static func _core(mesh: ArrayMesh, flow: float = 0.0) -> ArrayMesh:
-	var shader := Shader.new()
-	shader.code = CORE_SHADER
+	return _with_shader(mesh, CORE_SHADER, {"flow": flow})
+
+
+## The effects' own shaders, one each by its code, shared by every material made from it
+## (_with_shader), so each compiles once.
+static var _shaders: Dictionary[String, Shader] = {}
+
+
+## `mesh` (a LowPolyMesh's) with its opaque surface drawn by a shader of `code` (one shared Shader a
+## code), its uniforms set from `parameters` on a material of its own.
+static func _with_shader(mesh: ArrayMesh, code: String, parameters: Dictionary) -> ArrayMesh:
+	if not _shaders.has(code):
+		var made := Shader.new()
+		made.code = code
+		_shaders[code] = made
+	var shader: Shader = _shaders[code]
 	var material := ShaderMaterial.new()
 	material.shader = shader
-	material.set_shader_parameter("flow", flow)
+	for name: String in parameters:
+		material.set_shader_parameter(name, parameters[name])
 	for surface: int in mesh.get_surface_count():
 		if mesh.surface_get_material(surface) == MaterialKit.toon():
 			mesh.surface_set_material(surface, material)

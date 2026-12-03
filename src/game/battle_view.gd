@@ -154,6 +154,8 @@ const COLLAPSE_TILT := 12.0
 const RUBBLE_FROM := 0.6
 const RUBBLE_POP := 0.15
 const SMOKE_COLUMN_SECONDS := 4.0
+## A repair swarm's ring round a unit it heals, at most this often a unit.
+const HEAL_STEP := 0.4
 ## A stunned unit's crackle, its size.
 const STUN_SIZE := 0.4
 ## A gravity well's glow round its plinth while it holds: its radius, a share of the footprint.
@@ -280,6 +282,14 @@ var _weapons: Dictionary[int, Weapons.Weapon] = {}
 ## The dying units with a death's effects to draw, and when each died; the wrecks whose fireball
 ## is drawn.
 var _dying: Dictionary[int, float] = {}
+## While a repair swarm is on (until _swarm_until): each unit's hull at the last step, by id, the
+## units whose hull has been read so far (ids 1 to _hulls_read; a unit deployed later is read as it
+## first shows, never compared against nothing), and when each may next show a heal; sized to the
+## army at setup.
+var _swarm_until: float = -1.0
+var _unit_hulls := PackedInt32Array()
+var _hulls_read: int = 0
+var _heal_at := PackedFloat32Array()
 var _wrecked: Dictionary[int, bool] = {}
 ## The punches still to land, at which building, and when.
 var _blows: Dictionary[int, int] = {}
@@ -417,6 +427,11 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	var attacker: Dictionary = setup_data.get("attacker", {})
 	for unit: String in units_brought():
 		_splash[unit] = catalog.unit_splash(unit) / 1000.0
+	var army_size := 1
+	for count: Variant in (attacker.get("army", {}) as Dictionary).values():
+		army_size += BattleMath.whole(count)
+	_unit_hulls.resize(army_size)
+	_heal_at.resize(army_size)
 	units = BattleUnits.new()
 	units.audio = audio
 	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centres, area)
@@ -659,6 +674,7 @@ func _step() -> void:
 	_hum_shields()
 	_hold_loop(&"air_bed", units.air_alive() > 0)
 	_wake_defences()
+	_show_heals()
 
 
 ## Holds the loop `key` while `on`: one voice however many things keep it on, started and stopped
@@ -810,6 +826,8 @@ func _ability_used(index: int, x: int, y: int, until: int) -> void:
 	match catalog.ability_effect(ability):
 		"swarm":
 			effects.swarm(at, radius, _clock, seconds, SWARM_GLOW)
+			_read_hulls()
+			_swarm_until = maxf(_swarm_until, _clock + seconds)
 			effects.sound(&"swarm_cast", _clock)
 			_loop_for(&"swarm_hum", _clock + seconds)
 		"emp":
@@ -825,6 +843,31 @@ func _ability_used(index: int, x: int, y: int, until: int) -> void:
 			effects.strike_marker(at, radius, maxf(radius, under.y), under.x, _clock, seconds, STRIKE_MARKER)
 			_loop_for(&"strike_marker", _clock + seconds)
 			effects.sound(&"strike_bolt", _clock + seconds - STRIKE_WHINE * maxi(speed, 1), 0.0)
+
+
+## While a repair swarm is on, a ring round each unit whose hull rose this step (healed), once a
+## HEAL_STEP at most.
+func _show_heals() -> void:
+	if _clock > _swarm_until:
+		return
+	var count := mini(sim.unit_count() + 1, _unit_hulls.size())
+	for unit: int in range(1, count):
+		var hull := sim.unit_hp(unit)
+		if unit > _hulls_read:
+			_unit_hulls[unit] = hull
+			_hulls_read = unit
+			continue
+		if hull > _unit_hulls[unit] and sim.unit_state(unit) != BattleArmy.DEAD and _clock >= _heal_at[unit]:
+			_heal_at[unit] = _clock + HEAL_STEP
+			effects.healed(units.aim_point(unit), SWARM_GLOW, _clock)
+		_unit_hulls[unit] = hull
+
+
+## Every deployed unit's hull now, so the first step of a swarm compares against it.
+func _read_hulls() -> void:
+	for unit: int in range(1, mini(sim.unit_count() + 1, _unit_hulls.size())):
+		_unit_hulls[unit] = sim.unit_hp(unit)
+		_hulls_read = unit
 
 
 ## Under a strike at `at`, `radius` across: (the top of the tallest drawn standing building it
