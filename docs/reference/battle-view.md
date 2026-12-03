@@ -277,7 +277,7 @@ flickers or fades and once more after:
 | --- | --- |
 | `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
 | `SHOT` | the defence's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its centre `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defence's `stun_ms` from when its pulse arrives |
-| `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's ball) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
+| `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
 | `HOLD` | a violet pull round the gravity well, half its range, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |
 | `DETONATE`, `THROW` | the trap sprung (**The field and the buildings**); the thrown units' flights |
 | `REVEAL` | the sentry shown, fading in over 0.3 s (**Aim and muzzles**), in a shimmer of energy rings and wisps |
@@ -299,7 +299,7 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   stretched to the record's width and length along its flight, tinted per instance; straight at
   the record's speed, or on an arc (its peak the record's `arc` times the distance) over a flight
   the record's speed or the sim times. Lasers, rifle and carbine bolts, tracers, plasma, the
-  orbital cannon's ball and shells are all bolts of their own sizes. A trail leaves a puff every
+  orbital cannon's comet and shells are all bolts of their own sizes. A trail leaves a puff every
   `TRAIL_STEP` (40 ms): grey smoke, or glowing wisps of the bolt's colour.
 - **Missiles** (64): a white hull, a red nose, four gunmetal fins and an orange flame with a hot
   core, on a lofted arc (`MISSILE_MIN_LOFT` at least) with a smoke trail and a puff at the tube.
@@ -423,7 +423,7 @@ stand for their width; `debris`, chunks it throws in that colour).
 | EMP tower | a yellow pulse ring travelling to the unit | EMP arcs, then the stun crackle |
 | railgun | a cyan streak, instant, fading in 0.12 s, three rings left along its path | a cyan ring and sparks |
 | ion beam | a white-cyan beam held 0.2 s, its slugs travelling to the target, a ring flash at the lens | a burn |
-| orbital cannon | a big bright ball on a high arc with a glowing trail, a big star flash | a big blast |
+| orbital cannon | a long white-cyan comet on a high arc with a glowing trail, a ring and star flash at the muzzle, a ring closing on the spot `BALL_WARNING` (0.25 s) before it lands | a big blast in energy cyan, tall, with chunks |
 | shield generator | (its dome) | |
 | proximity, mega mine | the trap popping up | a medium, a big blast (the mega mine shakes the camera) |
 | flak mine | its canister thrown up to each air unit over it, trailing smoke | an air burst there |

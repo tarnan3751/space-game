@@ -48,6 +48,8 @@ const SMOKE := Color("6e6a80")
 const DARK_SMOKE := Color("2e2b3a")
 const DUST := Color("c9c2e0")
 const TRACER_CYAN := Color("b8ffe8")
+## The orbital cannon's comet: the ion weapons' white-hot cyan towards the energy cyan of its coils.
+const COMET := Color("99f2ff")
 
 const DEFENCE_MUZZLES: Array[String] = ["muzzle", "muzzle_2", "muzzle_3", "muzzle_4"]
 ## The missile battery's tubes, as many as its biggest launcher has (twenty at L7): its shots leave
@@ -96,9 +98,10 @@ const TABLE := {
 	"ion_beam": {"kind": Kind.BEAM, "color": ION_WHITE, "width": 0.26, "hold": 0.2, "flash": 0.32,
 		"flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.BURN, "impact_size": 0.4, "light": 0.7,
 		"recoil": 0.075},
-	"orbital_cannon": {"kind": Kind.BALL, "color": MaterialKit.CRYSTAL, "width": 0.6, "length": 0.7, "arc": 0.35,
-		"trail": Trail.GLOW, "flash": 0.6, "sockets": ONE, "impact": Impact.BLAST_L, "impact_size": 1.6,
-		"light": 1.8, "recoil": 0.45},
+	"orbital_cannon": {"kind": Kind.BALL, "color": COMET, "width": 0.75, "length": 1.4, "arc": 0.35,
+		"trail": Trail.GLOW, "flash": 0.6, "flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.BLAST_L,
+		"impact_size": 1.6, "light": 1.8, "recoil": 0.45, "blast": MaterialKit.ENERGY, "blast_height": 1.3,
+		"debris": 3},
 	"shield_generator": {"kind": Kind.SHIELD, "color": MaterialKit.ENERGY},
 	# The traps.
 	"proximity_mine": {"kind": Kind.MINE, "color": MaterialKit.HAZARD, "impact": Impact.BLAST_M, "impact_size": 1.0,

@@ -3,7 +3,7 @@ extends Node3D
 ## The battle's effects (docs/reference/battle-view.md), each kind batched into one MultiMesh so a
 ## battle's worth of them costs a fixed handful of draws. A weapon's shot (fire(), by its Weapons
 ## record) flies as its own projectile: a glowing bolt of its size (lasers, rifle bolts, tracers,
-## plasma, the orbital cannon's ball, shells; straight or on an arc, leaving smoke or glowing wisps
+## plasma, the orbital cannon's comet, shells; straight or on an arc, leaving smoke or glowing wisps
 ## behind), a missile on a lofted arc with its flame, a bomb falling from its bay, an EMP pulse ring
 ## travelling to its target, or a stretched glow between the ends (a railgun's instant streak, a
 ## held beam, the gravity well's vortex), or the arc tower's lightning with its branches. It
@@ -83,6 +83,10 @@ const FIREBALL_SHARE := 1.0
 const STRIKE_SMOKE_PUFFS := 6
 const STRIKE_SMOKE_SECONDS := 1.8
 const STRIKE_SMOKE_COLUMN := 1.5
+## The orbital cannon's comet's warning on the ground: how long before it lands a ring starts
+## closing on the spot, and from how much wider.
+const BALL_WARNING := 0.25
+const BALL_WARNING_FROM := 1.2
 ## A bolt's shortest flight.
 const BOLT_MIN_SECONDS := 0.06
 ## A missile's shortest flight and least loft (world units); a bomb's fall (world units a second
@@ -1245,6 +1249,11 @@ func fire(weapon: Weapons.Weapon, from: Vector3, to: Vector3, building: int, uni
 					impact, weapon, building if k == 0 else 0, unit if k == 0 else 0)
 				if flash_on:
 					_muzzle(weapon, from, at)
+			if weapon.kind == Weapons.Kind.BALL:
+				# The orbital cannon's comet warns where it will land: a ring closing on the spot.
+				var warns := minf(BALL_WARNING, flight)
+				ground_ring(Vector3(to.x, 0.05, to.z), weapon.impact_size, weapon.color, now + flight - warns, warns,
+					BALL_WARNING_FROM)
 			return
 		Weapons.Kind.MISSILE:
 			var flight := seconds if seconds > 0.0 else maxf(MISSILE_MIN_SECONDS, distance / weapon.speed)
