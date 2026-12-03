@@ -16,10 +16,10 @@ extends RefCounted
 ## and slate segments 0.4 of the cell thick and 0.85 of the post's height on a concrete curb
 ## that runs on from one wall to the next, so a run reads as one thick slab with the posts
 ## standing just proud as joints. Each level adds to the same wall: L1 slate plates under a
-## hull-light cap course; L2 riveted armour with a band under the cap course, and a taller post
+## hull-light cap course; L2 riveted armour with a band under a hull-mid cap course, and a taller post
 ## with a gunmetal cap; L3 ribbed
-## segments with an energy strip along the top, and a ribbed post; L4 a chamfered pylon post and
-## double-plated segments with a brighter strip; L5 a crown on the cap and an energy field
+## segments with a tall energy strip along the top, and a ribbed post; L4 a chamfered pylon post and
+## double-plated segments, a hull-light plated panel over a riveted skirt, with a broad brighter strip; L5 a crown on the cap and an energy field
 ## above a low plated base. Levels 6 to 10 are the same wall in the higher tiers (surfaces follow
 ## the tier, geometry the level), a little taller at each tier and never above 1.4: L6 and L7
 ## chrome with cyan strips and lamps, L8 and L9 obsidian with glowing violet fields, vein strips and
@@ -86,6 +86,7 @@ static var POST_PLATED := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LI
 ## Levels 1 and 2's cap course along the top of the slate segment, so a run reads as a wall on
 ## the violet ground: its surface and height.
 static var CAP_COURSE := Parts.HULL_LIGHT
+static var CAP_COURSE_MID := Parts.HULL_MID
 const CAP_COURSE_HEIGHT := 0.1
 static var CAP := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.GUNMETAL)
 static var GOLD := Parts.GOLD_TRIM
@@ -272,23 +273,27 @@ static func _segments(m: LowPolyMesh, level: int, tier: int, bit: int, step: boo
 	var height := top - base
 	match level:
 		1, 2:
-			# The slate body under a hull-light cap course; level 2's riveted, with a band.
+			# The slate body under a cap course, hull-light on level 1, hull-mid on level 2; level 2's
+			# riveted, with a band.
 			var body := height - CAP_COURSE_HEIGHT
 			_sweep(m, bit, _trapezoid(Vector2(SEGMENT_HALF, 0.0), Vector2(SEGMENT_HALF, body)), base,
 				SLATE if level == 1 else SLATE_RIVETED, step)
-			_sweep(m, bit, _chamfered(SEGMENT_HALF, CAP_COURSE_HEIGHT, 0.04), base + body, CAP_COURSE, step)
+			_sweep(m, bit, _chamfered(SEGMENT_HALF, CAP_COURSE_HEIGHT, 0.04), base + body, CAP_COURSE if level == 1 else CAP_COURSE_MID,
+				step)
 			if level == 2:
 				var band := Vector2(SEGMENT_HALF + 0.02, 0.25 * height)
 				_sweep(m, bit, _trapezoid(Vector2(band.x, 0.0), band), base + 0.3 * height, SLATE, step)
 		3:
 			_sweep(m, bit, _chamfered(SEGMENT_HALF, height, 0.04), base, SLATE_RIBBED, step)
-			_strip(m, bit, 0.1, top, ENERGY)
+			_strip(m, bit, 0.1, top, ENERGY, 0.05)
 		4:
+			# A riveted slate skirt under a hull-light plated panel, a broad bright strip along its top: a
+			# light run, apart from level 3's slate at the play camera.
 			var skirt := 0.45 * height
 			_sweep(m, bit, _trapezoid(Vector2(SEGMENT_HALF + 0.02, 0.0), Vector2(SEGMENT_HALF, skirt)),
 				base, SLATE_RIVETED, step)
-			_sweep(m, bit, _chamfered(SEGMENT_HALF - 0.03, height - skirt, 0.04), base + skirt, SLATE, step)
-			_strip(m, bit, 0.12, top, ENERGY_BRIGHT)
+			_sweep(m, bit, _chamfered(SEGMENT_HALF - 0.03, height - skirt, 0.04), base + skirt, POST_PLATED, step)
+			_strip(m, bit, 0.22, top, ENERGY_BRIGHT)
 		5:
 			# A low plated base, and the energy field above it.
 			var slab := SLAB_SHARE * height
