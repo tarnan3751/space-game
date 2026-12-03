@@ -1082,8 +1082,8 @@ development Mac by the `battle_view` scenario's shots).
 | --- | --- | --- |
 | `UNLIT` | 1 | pure emission (**Surfaces**) |
 | `GLOSSY` | 2 | the cel specular disc |
-| `PULSE` | 4 | the colour, emission included, swells between 0.55 and 1.0 on a sine of period 1.6 s: cores, lenses, beacons |
-| `BLINK` | 8 | lit 0.2 s of every 1.2 s, at 0.35 the rest; lamps with phases k/n chase round a ring |
+| `PULSE` | 4 | the colour, emission included, swells between 0.78 (`PULSE_LOW`) and 1.0 on a sine of period 1.6 s, and towards the top of the swell up to 12 % white is mixed in (`PULSE_WHITE`, by the swell squared): the trough stays the part's own colour, never a dull, switched-off one, and the peak flares. Cores, lenses, beacons |
+| `BLINK` | 8 | lit 0.2 s of every 1.2 s with 30 % white mixed in (`BLINK_WHITE`), at 0.6 (`BLINK_LOW`) the rest: dimmed, still its colour; lamps with phases k/n chase round a ring |
 | `FLICKER` | 16 | on or off at random 24 times a second (a hash of the time step and the phase), on about 40 % of the time; while off the vertex shader collapses the part to a point, so it draws nothing (no `discard`, which would cost the shared toon material its early depth test): sparks, welding arcs |
 | `FLOW` | 32 | the texture scrolls along V at (phase - 0.5) × 4 repeats a second: 0.5 still, 0.75 one repeat a second forward, 0.25 back. Liquids in pipes (the pipe layer's bands), conveyors (grating), screens; the glow layer's stripes are too faint to show a scroll and run along U, so FLOW_U shows nothing on it: currents and bands use the bands, screen, pipe or crystal layer |
 | `FLOW_U` | 64 | the same along U: discs, rings. It shows only on a layer that varies along U: not the glow layer, whose stripes run along it |

@@ -44,7 +44,7 @@ void fragment() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
-	vec3 albedo = mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a) * effect_light(flags, phase, clock);
+	vec3 albedo = effect_colour(mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a), flags, phase, clock);
 	albedo = mix(albedo, vec3(1.0), hit_flash * FLASH_WHITE);
 	if (is_unlit(UV2)) {
 		ALBEDO = vec3(0.0);

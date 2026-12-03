@@ -48,7 +48,7 @@ void fragment() {
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
 	float band = fract((world_y - clock * BAND_SPEED) / BAND_LENGTH);
 	float rim = smoothstep(0.5, 1.0, 1.0 - abs(dot(NORMAL, VIEW)));
-	vec3 colour = texel.rgb * COLOR.rgb * effect_light(flags, phase, clock);
+	vec3 colour = effect_colour(texel.rgb * COLOR.rgb, flags, phase, clock);
 	ALBEDO = colour * (1.0 + BAND_BRIGHTEN * band + RIM_BRIGHTEN * rim);
 	bool dipped = fract(clock / HOLO_DIP_PERIOD + phase) < HOLO_DIP_SECONDS / HOLO_DIP_PERIOD;
 	float alpha = dipped ? HOLO_DIP_ALPHA : HOLO_ALPHA;

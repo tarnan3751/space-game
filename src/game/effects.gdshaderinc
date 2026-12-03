@@ -38,13 +38,18 @@ const int FLAG_RIG = 8192;
 const int FLAG_MARCH = 16384;
 const int FLAG_SPREAD = 32768;
 
-// PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds.
+// PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and towards
+// the top of the swell up to PULSE_WHITE of white is mixed in, so the trough stays the part's own
+// colour, never a dull, switched-off one, and the peak flares.
 const float PULSE_PERIOD = 1.6;
-const float PULSE_LOW = 0.55;
-// BLINK: lit BLINK_ON seconds of every BLINK_PERIOD, at BLINK_LOW the rest.
+const float PULSE_LOW = 0.78;
+const float PULSE_WHITE = 0.12;
+// BLINK: lit BLINK_ON seconds of every BLINK_PERIOD with BLINK_WHITE of white mixed in, and at
+// BLINK_LOW the rest: dimmed, still its colour.
 const float BLINK_PERIOD = 1.2;
 const float BLINK_ON = 0.2;
-const float BLINK_LOW = 0.35;
+const float BLINK_LOW = 0.6;
+const float BLINK_WHITE = 0.3;
 // FLICKER: a new on/off draw FLICKER_RATE times a second, on FLICKER_ON of the time.
 const float FLICKER_RATE = 24.0;
 const float FLICKER_ON = 0.4;
@@ -447,16 +452,18 @@ vec3 effect_vertex(vec3 vertex, int flags, float phase, mat4 model, float clock)
 	return moved;
 }
 
-// How bright a part is at `clock`, 0 to 1: PULSE and BLINK.
-float effect_light(int flags, float phase, float clock) {
-	float light = 1.0;
+// `colour` as PULSE and BLINK light it at `clock`: dimmed in a trough, white mixed in at a peak.
+vec3 effect_colour(vec3 colour, int flags, float phase, float clock) {
+	vec3 lit = colour;
 	if (has_flag(flags, FLAG_PULSE)) {
-		light *= mix(PULSE_LOW, 1.0, 0.5 + 0.5 * sin(TAU * (clock / PULSE_PERIOD + phase)));
+		float swell = 0.5 + 0.5 * sin(TAU * (clock / PULSE_PERIOD + phase));
+		lit = mix(lit * mix(PULSE_LOW, 1.0, swell), vec3(1.0), PULSE_WHITE * swell * swell);
 	}
 	if (has_flag(flags, FLAG_BLINK)) {
-		light *= fract(clock / BLINK_PERIOD + phase) < BLINK_ON / BLINK_PERIOD ? 1.0 : BLINK_LOW;
+		bool on = fract(clock / BLINK_PERIOD + phase) < BLINK_ON / BLINK_PERIOD;
+		lit = on ? mix(lit, vec3(1.0), BLINK_WHITE) : lit * BLINK_LOW;
 	}
-	return light;
+	return lit;
 }
 
 // The part's texture coordinates at `clock`: FLOW scrolls them along V, FLOW_U along U.
