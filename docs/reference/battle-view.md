@@ -370,10 +370,12 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
 - **Sparks** (96): ten rays facing the camera, flying out past their radius and gone by
   `SPARK_SECONDS`. **Debris** (192): lit chamfered chunks thrown on arcs under `DEBRIS_GRAVITY`,
   settling where they reach the ground and shrinking away over the last quarter of
-  `DEBRIS_SECONDS`. **Smoke puffs** (384): soft discs facing the camera (`Timed`'s CLOUD), opaque
-  in the middle and gone at the rim by their vertex colours, on one shared unshaded alpha-blended
-  material (no rim light or scan bands), tinted per instance and faded by the instance colour's
-  alpha, rising as they swell and fade: trails, dust, an air burst's dark puffs, smoke columns,
+  `DEBRIS_SECONDS`. **Smoke puffs** (384): comic clouds facing the camera (`Timed`'s CLOUD), three
+  overlapping lobes in two flat tones, the top one lighter, each opaque to `CLOUD_EDGE` (0.9) of
+  its radius and gone at its rim in a thin ramp, on one shared unshaded alpha-blended material (no
+  rim light or scan bands), tinted per instance (`Weapons.SMOKE` a violet grey) and solid until
+  they fade out by the instance colour's alpha over the last `CLOUD_FADE` (0.34) of their life,
+  rising as they swell: trails, dust, an air burst's dark puffs, smoke columns,
   wreck smoke.
 - **Blasts** (`blast`, small, medium, big): a star flash and a white-hot opaque fireball popping
   (`Timed`'s POP, near full size a third of the way in), the one of the weapon's colour inside it

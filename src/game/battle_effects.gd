@@ -349,8 +349,8 @@ class Timed:
 	## the camera, growing to its radius (a ring flash). BURST: faces the camera, flying out past
 	## its radius and gone by the end (sparks). GLOW: on the ground at its radius, its colour
 	## fading to nothing (an additive glow decal, which fades by its colour). CLOUD: faces the camera,
-	## rising its `lift` and swelling as RISING does, its colour's alpha fading by its share of its
-	## life raised to `fade_power` (a smoke puff, on a material that fades by its colour). MARK: on
+	## rising its `lift` and swelling as RISING does, its colour's alpha fading out over the last
+	## CLOUD_FADE of its life (a smoke puff, on a material that fades by its colour). MARK: on
 	## the ground at its radius, shrinking away over the last MARK_SHRINK of its life (a scorch).
 	## RIPPLE: level, from `lift` times its radius more than its radius (less for a negative lift) to
 	## its radius over its life (a ring closing or swelling). MOTE: faces the camera, rising its
@@ -475,7 +475,7 @@ class Timed:
 					var swell := r * (0.6 + 0.8 * k)
 					basis = Basis(facing.x * swell, facing.z * swell, -facing.y * swell)
 					origin = at[i] + Vector3.UP * (lift[i] * k)
-					tint.a *= 1.0 - fade
+					tint.a *= clampf((1.0 - k) / CLOUD_FADE, 0.0, 1.0)
 				Mode.MARK:
 					var left := r * clampf((1.0 - k) / MARK_SHRINK, 0.0, 1.0)
 					basis = Basis.from_scale(Vector3(left, 1.0, left))
@@ -504,6 +504,10 @@ class Timed:
 ## A POP entry's swell: its life's share raised to this, so it is near its full size a third of the
 ## way in and shrinks slowly after.
 const POP_EASE := 0.55
+## A smoke puff fades out only over the last CLOUD_FADE of its life, a solid cloud till then; its
+## lobes are opaque to CLOUD_EDGE of their radius.
+const CLOUD_FADE := 0.34
+const CLOUD_EDGE := 0.9
 ## The share of a MARK's life over which it shrinks away.
 const MARK_SHRINK := 0.25
 ## Where a falling column starts, and how far a rising entry climbs over its life by default
@@ -2372,31 +2376,31 @@ static func _vortex_tube(vertices: PackedVector3Array, colors: PackedColorArray,
 			colors.append(color)
 
 
-## The smoke puff's mesh: a flat disc of unit radius, its face up (CLOUD turns it to the camera),
-## opaque white in the middle, a little darker towards its edge and gone at its rim by its vertex
-## colours, on an unshaded alpha-blended material; the instance colour tints it and its alpha fades
-## it. No rim light, no scan bands: a soft comic puff.
+## The smoke puff's mesh: a comic cloud of unit radius, flat, its face up (CLOUD turns it to the
+## camera), three overlapping lobes in two flat tones, the top one lighter, each opaque to
+## CLOUD_EDGE of its radius and gone at its rim in a thin ramp, so its outline is a cloud's, on an
+## unshaded alpha-blended material; the instance colour tints it and its alpha fades it.
 static func _cloud_mesh() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var colors := PackedColorArray()
-	var sides := 16
-	var rings: Array[float] = [0.0, 0.55, 0.85, 1.0]
-	var shades: Array[Color] = [Color(1, 1, 1, 1), Color(0.93, 0.93, 0.93, 1), Color(0.86, 0.86, 0.86, 0.7),
-		Color(0.8, 0.8, 0.8, 0)]
-	for k: int in sides:
-		var a := TAU * k / sides
-		var b := TAU * (k + 1) / sides
-		for ring: int in range(1, rings.size()):
-			var inner := rings[ring - 1]
-			var outer := rings[ring]
-			var a_in := Vector3(cos(a), 0.0, sin(a)) * inner
-			var b_in := Vector3(cos(b), 0.0, sin(b)) * inner
-			var a_out := Vector3(cos(a), 0.0, sin(a)) * outer
-			var b_out := Vector3(cos(b), 0.0, sin(b)) * outer
-			for corner: Array in [[a_in, ring - 1], [b_out, ring], [a_out, ring], [a_in, ring - 1], [b_in, ring - 1],
-					[b_out, ring]]:
-				vertices.append(corner[0])
-				colors.append(shades[int(corner[1])])
+	var sides := 10
+	# [centre x, centre z (-z is up on the screen), radius, shade], the top lobe last, over the rest.
+	var lobes: Array[Array] = [[-0.38, 0.15, 0.55, 0.82], [0.4, 0.12, 0.55, 0.82], [0.0, 0.05, 0.72, 0.88],
+		[0.08, -0.38, 0.5, 1.0]]
+	for lobe: Array in lobes:
+		var centre := Vector3(float(lobe[0]), 0.0, float(lobe[1]))
+		var r: float = lobe[2]
+		var shade: float = lobe[3]
+		var solid := Color(shade, shade, shade, 1.0)
+		var gone := Color(shade, shade, shade, 0.0)
+		for k: int in sides:
+			var a := Vector3(cos(TAU * k / sides), 0.0, sin(TAU * k / sides)) * r
+			var b := Vector3(cos(TAU * (k + 1) / sides), 0.0, sin(TAU * (k + 1) / sides)) * r
+			for corner: Array in [[Vector3.ZERO, solid], [b * CLOUD_EDGE, solid], [a * CLOUD_EDGE, solid],
+					[a * CLOUD_EDGE, solid], [b * CLOUD_EDGE, solid], [b, gone],
+					[a * CLOUD_EDGE, solid], [b, gone], [a, gone]]:
+				vertices.append(centre + corner[0])
+				colors.append(corner[1])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
