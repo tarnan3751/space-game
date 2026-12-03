@@ -261,6 +261,9 @@ var _collapsing: Dictionary[int, BuildingView] = {}
 var _collapse_at: Dictionary[int, float] = {}
 var _rubble_pop: Dictionary[int, Node3D] = {}
 var _rubble_at: Dictionary[int, float] = {}
+## Draws each heap's variant and quarter turn (_settle), seeded from the battle's seed, so
+## neighbouring heaps differ and a replay lays them the same.
+var _rubble_rng: SeededRng
 ## The crashing aircraft: when each comes to rest, and when it leaves its next puff.
 var _crashing: Dictionary[int, float] = {}
 var _crash_puff: Dictionary[int, float] = {}
@@ -335,6 +338,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	field = BaseView.new()
 	add_child(field)
 	field.setup(grid, BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32)
+	_rubble_rng = SeededRng.new(BattleMath.whole(setup_data.get("seed", 0)) & SeededRng.MASK_32)
 	var area := AABB(Vector3(-grid.x * 0.5 - 2.0, -2.0, -grid.y * 0.5 - 2.0),
 		Vector3(grid.x + 4.0, 16.0, grid.y + 4.0))
 
@@ -1076,15 +1080,20 @@ func _draw_collapses() -> void:
 
 
 ## Collapsing building `id` is down: its view goes, its rubble pops up in its place with debris
-## thrown out and a column of smoke.
+## thrown out and a column of smoke: the heap for its size in its accent (RubbleModels.accent_of), in
+## a variant and a quarter turn drawn from _rubble_rng.
 func _settle(id: int) -> void:
 	_collapsing[id].queue_free()
 	_collapsing.erase(id)
 	_collapse_at.erase(id)
 	var size: int = _sizes.get(id, 1)
 	var at := field.cell_to_world(_cells.get(id, Vector2i.ZERO), size)
-	var rubble := BuildingModels.create_rubble(size)
+	var type := _types.get(id, "") as String
+	var accent := BuildingModels.RubbleModels.accent_of(type, catalog.category_of(type))
+	var variant := _rubble_rng.range_int(0, BuildingModels.RubbleModels.VARIANTS - 1)
+	var rubble := BuildingModels.create_rubble(size, accent, variant)
 	rubble.position = at
+	rubble.rotation.y = PI * 0.5 * _rubble_rng.range_int(0, 3)
 	rubble.scale = Vector3.ONE * RUBBLE_FROM
 	add_child(rubble)
 	_rubble_pop[id] = rubble

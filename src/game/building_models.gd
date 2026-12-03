@@ -275,14 +275,15 @@ static func create_scaffold(size: int) -> Node3D:
 	return root
 
 
-## The heap a building of `size` cells leaves when it falls in battle (models/rubble.gd), built once
-## per size and cached like a model.
-static func create_rubble(size: int) -> Node3D:
-	var key := "rubble/%d" % size
+## The heap a building of `size` cells leaves when it falls in battle (models/rubble.gd), carrying
+## its `accent` (RubbleModels.accent_of), in its `variant` (0 to RubbleModels.VARIANTS - 1), built
+## once per size, accent and variant and cached like a model.
+static func create_rubble(size: int, accent: String, variant: int) -> Node3D:
+	var key := "rubble/%d/%s/%d" % [size, accent, variant]
 	var meshes: Meshes = _cache.get(key)
 	if meshes == null:
 		var p := Parts.new()
-		RubbleModels.build_rubble(p, size)
+		RubbleModels.build_rubble(p, size, accent, variant)
 		meshes = _store(key, p)
 	var root := Node3D.new()
 	_add_parts(root, meshes)

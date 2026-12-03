@@ -12,7 +12,7 @@ The attack HUD, `BattleHud`, is in `hud.md`, **Battle HUD**.
 | `src/game/battle_units.gd` | `BattleUnits`: every unit of a type from one MultiMesh pair, interpolated, with the gait, the aim, the flash and the death, and its shots from its muzzle |
 | `src/game/weapons.gd` | `Weapons`: how each defence, trap and unit attacks and dies, one record a type id (**Weapons**) |
 | `src/game/battle_effects.gd` | `BattleEffects`: each weapon's projectile, flash and impact (`fire`, `land`), and the primitives under them (bolts, missiles, bombs, pulses, beams, lightning, ring flashes, sparks, debris, smoke puffs, glow decals, stun crackles, blasts), impacts, scorch marks, fallen walls' strips, health bars and shield domes, each kind batched |
-| `src/game/models/rubble.gd` | the heap a fallen building leaves (one per footprint size) and a fallen wall's strip |
+| `src/game/models/rubble.gd` | the heap a fallen building leaves (per footprint size, accent and variant) and a fallen wall's strip |
 
 ## Entering and leaving
 
@@ -136,11 +136,19 @@ The view stays on the field after the end, its last effects finishing, until `le
   (**The faction tint**). At zero hull it **collapses**: it leaves the drawn views and over
   `COLLAPSE_SECONDS` (0.35 s) sinks `COLLAPSE_SINK` (0.6) of its height, tilts `COLLAPSE_TILT`
   (12 degrees) about a level axis of its own (from its id) and shakes, in a ring of dust puffs;
-  then its view is freed and its **rubble** (`BuildingModels.create_rubble(size)`,
-  `models/rubble.gd`: a scorched pad, a heap of chamfered dark chunks, three orange armour plates
-  stuck in it, an ember or two) pops up from `RUBBLE_FROM` (0.6) of its size over `RUBBLE_POP`
-  (0.15 s), four to six debris chunks thrown out and a column of dark smoke rising for
-  `SMOKE_COLUMN_SECONDS` (4 s, `BattleEffects.smoke_column`; the heap has no smoke of its own). No tier: a heap reads the same whatever stood there. A wall that
+  then its view is freed and its **rubble** (`BuildingModels.create_rubble(size, accent, variant)`,
+  `models/rubble.gd`: an irregular soft-edged burn in warm dark violet with a paler ash ring, no
+  straight edge, so fallen buildings never tile into a grid of squares; three big broken blocks
+  and wedges leaning in (a toned hull-light, the hull's mid and dark) and lying on top of them in
+  the middle, where the camera sees it at any turn, the biggest piece, a broken wedge in the fallen
+  building's accent (`RubbleModels.accent_of`: defence red, the army's orange, a collector's or
+  store's resource colour, the Command Center's gold), the heap's brightest; a gunmetal girder; two to four embers r 0.09 to 0.135)
+  pops up from `RUBBLE_FROM` (0.6) of its size over `RUBBLE_POP` (0.15 s), four to six debris
+  chunks thrown out and a column of dark smoke rising for `SMOKE_COLUMN_SECONDS` (4 s,
+  `BattleEffects.smoke_column`; the heap has no smoke of its own). Each heap's variant (of
+  `RubbleModels.VARIANTS`, 2) and a quarter turn are drawn from the view's own `SeededRng`, seeded
+  from the battle's seed, so neighbouring heaps differ and a replay lays them the same. No tier:
+  a heap reads the same whatever level stood there. A wall that
   breaks throws three chunks and two puffs of dust over its strip.
 - **Hidden** buildings: the cloaked sentry is drawn once `is_revealed`, with a shimmer of energy
   rings and pale wisps. **Traps** are hidden until they spring: each has a `BuildingView` made at
