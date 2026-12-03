@@ -61,7 +61,11 @@ const MAX_ABILITY_EFFECTS := 32
 const MAX_GROUND_RINGS := 128
 ## Muzzle flashes at once, and how long one lasts.
 const MAX_FLASHES := 128
-const FLASH_SECONDS := 0.06
+const FLASH_SECONDS := 0.1
+## A missile's backblast at its tube: puffs thrown back along its launch, their size and life.
+const BACKBLAST_PUFFS := 2
+const BACKBLAST_SIZE := 0.16
+const BACKBLAST_SECONDS := 0.5
 ## A swarm dome's height for its radius; a strike's: how long its bolt falls from the sky before it
 ## lands (five ticks), its width, how far over the target's top its crosshair hovers and how big it
 ## is; its countdown, a ring closing on the marker every STRIKE_COUNT_STEP from STRIKE_COUNT_FROM
@@ -1261,7 +1265,10 @@ func fire(weapon: Weapons.Weapon, from: Vector3, to: Vector3, building: int, uni
 			var flight := seconds if seconds > 0.0 else maxf(MISSILE_MIN_SECONDS, distance / weapon.speed)
 			_missiles.add(from, to, now, flight, maxf(MISSILE_MIN_LOFT, distance * weapon.arc), weapon.width,
 				weapon.width, Color.WHITE, impact, weapon, building, unit)
-			puff(from, 0.12, Weapons.SMOKE, now, 0.6, 0.25)
+			var back := (from - to).normalized()
+			for k: int in BACKBLAST_PUFFS:
+				puff(from + back * (0.15 + 0.2 * k), BACKBLAST_SIZE * (1.0 + 0.4 * k), Weapons.SMOKE, now + 0.03 * k,
+					BACKBLAST_SECONDS, 0.2)
 		Weapons.Kind.BOMB:
 			var drop := maxf(from.y - to.y, 0.1)
 			var flight := clampf(sqrt(2.0 * drop / BOMB_GRAVITY), BOMB_MIN_SECONDS, BOMB_MAX_SECONDS)

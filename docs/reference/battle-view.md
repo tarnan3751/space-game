@@ -303,7 +303,8 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   `TRAIL_STEP` (40 ms): grey smoke, glowing wisps of the bolt's colour, or sparkles (`Trail.STARS`:
   a small star flash of its trail colour, `STAR_TRAIL` (0.6) of its width, shrinking away).
 - **Missiles** (64): a white hull, a red nose, four gunmetal fins and an orange flame with a hot
-  core, on a lofted arc (`MISSILE_MIN_LOFT` at least) with a smoke trail and a puff at the tube.
+  core, on a lofted arc (`MISSILE_MIN_LOFT` at least) with a smoke trail and a backblast at the tube (`BACKBLAST_PUFFS`, 2, thrown back along its
+  launch).
   **Bombs** (32): an orange casing with a hazard band and fins, carried along at their speed while
   they fall under `BOMB_GRAVITY` from the bay, nose turning down. **Pulses** (32): a thick ring
   standing across its flight, a white-hot inner edge in a sheath of its colour, growing as it goes.
@@ -349,7 +350,7 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   It re-jags every `ARC_JAG` (0.06 s): each arc rolls a quarter turn about its line, four poses of
   one mesh, so its kinks flicker; the buffer is handed over once a step while any arc lives.
 - **Muzzle flashes**: an unlit eight-pointed star facing the camera at its size on the frame it is
-  fired, shrinking away over `FLASH_SECONDS` (0.06 s); **ring flashes** (64): a flat unlit ring
+  fired, shrinking away over `FLASH_SECONDS` (0.1 s); **ring flashes** (64): a flat unlit ring
   facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defence).
 - **Sparks** (96): ten rays facing the camera, flying out past their radius and gone by
   `SPARK_SECONDS`. **Debris** (192): lit chamfered chunks thrown on arcs under `DEBRIS_GRAVITY`,
@@ -419,10 +420,10 @@ stand for their width; `debris`, chunks it throws in that colour).
 
 | Type | Attacks with | Impact |
 | --- | --- | --- |
-| laser turret | a thin long red laser from its lenses in turn (one to three), a red star flash | red sparks |
-| missile battery | missiles on a lofted arc with a smoke trail, a puff at the tube | a medium blast |
+| laser turret | a long red laser, white-hot at its core, from its lenses in turn (one to three), a big red star flash | red sparks |
+| missile battery | missiles on a lofted arc with a smoke trail, an orange flash and a backblast at the tube | a tall medium blast with chunks |
 | plasma mortar | a violet plasma blob on the sim's high arc trailing wisps, a ring flash at the chamber | a violet splash as wide as the splash, wisps |
-| flak cannon | yellow tracers, two a shot | an air burst at the unit |
+| flak cannon | fat yellow tracers, two a shot, a big star flash | an air burst at the unit |
 | arc tower | lightning with two branches, a ring flash at the coil | blue sparks |
 | cloaked sentry | cyan laser bolts from its twin guns, a ring flash at the muzzle (its hull's and its reveal's colour) | a faint cyan ring and sparks |
 | gravity well | a twisting double-helix vortex to each air unit it holds, rings sliding along it to the well, its plinth glowing | a ring tightening round the unit |
@@ -501,8 +502,8 @@ direction; `BuildingView` collects them from its model's root and moving parts
   is the larger of the yaw's and the pitch's, so a held shot waits for both.
 - **Kick**: as a shot leaves a muzzle socket (`_muzzle`) the view calls `BuildingView.fired(now,
   reach)` on the battle's clock with its type's weapon record's `recoil` (**Weapons**: the laser
-  turret 0.18, the missile battery 0.1, the plasma mortar 0.25, the flak cannon 0.2, the cloaked
-  sentry 0.1, the railgun 0.35, the ion beam 0.075, the orbital cannon 0.45 world units; 0, no
+  turret 0.28, the missile battery 0.1, the plasma mortar 0.25, the flak cannon 0.3, the cloaked
+  sentry 0.16, the railgun 0.35, the ion beam 0.075, the orbital cannon 0.45 world units; 0, no
   kick, for a type with none), and the aiming part (the pitching barrels when they pitch on their
   own) kicks back along its pitched muzzle by it over
   `RECOIL_SECONDS` (0.25 s), then eases back; the head's pose is its
