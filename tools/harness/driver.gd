@@ -6,14 +6,14 @@ extends SceneTree
 ## this directly; the README in this folder documents both.
 ##
 ##   $GODOT [--headless] --path . -s res://tools/harness/driver.gd -- \
-##       --scenario=<name> --out=<dir> --save-path=<file> --no-cheats [--timeout=<s>]
+##       --scenario=<name> --out=<dir> --save-path=<file> --no-cheats [--timeout=<s>] [--hide-window]
 ##
 ## --save-path is required and is the same argument main.gd honours, so a run never
 ## touches user://base.json. --no-cheats is main.gd's too: without it a debug build makes
 ## every level free and one second at most, so run.sh passes it and scenarios run on the
 ## real numbers. Headless runs check logic only; a rendered run (no
 ## --headless) also saves screenshots, and draws every frame whether its window can be seen or not
-## (Drawer). The exit code is 0 when every check passed.
+## (Drawer); --hide-window minimises the window at once. The exit code is 0 when every check passed.
 ##
 ## A watchdog ends a run that has not finished --timeout seconds (HARNESS_TIMEOUT_SECONDS by
 ## default) after the scenario started: one stopped by a runtime error, or awaiting a signal
@@ -46,6 +46,7 @@ var out_dir: String = ""
 var save_path: String = ""
 var headless: bool = false
 var timeout_seconds: int = HARNESS_TIMEOUT_SECONDS
+var hide_window: bool = false
 var failures: PackedStringArray = PackedStringArray()
 
 var _main: MainScript
@@ -67,6 +68,8 @@ func _initialize() -> void:
 			save_path = arg.trim_prefix("--save-path=")
 		elif arg.begins_with("--timeout="):
 			timeout_seconds = arg.trim_prefix("--timeout=").to_int()
+		elif arg == "--hide-window":
+			hide_window = true
 	if scenario_name == "" or out_dir == "" or save_path == "" or timeout_seconds <= 0:
 		printerr("usage: driver.gd -- --scenario=<name> --out=<dir> --save-path=<file> [--timeout=<s>]")
 		quit(2)
@@ -93,6 +96,8 @@ func _initialize() -> void:
 		# The main loop sleeps between frames while no window can draw; drawn, it does not.
 		OS.low_processor_usage_mode_sleep_usec = 0
 		root.add_child(Drawer.new())
+		if hide_window:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
 
 	var scene: PackedScene = load(MAIN_SCENE)
 	_main = scene.instantiate()

@@ -9,6 +9,8 @@
 #                                                   every run uses the engine's Dummy audio driver,
 #                                                   so nothing reaches the speakers (the harness
 #                                                   observes plays through main.audio, not the device)
+#   tools/harness/run.sh <scenario> --rendered --show
+#                                                   keep the window open and on top, not minimised
 #   tools/harness/run.sh <scenario> --rendered --keep-focus
 #                                                   let Godot keep the keyboard focus it takes (below)
 # The save file is <out>/base.json, never user://base.json, and --no-cheats keeps a debug
@@ -16,14 +18,14 @@
 # directory is emptied first, so every run starts from a new base. Exits non-zero when a
 # check fails or Godot logs a script error.
 #
-# A rendered run needs its window drawn, and Godot stops drawing a window that is fully
-# covered, so rendered runs keep their window on top and take turns on a machine: each
-# holds a lock directory under ${TMPDIR:-/tmp} (mkdir is atomic), waiting up to LOCK_WAIT
-# seconds for it and taking over one older than LOCK_STALE seconds, left by a run that
-# died. Headless runs take no lock. A rendered run fails when any screenshot is
-# byte-identical to an earlier one: its window stopped drawing. A shot the scenario took with
-# screenshot(name, true) is logged "(may repeat)" and exempt, for one meant to show that
-# nothing changed.
+# A rendered run's window is minimised as it opens (the driver's --hide-window) and the driver
+# draws every frame itself while the window cannot be drawn, so screenshots do not need it seen;
+# --show keeps it open and on top instead. Rendered runs take turns on a machine: each holds a
+# lock directory under ${TMPDIR:-/tmp} (mkdir is atomic), waiting up to LOCK_WAIT seconds for it
+# and taking over one older than LOCK_STALE seconds, left by a run that died. Headless runs take
+# no lock. A rendered run fails when any screenshot is byte-identical to an earlier one: frames
+# stopped being drawn. A shot the scenario took with screenshot(name, true) is logged
+# "(may repeat)" and exempt, for one meant to show that nothing changed.
 #
 # Godot makes itself the frontmost app at launch and again during a run, taking the keyboard
 # from whatever the person at the machine is using. On macOS a rendered run hands it back: a
@@ -56,6 +58,7 @@ audio_driver="Dummy"
 out=""
 timeout=()
 keep_focus=0
+show=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --rendered) mode="" ;;
@@ -64,13 +67,14 @@ while [ $# -gt 0 ]; do
     --timeout) timeout=("--timeout=$2"); shift ;;
     --audible) audio_driver="" ;;
     --keep-focus) keep_focus=1 ;;
+    --show) show=1 ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) scenario="$1" ;;
   esac
   shift
 done
 if [ -z "$scenario" ]; then
-  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--keep-focus] [--audible] [--out <dir>] [--timeout <s>]" >&2
+  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--show] [--keep-focus] [--audible] [--out <dir>] [--timeout <s>]" >&2
   echo "scenarios:" >&2
   ls tools/harness/scenarios/*.gd 2>/dev/null | sed 's#.*/##; s#\.gd$##; s#^#  #' >&2
   exit 2
@@ -146,9 +150,10 @@ trap clean_up EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-window=""
+window=()
+hide=()
 if [ -z "$mode" ]; then
-  window="--always-on-top"
+  if [ $show -eq 1 ]; then window=(--always-on-top); else hide=(--hide-window); fi
   waited=0
   until mkdir "$LOCK_DIR" 2>/dev/null; do
     # A lock that vanished between mkdir and stat is not stale: the next try takes it.
@@ -183,8 +188,9 @@ if [ -z "$mode" ] && [ $keep_focus -eq 0 ] && [ "$(uname)" = Darwin ] && command
   if [ "$type" != Foreground ] || [ "$bundle" = "$GODOT_BUNDLE" ]; then back=""; fi
 fi
 godot_output="$(mktemp "${TMPDIR:-/tmp}/space-game-harness.XXXXXX")"
-"$GODOT" $mode $window ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
+"$GODOT" $mode ${window[@]+"${window[@]}"} ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
   "--scenario=$scenario" "--out=$out" "--save-path=$out/base.json" --no-cheats ${timeout[@]+"${timeout[@]}"} \
+  ${hide[@]+"${hide[@]}"} \
   >"$godot_output" 2>&1 &
 godot_pid=$!
 if [ $hand_back -eq 1 ]; then
@@ -217,7 +223,7 @@ if [ -z "$mode" ]; then
       fi
       for ((j = 0; j < i; j++)); do
         if [ "${sums[$j]}" = "${sums[$i]}" ] && cmp -s "${shots[$j]}" "${shots[$i]}"; then
-          echo "FAILED: $name is identical to $(basename "${shots[$j]}"); the window stopped drawing (covered, minimised or on another Space?)." >&2
+          echo "FAILED: $name is identical to $(basename "${shots[$j]}"); frames stopped being drawn." >&2
           repeated=1
           break
         fi
