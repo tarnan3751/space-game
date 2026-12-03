@@ -88,12 +88,14 @@ const WAIT_TICKS := 1200
 ## the defence. A Bomber for the guns that shoot at the air (it flies highest and comes closest, so
 ## the barrels rise as it closes, even on the tall top levels), a Brawler closing
 ## in for the laser turret, the cloaked sentry and the plasma mortar (they dip, the mortar steepens),
-## a Hover Tank from far off for the orbital cannon (it steepens as the tank closes).
+## a Hover Tank from far off for the orbital cannon (it steepens as the tank closes). The two
+## lobbing guns' units start at the edge of their reach (the mortar's range, the cannon's
+## LOB_REACH), so the strip holds the barrels' whole climb from their far elevation to their foot.
 const PITCHERS := {
 	"laser_turret": ["brawler", Vector2i(6, -6)], "cloaked_sentry": ["brawler", Vector2i(5, -5)],
-	"plasma_mortar": ["brawler", Vector2i(6, -6)], "flak_cannon": ["bomber", Vector2i(6, -6)],
+	"plasma_mortar": ["brawler", Vector2i(8, -8)], "flak_cannon": ["bomber", Vector2i(6, -6)],
 	"missile_battery": ["bomber", Vector2i(6, -6)], "railgun": ["bomber", Vector2i(6, -6)],
-	"ion_beam": ["bomber", Vector2i(5, -5)], "orbital_cannon": ["hover_tank", Vector2i(14, -14)],
+	"ion_beam": ["bomber", Vector2i(5, -5)], "orbital_cannon": ["hover_tank", Vector2i(20, -20)],
 }
 const PITCH_TOP_LEVEL: Array[String] = ["laser_turret", "flak_cannon", "ion_beam"]
 ## The tall top-level anti-air guns shot again against a Gunship ("-pitch-gunship"), which keeps
@@ -103,7 +105,7 @@ const PITCH_SILO := Vector2i(-12, 10)
 const PITCH_FRAMES := 16
 const PITCH_STEP_MS := 300
 ## The orbital cannon's tank takes longer to close.
-const PITCH_SLOW_STEP_MS := 700
+const PITCH_SLOW_STEP_MS := 1000
 const PITCH_ZOOM := 9.0
 ## The least the barrels' elevation must sweep over a pitch strip (degrees), or 0.9 of the way
 ## from their built elevation to the elevation they want at its end, if that is less.

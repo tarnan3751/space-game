@@ -176,7 +176,12 @@ Helpers on `HarnessScenario`:
   screenshot. `crop` takes the centre half of the window each way instead of the whole (the log
   line says "centre half"), twice the pixels on a close subject. A count under 1 fails a check
   and saves nothing, a frame one colour all over fails one, and like a screenshot it returns two
-  frames after the last capture. Headless runs log and skip it.
+  frames after the last capture. Headless runs log and skip it. A battle's strip can be shot on the
+  battle's clock instead: with `BattleView.frame_step` set (a harness hook no game code sets), each
+  frame shows that many seconds of battle whatever it took to draw and capture, at most four ticks
+  (200 ms) a frame, and `strip(name, count, 1)` takes every frame, so the frames are evenly spaced in
+  the battle (the `anim_defences` and `anim_effects` scenarios' `_battle_strip`, which also waits the
+  frames headless and logs the step).
 - `fix_clock(time)`, `release_clock()` — holds the animation clock (`Motion.clock()`, and through
   `main.gd` the shaders' `anim_time`) at `time` seconds from the next frame on, so every moving
   part and surface effect stands at that moment, the same in every run and on every tree: two
@@ -323,7 +328,9 @@ spread over the deploy cells within two of its point, sent live through `script_
 only, once the whole army is down, the battle is paused (`speed` 0) and measured at the widest zoom
 in a 1600×900 window, as `template_base` measures the base: the draw calls, primitives and render
 CPU a frame against the same ceilings (1,600, 2.1 million, 6 ms), with the slowest frame's process
-time, the frame rate and the units drawn. At tick 200, through the abilities bar (two of each
+time, the frame rate and the units drawn. At tick 200, shot at the play camera (size 24, as tick 0
+and the abilities are) with, rendered, a strip of the fight there (12 frames, 50 ms of battle apart
+on the battle's clock, `frame_step`), then through the abilities bar (two of each
 ability brought): the orbital strike cast on the nearest defence (its marker, its blast, the
 defence's hull down after it lands), an EMP burst on the standing defence farthest from the army
 (disabled in the sim and dimmed), a repair swarm on a living unit (its dome), the cards counting
@@ -929,23 +936,38 @@ strip. Each battle is surrendered and left before the next.
   sim's death, so its effects show), the battle run at speed 2 while it waits, the ticks the
   strip ran over logged beside the tick it died by.
 - `scenarios/anim_defences.gd`: every type with a targets class (the guns and the traps) at
-  level 1 beside a level 1 Metal Silo, a Hover Tank (a Gunship for an air defence) deployed by
-  the silo, two cells from the defence, three ticks into `<type>-fire` (8, 50 ms; the plasma mortar 10 at 150 ms, the orbital cannon
-  12 at 200 ms, the grav trap 8 at 100 ms, the gravity well, at level 5 so it holds 2.5 s, 24 at
-  100 ms), framed with `frame_span` on the defence's head and the unit and cropped; then
-  `gravity_well-release` (8, 80 ms, from 6 ticks before its hold ends: the vortex fading out),
-  and later `gravity_well-three` (16, 100 ms: the well holding three gunships at once, a vortex to
-  each and its glow and swirl once; it checks all three are held); and for a defence `<type>-impact` (8, 50 ms; the
-  missile battery 10 at 60 ms, the plasma mortar 10 at 120 ms, the orbital cannon 12 at 200 ms,
-  the gravity well 8 at 150 ms), close on the unit (camera size 6, cropped) from its next shot (a
-  new projectile in the defence's colour): the projectile arriving and its impact; then
+  level 1 and at its top level beside a level 1 Metal Silo, a Brawler (a Jet Trooper for an air
+  defence: neither throws a shot that could be taken for the defence's) deployed by the silo, two
+  cells from the defence, every strip on the battle's clock (`frame_step`). Per defence and level:
+  `<type>-<level>-fire` (16 frames, 33 ms of battle; the plasma mortar 12 at 120 ms, the orbital
+  cannon 16 at 150 ms, the gravity well, at level 5 for its level 1 so it holds 2.5 s, 24 at 100
+  ms), framed with `frame_span` on the defence's head and the unit and cropped, from the tick it
+  takes the unit as its target, so it holds the turn, the shot and its landing; and
+  `<type>-<level>-play`, the same in a battle of its own at the play camera (size 24, uncropped).
+  A trap: `<trap>-1-fire` (close, cropped) and `<trap>-<top>-play` (size 24), 16 at 50 ms from the
+  deploy that springs it (the flak mine's two cells off it, so its canister's flight shows); the arc
+  tower's fire strips at 20 ms a frame, so its lightning's re-jags show. At level 1 a defence also gets `<type>-impact` (8, 50 ms; the missile
+  battery 10 at 60 ms, the plasma mortar 10 at 120 ms, the orbital cannon 12 at 150 ms, the
+  gravity well 8 at 150 ms), close on the unit (camera size 6, cropped) from its next shot (a new
+  projectile in the defence's colour): the projectile arriving and its impact; and the gravity
+  well `gravity_well-release` (8, 80 ms, from 6 ticks before its hold ends: the vortex fading
+  out), and later `gravity_well-three` (16, 100 ms: the well holding three gunships at once, a
+  vortex to each and its glow and swirl once; it checks all three are held). Then
   `building-fall` (12, 100 ms, from 250 ms before a Hover Tank's last shot on a Drone Bay: the
   collapse, the rubble popping up, debris and smoke), then every heap a battle can leave laid
   beside it, a row per accent and a heap per footprint 1 to 5, in the variants and quarter turns the
   battle view gives them, `rubble-heaps-24-1` and `-2` (camera size 24) and `rubble-heaps-12-1` to
-  `-3` (size 12), and `wall-break` (12, 50 ms: a level 4
-  Breacher on a Barrier Wall). It first checks that every armed type (one that targets, holds,
-  throws or shields) and every unit has a weapon record of its own (`Weapons.has`).
+  `-3` (size 12), `fall-<type>` for the bigger footprints (16,
+  80 ms, camera size 9: a level 1 Metal Silo, Command Center and Hangar, 3x3 to 5x5, each felled by
+  a top-level Titan, from 250 ms before its last shot, the battle stepped a tick a frame while it
+  waits) and `wall-break` (12, 50 ms: a level 4 Breacher on a Barrier Wall; again at size 24,
+  `wall-break-play`); last
+  `unit-<unit>-play` (12, 33 ms, size 24): every unit type at level 1 firing on a level 10 silo
+  from just before a shot (the breacher's charge as it reaches it), and `death-hover_tank-play` and
+  `death-gunship-play` (20, 80 ms, size 24): each shot down by two level 7 Railguns, its wreck and
+  its crash. It first checks that every
+  armed type (one that targets, holds, throws or shields) and every unit has a weapon record of
+  its own (`Weapons.has`). About eight minutes rendered: run it with `--timeout 900`.
 - `scenarios/anim_aim.gd`: every defence that aims, at level 1 (and the plasma mortar, flak
   cannon, ion beam and orbital cannon at their top level), with a Metal Silo off to its upper
   right and a level 7 Dune Runner (a Gunship for the flak cannon) deployed off to its upper left,
@@ -960,10 +982,11 @@ strip. Each battle is surrendered and left before the next.
   is drawn at: the body's hold while set, else the clock); and `reveal` (8, 60 ms): a cloaked sentry as the unit comes within its range,
   checked to show every step of its fade in and end as itself. Before those, per pitching
   defence (at level 1, and the laser turret, flak cannon and ion beam at their top level too),
-  `<type>-<level>-pitch` (16, 300 ms; the orbital cannon's 700 ms; size 9, cropped): a unit
+  `<type>-<level>-pitch` (16, 300 ms; the orbital cannon's 1,000 ms; size 9, cropped): a unit
   deployed off to the screen's right comes at it (a Bomber for the guns that shoot at the air, a
   Brawler for the laser turret, the cloaked sentry and the plasma mortar, a Hover Tank from far
-  off for the orbital cannon), checked that the barrels' elevation sweeps at least 15 degrees (or
+  off for the orbital cannon; the two lobbing guns' from the edge of their reach, so the barrels
+  climb from their far elevation to their foot), checked that the barrels' elevation sweeps at least 15 degrees (or
   0.9 of the way to the elevation they want at the end, if that is less) and ends within
   `AIM_READY` of it; against the Bomber, that the elevation they want rises at least 5 degrees as
   it closes and that they never point lower than 5 degrees at it. Headless, each strip still takes
@@ -1008,12 +1031,14 @@ strip. Each battle is surrendered and left before the next.
   (`Motion.offset_at`); and, sampled every frame, every moving part's node carries its own
   building's bucket of the spread (`Motion.mark`, read back with `Motion.marked`) wherever its origin
   stands, so riders and marching figures run on their building's clock.
-- `scenarios/anim_effects.gd`: `swarm-dome` (8, 250 ms), `emp-ring` (8, 50 ms) and `emp-grey`
-  (8, 500 ms: the stun and the waking), `emp-wake` (8, 50 ms, camera size 4, from two ticks before
-  the turret wakes from a second burst: its wake flash), `strike-marker` (8, 100 ms), `strike-land` (16, 50 ms,
-  from 12 ticks before it lands) and `strike-smoke` (8, 150 ms); `shield-hit` and `shield-drop`
-  (8, 100 ms) on a shield generator's pool; `rubble-settle` (12, 100 ms) from a Drone Bay's fall
-  and `smoke-column` (8, 250 ms) two seconds later.
+- `scenarios/anim_effects.gd`, every strip on the battle's clock (`frame_step`): `swarm-dome` (10,
+  200 ms), `emp-ring` (8, 50 ms) and `emp-grey` (20, 200 ms: the stun and the waking), `emp-wake`
+  (8, 50 ms, camera size 4, from two ticks before the turret wakes from a second burst: its wake
+  flash), `strike-marker` (8, 100 ms), `strike-land` (16, 50 ms, from 12 ticks before it lands)
+  and `strike-smoke` (8, 150 ms), close (camera size 6 to 8); then the same again but the wake in
+  a battle of its own at the play camera (size 24), each name ending `-play`; `shield-hit` and
+  `shield-drop` (8, 100 ms) on a shield generator's pool; `rubble-settle` (12, 100 ms) from a Drone
+  Bay's fall and `smoke-column` (8, 150 ms) two seconds later.
 - `scenarios/anim_identity.gd`: the models' poses at fixed clocks (`fix_clock`), for comparing
   two trees' animation shot for shot: every type but the wall at level 1, its middle level and its
   top level, each alone at the field's middle (the base's views hidden), framed on its middle at

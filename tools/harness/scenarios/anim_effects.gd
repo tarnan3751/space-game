@@ -16,7 +16,12 @@ extends HarnessScenario
 ## The shield: a Shield Generator beside a silo a Hover Tank attacks: "shield-hit" (8 at 100 ms)
 ## as its shots land on the pool, "shield-drop" (8 at 100 ms) from just before the shot that
 ## empties it. The rubble: a Hover Tank fells a Drone Bay; "rubble-settle" (12 at 100 ms) from the
-## fall, "smoke-column" (8 at 250 ms) framed up the column SMOKE_DELAY_SECONDS later.
+## fall, "smoke-column" (8 at 150 ms) framed up the column SMOKE_DELAY_SECONDS later.
+##
+## The abilities are shot twice, each time a battle of its own: close (the sizes above), then at
+## the play camera (PLAY_ZOOM, each strip's name ending "-play"; no emp-wake). Every strip is shot on
+## the battle's clock (_battle_strip: BattleView.frame_step, each frame the same seconds of battle
+## whatever it took to capture), so its frames are evenly spaced.
 ##
 ## Checks: every cast is accepted, the turret is shown disabled, the strike hits the silo, the
 ## shield's pool empties and the drone bay falls.
@@ -31,10 +36,11 @@ const TURRET_CELL := Vector2i(30, 26)
 const UNIT_CELLS: Array[Vector2i] = [Vector2i(34, 23), Vector2i(34, 24)]
 const ZOOM := 6.0
 const WIDE_ZOOM := 8.0
-const SWARM_FRAMES := 8
-const SWARM_STEP_MS := 250
-const EMP_FRAMES := 8
-const EMP_STEP_MS := 500
+const PLAY_ZOOM := 24.0
+const SWARM_FRAMES := 10
+const SWARM_STEP_MS := 200
+const EMP_FRAMES := 20
+const EMP_STEP_MS := 200
 ## The close strip of the turret waking from a second EMP burst: its view, how many ticks before
 ## the wake it starts, its frames.
 const WAKE_ZOOM := 4.0
@@ -56,13 +62,15 @@ var _catalog: Catalog
 
 func run(main: MainScript) -> void:
 	_catalog = main.catalog
-	await _abilities(main)
+	await _abilities(main, false)
+	await _abilities(main, true)
 	await _shield(main)
 	await _rubble(main)
 
 
-## The three abilities over a turret, a silo and two tanks.
-func _abilities(main: MainScript) -> void:
+## The three abilities over a turret, a silo and two tanks, close or at the play camera (`play`).
+func _abilities(main: MainScript, play: bool) -> void:
+	var tail := "-play" if play else ""
 	var buildings := [
 		{"id": 1, "type": SILO, "level": SILO_LEVEL, "cell": [SILO_CELL.x, SILO_CELL.y]},
 		{"id": 2, "type": TURRET, "level": 1, "cell": [TURRET_CELL.x, TURRET_CELL.y]},
@@ -80,47 +88,48 @@ func _abilities(main: MainScript) -> void:
 
 	# The swarm, on the tanks.
 	var tanks := view.field.cell_to_world(UNIT_CELLS[0], 1)
-	frame_world(main, ZOOM, tanks)
+	frame_world(main, PLAY_ZOOM if play else ZOOM, tanks)
 	await frames(2)
 	check(view.cast("repair_swarm", UNIT_CELLS[0]) == "", "the repair swarm is cast on the tanks")
-	await strip("swarm-dome", SWARM_FRAMES, SWARM_STEP_MS)
+	await _battle_strip(main, view, "swarm-dome" + tail, SWARM_FRAMES, SWARM_STEP_MS)
 
 	# The EMP, on the turret: its ring, then the grey over the stun and the waking.
 	var turret := view.building_centre(2)
-	frame_world(main, ZOOM, turret)
+	frame_world(main, PLAY_ZOOM if play else ZOOM, turret)
 	await frames(2)
 	check(view.cast("emp_burst", TURRET_CELL + Vector2i.ONE) == "", "the EMP burst is cast on the turret")
-	await strip("emp-ring", 8, 50)
+	await _battle_strip(main, view, "emp-ring" + tail, 8, 50)
 	await _until(view, func() -> bool: return view.is_shown_disabled(2))
 	check(view.is_shown_disabled(2), "the turret is shown disabled")
 	var wakes := view.sim.combat.disabled_until[view.sim.layout.index_of(2)]
-	await strip("emp-grey", EMP_FRAMES, EMP_STEP_MS)
+	await _battle_strip(main, view, "emp-grey" + tail, EMP_FRAMES, EMP_STEP_MS)
 
 	# The EMP again, and the turret waking from it close up: its flash.
 	await _until(view, func() -> bool: return view.sim.tick > wakes + 2)
-	frame_world(main, WAKE_ZOOM, turret + Vector3(0.0, 0.6, 0.0))
-	await frames(2)
-	check(view.cast("emp_burst", TURRET_CELL + Vector2i.ONE) == "", "the EMP burst is cast on the turret again")
-	await _until(view, func() -> bool: return view.is_shown_disabled(2))
-	wakes = view.sim.combat.disabled_until[view.sim.layout.index_of(2)]
-	await _until(view, func() -> bool: return view.sim.tick >= wakes - WAKE_LEAD_TICKS)
-	await strip("emp-wake", WAKE_FRAMES, 50)
-	var ended := view.sim.tick
-	await _until(view, func() -> bool: return not view.is_shown_disabled(2))
-	check(not view.is_shown_disabled(2), "the turret woke on tick %d (the emp-wake strip ended on tick %d)" % [wakes, ended])
+	if not play:
+		frame_world(main, WAKE_ZOOM, turret + Vector3(0.0, 0.6, 0.0))
+		await frames(2)
+		check(view.cast("emp_burst", TURRET_CELL + Vector2i.ONE) == "", "the EMP burst is cast on the turret again")
+		await _until(view, func() -> bool: return view.is_shown_disabled(2))
+		wakes = view.sim.combat.disabled_until[view.sim.layout.index_of(2)]
+		await _until(view, func() -> bool: return view.sim.tick >= wakes - WAKE_LEAD_TICKS)
+		await _battle_strip(main, view, "emp-wake", WAKE_FRAMES, 50)
+		var ended := view.sim.tick
+		await _until(view, func() -> bool: return not view.is_shown_disabled(2))
+		check(not view.is_shown_disabled(2), "the turret woke on tick %d (the emp-wake strip ended on tick %d)" % [wakes, ended])
 
 	# The strike, on the silo: the marker, the landing, the smoke.
 	var silo := view.building_centre(1)
-	frame_world(main, WIDE_ZOOM, silo + Vector3(0.0, 1.5, 0.0))
+	frame_world(main, PLAY_ZOOM if play else WIDE_ZOOM, silo + Vector3(0.0, 1.5, 0.0))
 	await frames(2)
 	var hull := view.sim.building_hp(1)
 	var cast_tick := view.sim.tick
 	check(view.cast("orbital_strike", SILO_CELL + Vector2i.ONE) == "", "the orbital strike is cast on the silo")
 	var delay := int(_catalog.ability_level_stats("orbital_strike", 1).get("delay_ms", 0)) / BattleSim.TICK_MS
-	await strip("strike-marker", 8, 100)
+	await _battle_strip(main, view, "strike-marker" + tail, 8, 100)
 	await _until(view, func() -> bool: return view.sim.tick >= cast_tick + delay - LAND_LEAD_TICKS)
-	await strip("strike-land", LAND_FRAMES, 50)
-	await strip("strike-smoke", 8, 150)
+	await _battle_strip(main, view, "strike-land" + tail, LAND_FRAMES, 50)
+	await _battle_strip(main, view, "strike-smoke" + tail, 8, 150)
 	await _until(view, func() -> bool: return view.sim.tick > cast_tick + delay)
 	check(view.sim.building_hp(1) < hull - 400, "the strike hit the silo (hull %d from %d)" % [view.sim.building_hp(1), hull])
 	await _leave(main)
@@ -139,11 +148,11 @@ func _shield(main: MainScript) -> void:
 	frame_world(main, WIDE_ZOOM, (view.building_centre(1) + view.building_centre(2)) * 0.5)
 	check(view.deploy(UNIT, UNIT_CELLS[0]) == "", "a hover tank deployed by the silo")
 	await _until(view, func() -> bool: return view.sim.shield_hp(2) < int(_catalog.level_stats(SHIELD, 1).get("shield_hp", 0)))
-	await strip("shield-hit", 8, 100)
+	await _battle_strip(main, view, "shield-hit", 8, 100)
 	var due := func() -> bool:
 		return view.sim.shield_hp(2) <= damage and view.sim.army.cooldown[0] <= LEAD_MS
 	await _until(view, due)
-	await strip("shield-drop", 8, 100)
+	await _battle_strip(main, view, "shield-drop", 8, 100)
 	await _until(view, func() -> bool: return view.sim.shield_hp(2) == 0)
 	check(view.sim.shield_hp(2) == 0, "the shield's pool emptied")
 	await _leave(main)
@@ -164,12 +173,26 @@ func _rubble(main: MainScript) -> void:
 	frame_world(main, ZOOM, centre + Vector3(0.0, 0.5, 0.0))
 	await _until(view, func() -> bool: return view.sim.is_destroyed(1))
 	check(view.sim.is_destroyed(1), "the drone bay fell")
-	await strip("rubble-settle", 12, 100)
+	await _battle_strip(main, view, "rubble-settle", 12, 100)
 	await main.get_tree().create_timer(SMOKE_DELAY_SECONDS).timeout
 	frame_world(main, ZOOM, centre + Vector3(0.0, 1.5, 0.0))
 	await frames(2)
-	await strip("smoke-column", 8, 250)
+	await _battle_strip(main, view, "smoke-column", 8, 150)
 	await _leave(main)
+
+
+## A strip (strip()) on the battle's clock: each of `count` consecutive frames `step_ms` of battle
+## after the last (BattleView.frame_step; at most four ticks, 200 ms, a frame), however long each
+## takes to capture; headless, where no frame is saved, the battle still runs through what it would
+## show. The frame step is off after it.
+func _battle_strip(main: MainScript, view: BattleView, name: String, count: int, step_ms: int) -> void:
+	view.frame_step = step_ms / 1000.0
+	say("strip %s on the battle's clock: %d frames, %d ms of battle apart" % [name, count, step_ms])
+	var started := Engine.get_process_frames()
+	await strip(name, count, 1)
+	while Engine.get_process_frames() - started < count + 2:
+		await main.get_tree().process_frame
+	view.frame_step = 0.0
 
 
 ## Opens a practice battle of `buildings` against `army` (level 1) bringing `abilities`, its HUD

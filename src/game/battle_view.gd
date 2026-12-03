@@ -322,6 +322,10 @@ var _loop_until: Dictionary[StringName, float] = {}
 var _loops_done: Array[StringName] = []
 ## Harness hook, read by no game code: how often each loop was started.
 var _loop_starts: Dictionary[StringName, int] = {}
+## Harness hook, set by no game code: above 0, each frame shows this many seconds of battle (times
+## `speed`) whatever its real time, so a strip's frames are evenly spaced in the battle however
+## long each takes to capture; at most MAX_STEPS_PER_FRAME ticks a frame.
+var frame_step: float = 0.0
 
 
 ## Makes the battle from `setup` on `battle_catalog`, its field and its scene; "" or why the setup
@@ -486,7 +490,7 @@ func _process(delta: float) -> void:
 	var profiled := Profile.enabled
 	var began := Time.get_ticks_usec() if profiled else 0
 	var started := began
-	var shown := delta * speed
+	var shown := (frame_step if frame_step > 0.0 else delta) * speed
 	_clock += shown
 	effects.clock = _clock
 	effects.speed = speed

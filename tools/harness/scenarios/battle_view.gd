@@ -27,7 +27,8 @@ extends HarnessScenario
 ## button takes the battle to 2x; at tick 1,000 End asks (a real touch beside it, the kept Ranger
 ## selected, deploys nothing), Keep fighting goes back, End battle
 ## surrenders, and the result panel replaces the deploy bar; the battle stays until Return.
-## Screenshots: tick 0 (the red zone and the toast), the smear, tick 200, the strike's marker,
+## Screenshots: tick 0 (the red zone and the toast), the smear, tick 200 and a strip of the fight
+## there (rendered only), the strike's marker,
 ## bolt, blast and after, the EMP, the swarm, tick 1,000, the confirmation, the result panel (its abilities used),
 ## the base after it. The sim's step time is checked against
 ## STEP_CEILING.
@@ -61,10 +62,14 @@ const BACK_AND_FORTH := 2
 const KEPT := 1
 ## The Rangers the HUD deploys: a tap, the smear and the back-and-forth.
 const BY_HUD := 1 + SMEAR + BACK_AND_FORTH
-## The ticks shot while the battle runs, and the camera size the first two are taken at.
+## The ticks shot while the battle runs, and the camera size the first two are taken at: the play
+## camera's. At the second, a strip of the fight (FIGHT_FRAMES, FIGHT_STEP_MS of battle apart on the
+## battle's clock, BattleView.frame_step), so the shots in flight show as a player sees them.
 const CLOSE_TICKS: Array[int] = [0, 200]
 const LATE_TICK := 1000
-const CLOSE_ZOOM := 18.0
+const CLOSE_ZOOM := 24.0
+const FIGHT_FRAMES := 12
+const FIGHT_STEP_MS := 50
 ## The measuring window, how long the view is held before the monitors are read and how long they
 ## are sampled (as template_base), and the ceilings: the Cost ceilings of the maxed base
 ## (docs/reference/art-style.md) and the sim's step a tick.
@@ -236,6 +241,10 @@ func run(main: MainScript) -> void:
 	zoom_to(main, CLOSE_ZOOM, focus)
 	await _until_tick(view, CLOSE_TICKS[1])
 	await screenshot("tick-%d" % CLOSE_TICKS[1])
+	if not harness.headless:
+		view.frame_step = FIGHT_STEP_MS / 1000.0
+		await strip("tick-%d-fight" % CLOSE_TICKS[1], FIGHT_FRAMES, 1)
+		view.frame_step = 0.0
 	await _cast_abilities(main, view, hud)
 	check(hud.timer_text() == "%d:%02d" % [view.sim.seconds_left() / 60, view.sim.seconds_left() % 60]
 		and hud.destruction_text() == "%d%%" % view.sim.destruction_pct()
