@@ -31,7 +31,7 @@ const BEAM_HALF_ZOOM := 5.0
 ## own space and y as a share of the site's height, on the moving part the idle reads by at those
 ## levels; the camera size is cropped (the window's centre half shows half of it).
 const FOCUS := {
-	"command_center": [[1, Vector3(-0.3, 0.6, -0.6), 10.0], [6, Vector3(-0.3, 0.7, -0.8), 10.0]],
+	"command_center": [[1, Vector3(-0.3, 0.6, -0.6), 10.0], [6, Vector3(0.0, 0.5, 0.0), 16.0]],
 	"drone_bay": [[1, Vector3(-0.1, 0.45, -0.1), 5.0]],
 	"metal_extractor": [[1, Vector3(-0.2, 0.7, -0.2), 5.5], [6, Vector3(0.0, 0.55, 0.0), 7.0]],
 	"crystal_harvester": [[1, Vector3(0.0, 0.6, 0.0), 6.0]],
@@ -39,14 +39,17 @@ const FOCUS := {
 	"metal_silo": [[1, Vector3(0.8, 0.35, 0.8), 5.0], [6, Vector3(0.3, 0.6, 0.3), 9.0]],
 	"crystal_silo": [[1, Vector3(0.0, 0.6, 0.0), 5.5], [6, Vector3(0.0, 0.65, 0.0), 8.0]],
 	"antimatter_vault": [[1, Vector3(0.0, 0.45, 0.6), 5.5], [6, Vector3(0.0, 0.6, 0.3), 8.0]],
-	"hangar": [[1, Vector3(-0.4, 0.55, -0.1), 10.0]],
+	"hangar": [[1, Vector3(-0.4, 0.55, -0.1), 10.0], [6, Vector3(0.0, 0.4, 0.4), 13.0]],
 	"cadet_academy": [[1, Vector3(-0.55, 0.3, 0.85), 4.5], [4, Vector3(0.2, 0.4, 0.3), 7.0]],
 	"fabricator": [[1, Vector3(0.3, 0.55, 0.3), 6.0]],
 	"heavy_fabricator": [[1, Vector3(0.7, 0.3, 0.0), 7.0]],
-	"research_lab": [[1, Vector3(0.2, 0.65, -0.2), 6.0], [6, Vector3(0.1, 0.72, -0.1), 8.0]],
+	"research_lab": [[1, Vector3(0.2, 0.65, -0.2), 6.0], [6, Vector3(0.1, 0.55, -0.1), 11.5]],
 	"nanite_foundry": [[1, Vector3(-0.4, 0.6, -0.4), 6.0]],
 	"drydock": [[1, Vector3(-0.3, 0.45, 0.4), 9.0]],
 	"alliance_beacon": [[1, Vector3(0.0, 0.55, 0.0), 7.0], [4, Vector3(0.0, 0.45, 0.0), 9.0]],
+	"gravity_well": [[1, Vector3(0.0, 0.55, 0.0), 5.2], [4, Vector3(0.0, 0.62, 0.0), 8.5]],
+	"ion_beam": [[1, Vector3(0.0, 0.6, 0.0), 7.5]],
+	"orbital_cannon": [[1, Vector3(0.0, 0.62, 0.0), 14.5]],
 }
 const DEFAULT_SHARE := 0.55
 const DEFAULT_ZOOM := 2.6

@@ -975,8 +975,18 @@ strip. Each battle is surrendered and left before the next.
   level and its top level, each a view of the scenario's own alone at the field's middle (the
   base's views hidden), `<type>-<level>` (8, 150 ms, cropped), framed on the moving part its
   idle reads by at that level at the camera size its `FOCUS` entry gives (by level band, 4.5 to
-  10; a type without one, the defences, on its middle at 2.6 a cell). Checks: the drone fires three times, and every view
-  shot showed its model.
+  16; a type without one, the other defences, on its middle at 2.6 a cell; the Command Center
+  from level 6, the hangar from level 6, the gravity well, the ion beam and the orbital cannon
+  framed whole). Checks: the drone fires three times, and every view shot showed its model.
+- `scenarios/anim_cycles.gd` (long: `--timeout 1200`): the idles over whole cycles and at the play
+  camera, the base's views hidden. Every type but the walls and the traps: `<type>-play`, its
+  level 1 and its top level side by side at the start zoom (size 24, cropped, so the pixels are the
+  player's), and `<type>-<top>-cycle`, the top level framed whole, cropped; both 8 frames spanning
+  the type's longest cycle (the slowest moving part of either level, 1.6 to 9 s), so the last
+  frame is one cycle after the first and a loop's seam shows between them. Then `row-<type>`, six
+  of the missile battery, the crystal harvester and the metal extractor at the top level in a row,
+  at size 24 uncropped (8 frames over 3.5 s): identical buildings must not move in lockstep.
+  Checks: every view showed its model.
 - `scenarios/anim_effects.gd`: `swarm-dome` (8, 250 ms), `emp-ring` (8, 50 ms) and `emp-grey`
   (8, 500 ms: the stun and the waking), `emp-wake` (8, 50 ms, camera size 4, from two ticks before
   the turret wakes from a second burst: its wake flash), `strike-marker` (8, 100 ms), `strike-land` (16, 50 ms,
