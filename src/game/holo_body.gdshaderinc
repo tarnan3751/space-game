@@ -25,16 +25,19 @@ uniform sampler2DArray kit : source_color, filter_linear_mipmap, repeat_enable;
 
 varying float world_y;
 varying float fade;
+// The clock this instance's effects run on (effect_clock), the same at every vertex.
+varying flat float clock;
 
 void vertex() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
+	clock = effect_clock(flags, MODEL_MATRIX);
 	vec3 rigged = VERTEX;
-	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD), phase, rigged, NORMAL);
+	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, rigged, NORMAL);
 	vec3 normal = NORMAL;
-	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, rigged, normal);
+	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, rigged, normal);
 	vec3 spun = effect_gait(rigged, INSTANCE_CUSTOM);
-	VERTEX = effect_vertex(spun, move_after_flags(flags), phase, MODEL_MATRIX);
+	VERTEX = effect_vertex(spun, move_after_flags(flags), phase, MODEL_MATRIX, clock);
 	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	fade = INSTANCE_CUSTOM.w;
 }
@@ -42,15 +45,15 @@ void vertex() {
 void fragment() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
-	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase), UV2.x));
-	float band = fract((world_y - anim_time * BAND_SPEED) / BAND_LENGTH);
+	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
+	float band = fract((world_y - clock * BAND_SPEED) / BAND_LENGTH);
 	float rim = smoothstep(0.5, 1.0, 1.0 - abs(dot(NORMAL, VIEW)));
-	vec3 colour = texel.rgb * COLOR.rgb * effect_light(flags, phase);
+	vec3 colour = texel.rgb * COLOR.rgb * effect_light(flags, phase, clock);
 	ALBEDO = colour * (1.0 + BAND_BRIGHTEN * band + RIM_BRIGHTEN * rim);
-	bool dipped = fract(anim_time / HOLO_DIP_PERIOD + phase) < HOLO_DIP_SECONDS / HOLO_DIP_PERIOD;
+	bool dipped = fract(clock / HOLO_DIP_PERIOD + phase) < HOLO_DIP_SECONDS / HOLO_DIP_PERIOD;
 	float alpha = dipped ? HOLO_DIP_ALPHA : HOLO_ALPHA;
 	if (has_flag(flags, FLAG_RISE)) {
-		float t = rise_progress(phase);
+		float t = rise_progress(clock, phase);
 		alpha *= smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.5, 1.0, t));
 	}
 	ALPHA = alpha * (1.0 - fade);

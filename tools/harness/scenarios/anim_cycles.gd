@@ -12,7 +12,10 @@ extends HarnessScenario
 ## framed whole (the larger of its site height and its footprint, with a margin, fills the cropped
 ## tile). Then "row-<type>", ROW_COUNT of each ROW_TYPES at its top level in a row a cell apart, at
 ## the play camera uncropped, ROW_FRAMES over ROW_SECONDS: identical buildings must not move in
-## lockstep. Checks: every view showed its model.
+## lockstep (Motion.offset_at). Checks: every view showed its model; the views in a row run on
+## different clocks; and, sampled every frame of every strip, every moving part's node carries its
+## own building's bucket of the spread (Motion.mark, read back with Motion.marked) wherever its
+## origin stands as it turns, rides or marches, so it runs on its building's clock.
 
 const STRIP_FRAMES := 8
 const CYCLE_LEAST := 1.6
@@ -23,7 +26,15 @@ const ROW_FRAMES := 8
 const ROW_SECONDS := 3.5
 
 
+## The views being sampled, each with its moving parts' nodes; the node samples taken and how many
+## carried another bucket than their building's.
+var _watched: Dictionary[BuildingView, Array] = {}
+var _samples := 0
+var _off := 0
+
+
 func run(main: MainScript) -> void:
+	main.get_tree().process_frame.connect(_sample)
 	main.hud.visible = false
 	for view: BuildingView in main.base_view.views.values():
 		view.visible = false
@@ -58,6 +69,7 @@ func run(main: MainScript) -> void:
 		await frames(3)
 		await strip("%s-%d-cycle" % [type, top], STRIP_FRAMES, step, true)
 		for view: BuildingView in pair:
+			_watched.erase(view)
 			view.queue_free()
 		await frames(1)
 	for type: String in ROW_TYPES:
@@ -65,13 +77,32 @@ func run(main: MainScript) -> void:
 		var row: Array[BuildingView] = []
 		for k: int in ROW_COUNT:
 			row.append(_view(main, type, catalog.max_level(type), middle + Vector2i((k - ROW_COUNT / 2) * (size + 1), 0)))
+		var offsets := {}
+		for view: BuildingView in row:
+			offsets[snappedf(Motion.offset_at(view.position), 0.01)] = true
+		check(offsets.size() == row.size(), "the %d %s in a row run on %d different clocks" % [row.size(), type, offsets.size()])
 		await _frame(main, IsoCamera.START_ZOOM_SIZE, (row[0].position + row[-1].position) * 0.5 + Vector3(0.0, 1.0, 0.0))
 		await frames(3)
 		await strip("row-%s" % type, ROW_FRAMES, roundi(ROW_SECONDS * 1000.0 / (ROW_FRAMES - 1)))
 		for view: BuildingView in row:
+			_watched.erase(view)
 			view.queue_free()
 		await frames(1)
+	main.get_tree().process_frame.disconnect(_sample)
 	check(views > 0 and shown == views, "every type but the walls and the traps showed its model (%d of %d)" % [shown, views])
+	check(_samples > 0 and _off == 0, "every moving part's node carried its building's bucket in %d samples (%d off)"
+		% [_samples, _off])
+
+
+## Every frame: each watched view's nodes against its building's bucket where it stands.
+func _sample() -> void:
+	for view: BuildingView in _watched:
+		if not is_instance_valid(view) or not view.is_inside_tree():
+			continue
+		var bucket := Motion.spread_bucket(view.global_position)
+		for node: Node3D in _watched[view]:
+			_samples += 1
+			_off += 0 if Motion.marked(node.global_transform.basis) == bucket else 1
 
 
 ## The longest cycle among the moving parts of `type` at `level`, in seconds: a swing's or a slide's
@@ -106,4 +137,6 @@ func _view(main: MainScript, type: String, level: int, cell: Vector2i) -> Buildi
 	view.setup(0, type, level, size, BuildingModels.tier_of(catalog, type, level))
 	view.position = main.base_view.cell_to_world(cell, size)
 	main.add_child(view)
+	_watched[view] = view.find_children("*", "Node3D", true, false).filter(
+		func(node: Node) -> bool: return node.has_meta(BuildingModels.MOVE_META))
 	return view

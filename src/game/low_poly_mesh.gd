@@ -375,6 +375,17 @@ func _add_moves(arrays: Array, triangles: PackedInt32Array) -> void:
 	arrays[Mesh.ARRAY_CUSTOM3] = second
 
 
+## Sets the surface flags `flags` on every vertex of surface arrays (UV2.y): Surf.SPREAD on a
+## building's (BuildingModels.mesh_data). Empty arrays are left alone.
+static func stamp_flags(arrays: Array, flags: int) -> void:
+	if arrays.is_empty() or typeof(arrays[Mesh.ARRAY_TEX_UV2]) != TYPE_PACKED_VECTOR2_ARRAY:
+		return
+	var uv2s: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	for i: int in uv2s.size():
+		uv2s[i] = Vector2(uv2s[i].x, roundi(uv2s[i].y) | flags)
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+
+
 ## Stamps surface arrays of a part built in its own space, its pivot at the origin (to_arrays,
 ## holo_arrays, to_outline_arrays of a moving part), with `motion` about `pivot`: its vertices
 ## moved by the pivot into the model's space, Surf.MOVE on every vertex and the motion in CUSTOM0

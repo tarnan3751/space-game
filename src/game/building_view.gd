@@ -34,8 +34,11 @@ extends Node3D
 ##
 ## Only the moving parts that need the view's state are nodes it poses: the aiming head and what
 ## rides it, and the marching figures. The model's idle parts are folded into its body
-## (BuildingModels) and move in the shaders, held on copies of its materials while the building is busy
-## or disabled (_update_hold); a view whose parts all folded does no work a frame.
+## (BuildingModels) and move in the shaders, held on copies of its materials while the building is
+## busy, disabled or lifted (_update_hold); a view whose parts all folded does no work a frame. Its
+## parts run on its own clock (_clock): Motion.clock() plus its offset, Motion.offset_at where it
+## stands, which the shaders add to its folded parts and surface effects too, so identical
+## buildings never move in lockstep while one building's nodes and folded parts keep step.
 ##
 ## While the building is busy a ConstructionDrone works over it, driven from _process, and a moving
 ## part whose figure marches on the clock (BuildingModels.MARCH_META) is hidden, since its legs
@@ -102,8 +105,9 @@ var _rival: bool = false
 ## Whether the outlines carry the selected ink now.
 var _inked: bool = false
 ## The model's moving parts that are nodes, each with its Motion and its rest position. They are
-## posed at Motion.clock(), the shaders' clock, while the building is idle; while it is busy they
-## hold their last pose, and on resuming they snap to the clock's. The folded parts do the same in
+## posed at the view's clock (_clock), the shaders' for its folded parts, while the building is
+## idle; while it is busy or lifted they hold their last pose, and on resuming they snap to the
+## clock's. The folded parts do the same in
 ## the shaders (_held).
 var _movers: Array[Node3D] = []
 var _motions: Array[Motion] = []
@@ -111,6 +115,12 @@ var _rests: PackedVector3Array = PackedVector3Array()
 ## Per moving part, the index of the one it rides (BuildingModels.RIDES_META), -1 for none; a part
 ## rides one made before it, so posing in order poses the carrier first.
 var _rides := PackedInt32Array()
+## Per moving part, its pose without the mark; the mark (Motion.mark) of the building's bucket of
+## the spread, which every node carries on its own side so the shaders run its effects on the
+## building's clock wherever its origin stands, and that bucket (-1 before the first).
+var _poses: Array[Transform3D] = []
+var _mark := Transform3D.IDENTITY
+var _bucket: int = -1
 var _animate: bool = true
 ## Whether the model's folded moving parts hold their pose: while it is busy or disabled; and the
 ## clock they hold at (at least BuildingModels.HOLD_LEAST).
@@ -220,6 +230,19 @@ func _ready() -> void:
 	# Nothing to animate (walls, traps) costs nothing per frame. Not in setup(): entering the
 	# tree turns processing on for any script with _process.
 	set_process(not _movers.is_empty())
+	_update_mark()
+
+
+## Marks every node with the building's bucket of the spread where it stands now (Motion.mark), when
+## the bucket changed: on entering the tree and as it is moved (dragged, placed).
+func _update_mark() -> void:
+	var bucket := Motion.spread_bucket(global_position if is_inside_tree() else position)
+	if bucket == _bucket:
+		return
+	_bucket = bucket
+	_mark = Transform3D(Basis.from_scale(Motion.mark(bucket)), Vector3.ZERO)
+	for i: int in _movers.size():
+		_movers[i].transform = _poses[i] * _mark
 
 
 ## level 0 = first construction (scaffold). busy = constructing or upgrading.
@@ -279,6 +302,7 @@ func set_lifted(lifted: bool) -> void:
 	_scaffold.position = Vector3(0, height, 0)
 	_lifted = lifted
 	_update_outlines()
+	_update_hold()
 	if _drone != null and not _drone.is_leaving():
 		_drone.set_site_top(site_height())
 		_place_label()
@@ -291,6 +315,7 @@ func set_ghost(valid: bool) -> void:
 	if material == _ghost_tint:
 		return
 	_ghost_tint = material
+	_update_hold()
 	_update_outlines()
 	for body: MeshInstance3D in _bodies:
 		if body.mesh.surface_get_material(0) == MaterialKit.toon():
@@ -317,8 +342,9 @@ func set_disabled(on: bool) -> void:
 	_update_hold()
 
 
-## Holds the folded moving parts at the clock now while the building is busy or disabled, as the
-## nodes hold, and lets them run on the clock again, snapping to its pose, when it is neither: once
+## Holds the folded moving parts at the view's clock now while the building is busy, disabled or
+## lifted (its offset, keyed on where it stands, would jump at every cell it is dragged over), as
+## the nodes hold, and lets them run on the clock again, snapping to its pose, when it is neither: once
 ## a change, never a frame. While held, the model's body (every surface) and outline wear copies of
 ## the materials their state gives them on the move shaders, the hold set on each (MaterialKit.moving),
 ## made again with the same hold when the state changes while it holds (_tint_folded, _ink_outlines);
@@ -326,11 +352,11 @@ func set_disabled(on: bool) -> void:
 ## reference. A material uniform, not an instance uniform, so nothing is taken from the global
 ## shader buffer. A placement ghost never holds.
 func _update_hold() -> void:
-	var held := (not _animate or _disabled) and _fold_body != null and _ghost_tint == null
+	var held := (not _animate or _disabled or _lifted) and _fold_body != null and _ghost_tint == null
 	if held == _held:
 		return
 	_held = held
-	_hold_time = maxf(Motion.clock(), BuildingModels.HOLD_LEAST)
+	_hold_time = maxf(_clock(), BuildingModels.HOLD_LEAST)
 	_apply_tint()
 	_ink_outlines()
 
@@ -425,8 +451,9 @@ func _process(delta: float) -> void:
 	if _drone != null and not _drone.advance(delta):
 		_drone = null
 		set_process(not _movers.is_empty())
-	if _animate and not _disabled:
-		var time := Motion.clock()
+	_update_mark()
+	if _animate and not _disabled and not _lifted:
+		var time := _clock()
 		for i: int in _movers.size():
 			_pose(i, time)
 	if Profile.enabled:
@@ -449,8 +476,9 @@ func _pose(i: int, time: float) -> void:
 		pose = _motions[i].transform_at(time, _rests[i])
 	var on := _rides[i]
 	if on >= 0:
-		pose = _movers[on].transform * Transform3D(Basis.IDENTITY, -_rests[on]) * pose
-	_movers[i].transform = pose
+		pose = _poses[on] * Transform3D(Basis.IDENTITY, -_rests[on]) * pose
+	_poses[i] = pose
+	_movers[i].transform = pose * _mark
 
 
 ## The aiming head's pose at `time`: the aim's yaw (or its idle scan's), then the rest of its idle
@@ -516,8 +544,8 @@ func aim_at(point: Vector3, elevation: float, now: float, step: float, rate: flo
 		return
 	_now = now
 	if _aim == Aim.IDLE:
-		_aim_yaw = _idle_yaw(Motion.clock())
-		_pitch = _idle_pitch(Motion.clock())
+		_aim_yaw = _idle_yaw(_clock())
+		_pitch = _idle_pitch(_clock())
 	_aim = Aim.AIMING
 	_aim_wait = 0.0
 	_aim_yaw = lerp_angle(_aim_yaw, _aim_wanted(point), 1.0 - exp(-rate * step))
@@ -532,7 +560,7 @@ func aim_at(point: Vector3, elevation: float, now: float, step: float, rate: flo
 func aim_error(point: Vector3) -> float:
 	if _aim_index < 0:
 		return 0.0
-	var yaw := _aim_yaw if _aim != Aim.IDLE else _idle_yaw(Motion.clock())
+	var yaw := _aim_yaw if _aim != Aim.IDLE else _idle_yaw(_clock())
 	return maxf(absf(angle_difference(yaw, _aim_wanted(point))), absf(_pitch_wanted - _pitch))
 
 
@@ -564,8 +592,8 @@ func idle_aim(now: float, step: float, rate: float) -> void:
 			if _aim_wait >= AIM_IDLE_SECONDS:
 				_aim = Aim.RETURNING
 		Aim.RETURNING:
-			var swing := _idle_yaw(Motion.clock())
-			var elevation := _idle_pitch(Motion.clock())
+			var swing := _idle_yaw(_clock())
+			var elevation := _idle_pitch(_clock())
 			_aim_yaw = lerp_angle(_aim_yaw, swing, 1.0 - exp(-rate * step))
 			_pitch = lerpf(_pitch, elevation, 1.0 - exp(-rate * step))
 			_pitch_wanted = elevation
@@ -604,9 +632,9 @@ func recoil_share() -> float:
 
 ## Poses the aiming head at once, so its sockets are where it now faces (_process poses it too).
 func _pose_aim() -> void:
-	_pose(_aim_index, Motion.clock())
+	_pose(_aim_index, _clock())
 	if _pitch_index > _aim_index:
-		_pose(_pitch_index, Motion.clock())
+		_pose(_pitch_index, _clock())
 
 
 ## Whether the model has the socket `name`.
@@ -626,6 +654,12 @@ func socket_direction(name: String) -> Vector3:
 	if not _sockets.has(name):
 		return Vector3.FORWARD
 	return (_socket_nodes[name].global_transform.basis * _sockets[name].direction).normalized()
+
+
+## The view's animation clock: Motion.clock() plus its offset where it stands (Motion.offset_at),
+## as the shaders run its folded parts and surface effects.
+func _clock() -> float:
+	return Motion.clock() + Motion.offset_at(global_position if is_inside_tree() else position)
 
 
 ## The timer label's height with no drone over the site.
@@ -674,6 +708,7 @@ func _collect_movers(node: Node) -> void:
 			_movers.append(mover)
 			_motions.append(mover.get_meta(BuildingModels.MOVE_META) as Motion)
 			_rests.append(mover.position)
+			_poses.append(mover.transform)
 			_rides.append(int(mover.get_meta(BuildingModels.RIDES_META, -1)))
 			if mover.has_meta(BuildingModels.MARCH_META):
 				_marching.append(mover)

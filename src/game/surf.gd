@@ -49,6 +49,10 @@ const RIG := 8192
 ## state is zero): the rig walks on the clock instead, two steps every 1 / Rig.MARCH_RATE seconds
 ## at the full gait (Rig). Does nothing under a battle's instance state.
 const MARCH := 16384
+## A building's part: it runs on its building's own clock, offset by where the building stands
+## (Motion.offset_at), so identical buildings do not move in lockstep. Stamped on every vertex of a
+## building's model (BuildingModels.mesh_data, Parts.spread), never by a Surf.
+const SPREAD := 32768
 ## The flags whose parts are never outlined, whatever `outline` says.
 const NO_OUTLINE := FLICKER | JITTER | HOLO
 

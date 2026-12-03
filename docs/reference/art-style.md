@@ -1019,7 +1019,35 @@ surface effects keep step (the flak cannon's muzzles flash on the barrels' kick)
 the preview draws once. The harness can hold the clock at a value
 (`Motion.fix_clock`, `HarnessScenario.fix_clock`), so two runs draw the same poses.
 
-While a building is busy (constructing an upgrade) its moving parts hold their last pose and on
+**A clock per building.** Identical buildings do not move in lockstep: every vertex of a
+building's model carries `SPREAD` (`Surf.SPREAD`, stamped by `BuildingModels.mesh_data` on a
+model built with `Parts.spread`, which `BuildingModels.create` sets: a model made for the world,
+not a HUD picture), and the shaders run such a vertex's effects and folded moves on `anim_time`
+plus an offset, its building's share of `anim_spread` seconds (`Motion.SPREAD_SECONDS`, 32; a
+second global `main.gd` sets when `Motion.spread()` changes). The share is one of 128 buckets
+(`Motion.SPREAD_BUCKETS`), the building's bucket: from the cell under the building's origin (the
+floor of x and z plus a quarter, so a footprint's centre, on a whole or a half unit, is never on a
+cell's edge) through an integer hash on 32-bit words (`spread_bucket` in `effects.gdshaderinc`),
+which `Motion.spread_bucket` mirrors exactly. A building's body and outline stand over that cell. A
+moving part's node does not always (a rider, a marching figure's round, a head whose kick or pitch
+moves its origin), so `BuildingView` marks every node with its building's bucket: its pose times
+`Motion.mark(bucket)`, its local x stretched by (bucket + 1) / 16384, at most 0.8 % (under a pixel
+on any part at the closest zoom); the shaders read the mark back first, as the ratio of the
+lengths of the instance's basis's first two columns, which no turn changes, and an unmarked
+instance (ratio 1) takes its own cell's bucket. So every node of a building, wherever its origin
+stands, runs on the building's clock, the clock `BuildingView` poses it at (`Motion.clock()` plus
+`Motion.offset_at` of where it stands), and a building's nodes and folded parts keep step with each
+other. No instance uniform: the offset comes from the instance's own transform. A building being
+dragged changes cell, and so clock, at every step: its folded parts and nodes hold while it is
+lifted (**Folded parts**), and its surface effects and a placement ghost's take the new cell's
+clock as they move. In battle a building only shakes (at most 0.075 from its centre, under the
+quarter that keeps a centre off a cell's edge) and sinks and tilts as it falls, so its clock never
+jumps. Units, battle effects, the construction drone and HUD pictures carry no `SPREAD` and run on
+`anim_time`. While the harness holds the clock, `Motion.spread()` is 0, so a fixed clock draws every
+building at that very moment and `anim_identity` compares two trees exactly; `anim_cycles`'s rows
+show the spread on the live clock, and it checks every node's mark every frame.
+
+While a building is busy (constructing an upgrade) or lifted its moving parts hold their last pose and on
 resuming snap to the clock's (the view is normally replaced when the work finishes), the folded
 ones through their hold (**Folded parts**); its surface effects keep running, since they come from
 `anim_time` with no per-instance state. That is
@@ -1063,6 +1091,7 @@ development Mac by the `battle_view` scenario's shots).
 | `JITTER` | 256 | each vertex jumps up to 0.04 in a pseudo-random direction (a hash of its position and the time step), 20 times a second; corners shared by faces move together. With UNLIT and FLICKER, a crackling arc: build it of short segments so there are corners to shake |
 | `HOLO` | 512 | a hologram (below) |
 | `LIGHTNING` | 1024 | with FLICKER and JITTER, a lightning arc's slow crackle, one speed on every arc: on or off 7 times a second (`LIGHTNING_FLICKER_RATE`), on about 60 % of the time (`LIGHTNING_ON`), and a new shake 5 times a second (`LIGHTNING_JITTER_RATE`) instead of a spark's 24 and 20. `Parts.spark()` carries it, so every arc built on it crackles alike; point sparks (welding, cutting, flares, grids, the construction drone's) are made without it and keep the fast rates |
+| `SPREAD` | 32768 | the part is a building's: its effects and its folded moves run on its building's own clock (**A clock per building**); stamped on a building's model, never set by a `Surf` |
 | `MOVE` | 4096 | the part moves about its pivot as its `Motion` says, on the clock or at its instance's hold: it spins, swings or slides, eased, its pivot and motion per vertex in `CUSTOM0` and `CUSTOM3` (**Folded parts**), exactly as `Motion.transform_at` poses a node; its normals turn with it. A part of the model's one mesh, so it costs no draw: a building's idle parts, the gunship's rotors |
 | `RIG` | 8192 | the part turns with a rig channel about its joints, both per vertex in `CUSTOM1` and `CUSTOM2` (`LowPolyMesh.rig`), by the battle instance's state (**Rig**); its normals turn with it. A part of the model's one mesh, so it costs no draw: the ranger's legs, arms and rifle |
 | `MARCH` | 16384 | with `RIG`, at a zero instance state (a building's model, the gallery, a card): the rig walks on the clock instead, as at the gait's x = 2 fract(`MARCH_RATE` 0.6 × `anim_time`) and y = 1, a full stride of 1.2 steps a second; under a battle's instance state it does nothing (**Rig**). The hangar's patrolling trooper and the academy's hologram cadet |
@@ -1149,12 +1178,13 @@ the meshes are made from its arrays on the main thread (`meshes_from`).
   shader with `move_hold` set. `BuildingView` holds by putting such copies on its model's own body
   (every surface, the hologram's included) and outline, of the materials its state gives them, as
   the building starts to hold (`_update_hold`, `_tint_folded`, `_ink_outlines`) and again, with the
-  same hold, when its state changes while it holds (a hit's flash over an EMP's grey); on release it
+  same hold, when its state changes while it holds (a hit's flash over an EMP's grey); the hold is
+  the building's own clock (**A clock per building**) as it starts to hold; on release it
   puts the shared plain materials back and the copies are freed with their last reference.
   `BuildingModels.held_at(root)` reads the hold back from the worn material, for the harness. The
   cost: a material copy per held surface (two or three a building), made on a hold and on a state
   change while held, never a frame, and the draws unchanged; held buildings are few, those under
-  construction (one a builder) and those an EMP has disabled. Holds do not use instance uniforms:
+  construction (one a builder), the one being dragged and those an EMP has disabled. Holds do not use instance uniforms:
   every instance drawn with a shader that declares one takes a block of 16 vec4s of the global
   shader buffer, whatever its value, which holds 4,096 vec4s on the development Mac (255 instances,
   measured) and may hold a quarter of that on a phone, and the block is kept until the instance is

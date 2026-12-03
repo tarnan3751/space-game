@@ -11,6 +11,16 @@ extends RefCounted
 ## moving part and its surface effects keep step. The harness may fix it (fix_clock), so two runs
 ## draw the same poses at the same clock values.
 ##
+## Identical buildings do not move in lockstep: a building's parts run on the clock plus its offset
+## (offset_at), its share of spread() seconds from the cell it stands over, which the shaders work
+## out the same way for its folded parts and surface effects (effects.gdshaderinc, spread_share),
+## so BuildingView poses its nodes at clock() + offset_at(its position). The share is one of
+## SPREAD_BUCKETS, the building's bucket (spread_bucket); a moving part's node, whose own origin may
+## stand over another cell as it turns, carries its building's bucket in its transform instead
+## (mark: its local x stretched by a hair), which the shaders read back first, so every node of a
+## building runs on the building's clock. While the clock is fixed the spread is 0, so a fixed
+## clock draws every building at that very moment.
+##
 ## SWING and SLIDE move between -amplitude and +amplitude on a wave s(u) of the cycle's share u,
 ## from -1 to 1. At s = -1 the part is at its rest turned or moved by -amplitude: a HAMMER rests
 ## (and strikes) there and is lifted at +amplitude, a RECOIL kicks out to +amplitude and eases
@@ -36,6 +46,15 @@ var period := 1.0
 var phase := 0.0
 
 const WRAP_SECONDS := 3600
+## How far apart, in seconds, the buildings' clocks run: more than the longest period of any
+## building's motion, so their phases spread over whole cycles.
+const SPREAD_SECONDS := 32.0
+## How many shares of the spread there are: a building runs bucket / SPREAD_BUCKETS of it ahead.
+const SPREAD_BUCKETS := 128
+## A node's mark: its local x stretched by (bucket + 1) times this (at most 0.8 %, under a pixel on
+## any part at the closest zoom), so the shaders find the bucket as the ratio of its basis's first two
+## columns' lengths, whatever it turns about, with 0 (no stretch) for an unmarked instance.
+const MARK_STEP := 1.0 / 16384.0
 static var _clock: float = 0.0
 ## The clock fix_clock set, negative while the clock runs.
 static var _fixed: float = -1.0
@@ -56,10 +75,53 @@ static func tick() -> float:
 	return _clock
 
 
-## Holds the clock at `time` seconds from the next tick() on, for the harness (HarnessScenario.fix_clock);
-## a negative `time` lets it run on the monotonic clock again.
+## Holds the clock at `time` seconds from the next tick() on, for the harness (HarnessScenario.fix_clock),
+## the spread 0 meanwhile; a negative `time` lets it run on the monotonic clock again.
 static func fix_clock(time: float) -> void:
 	_fixed = time
+
+
+## How far apart the buildings' clocks run now, in seconds: SPREAD_SECONDS, 0 while the clock is fixed.
+## main.gd hands it to the shaders as the anim_spread global.
+static func spread() -> float:
+	return SPREAD_SECONDS if _fixed < 0.0 else 0.0
+
+
+## The seconds a building standing at `origin` (its model's root, in the world) runs ahead of
+## clock(): its share (spread_share) of spread().
+static func offset_at(origin: Vector3) -> float:
+	return spread_share(origin) * spread()
+
+
+## A building's share of the spread, 0 to 1 in SPREAD_BUCKETS steps, from the cell under `origin`:
+## exactly the shaders' spread_share (effects.gdshaderinc).
+static func spread_share(origin: Vector3) -> float:
+	return float(spread_bucket(origin)) / SPREAD_BUCKETS
+
+
+## The scale that marks a moving part's node with `bucket` (mark the node's transform with it, last,
+## on its own side): its local x stretched by (bucket + 1) MARK_STEP.
+static func mark(bucket: int) -> Vector3:
+	return Vector3(1.0 + (bucket + 1) * MARK_STEP, 1.0, 1.0)
+
+
+## The bucket a marked basis carries (mark), -1 for an unmarked one: for the harness.
+static func marked(basis: Basis) -> int:
+	return roundi((basis.x.length() / basis.y.length() - 1.0) / MARK_STEP) - 1
+
+
+## A building's bucket of the spread, 0 to SPREAD_BUCKETS - 1, from the cell under `origin`: the
+## same integer hash on 32-bit words as the shaders' (effects.gdshaderinc, spread_bucket).
+static func spread_bucket(origin: Vector3) -> int:
+	const WORD := 0xFFFFFFFF
+	var x := floori(origin.x + 0.25) + 1024
+	var z := floori(origin.z + 0.25) + 1024
+	var h := ((x * 73856093) & WORD) ^ ((z * 19349663) & WORD)
+	h = h ^ (h >> 15)
+	# 2246822519 in two halves, so no product leaves 63 bits.
+	h = (h * (2246822519 & 0xFFFF) + (((h * (2246822519 >> 16)) & 0xFFFF) << 16)) & WORD
+	h = h ^ (h >> 13)
+	return (h & 0xFFFF) * SPREAD_BUCKETS >> 16
 
 
 ## Continuous rotation about `axis` through the pivot at `rate` radians a second.

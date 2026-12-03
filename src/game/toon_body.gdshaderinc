@@ -11,8 +11,9 @@
 // other instance reads zeros there.
 //
 // The surface flags in UV2.y animate a part from anim_time, offset by its phase in COLOR.a
-// (effects.gdshaderinc): the vertex moves (MOVE, RIG, BOB, JITTER, FLICKER), the texture scrolls (FLOW,
-// FLOW_U) and the colour, emission included, brightens and dims (PULSE, BLINK).
+// (effects.gdshaderinc), on the instance's clock (a building's own, SPREAD): the vertex moves
+// (MOVE, RIG, BOB, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the colour,
+// emission included, brightens and dims (PULSE, BLINK).
 
 #include "res://src/game/toon_common.gdshaderinc"
 
@@ -22,13 +23,17 @@ uniform vec4 ghost_tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float rival = 0.0;
 
 varying float hit_flash;
+// The clock this instance's effects run on (effect_clock), the same at every vertex.
+varying flat float clock;
 
 void vertex() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
-	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD), phase, VERTEX, NORMAL);
-	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, VERTEX, NORMAL);
-	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), move_after_flags(flags), phase, MODEL_MATRIX);
+	clock = effect_clock(flags, MODEL_MATRIX);
+	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, VERTEX, NORMAL);
+	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, VERTEX, NORMAL);
+	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), move_after_flags(flags), phase,
+		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
 	if (rival > 0.5) {
 		COLOR.rgb = rival_tint(COLOR.rgb, UV2);
@@ -38,8 +43,8 @@ void vertex() {
 void fragment() {
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
-	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase), UV2.x));
-	vec3 albedo = mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a) * effect_light(flags, phase);
+	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));
+	vec3 albedo = mix(texel.rgb * COLOR.rgb, ghost_tint.rgb, ghost_tint.a) * effect_light(flags, phase, clock);
 	albedo = mix(albedo, vec3(1.0), hit_flash * FLASH_WHITE);
 	if (is_unlit(UV2)) {
 		ALBEDO = vec3(0.0);

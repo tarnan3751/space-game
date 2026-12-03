@@ -85,6 +85,8 @@ var _sector_dirty: bool = false
 ## in the base's idle frames (Hud.prerender).
 var _booted: float = 0.0
 var _prerendering: bool = false
+## The spread last handed to the shaders as anim_spread (Motion.spread()), -1 before the first.
+var _spread: float = -1.0
 ## The frames to quit after (--quit-frames, 0 for none), the frames run, and whether a quit is under way.
 var _quit_frames: int = 0
 var _frames: int = 0
@@ -229,7 +231,8 @@ func _base_sound(key: StringName, pitch_jitter: float = 0.06, delay: float = 0.0
 
 
 ## The one animation clock, set before any view animates (main is their ancestor, so it
-## processes first): Motion.clock() for the moving parts, anim_time for the shaders. Then what the
+## processes first): Motion.clock() for the moving parts, anim_time for the shaders, and how far
+## apart the buildings' clocks run (Motion.spread(), anim_spread). Then what the
 ## frame's state changes and the tick marked is redrawn, once however many there were: a command
 ## applied from input (which runs before _process) is drawn in the same frame.
 func _process(delta: float) -> void:
@@ -239,6 +242,9 @@ func _process(delta: float) -> void:
 			print("main: quitting after %d frames" % _frames)
 			_quit()
 	RenderingServer.global_shader_parameter_set(&"anim_time", Motion.tick())
+	if Motion.spread() != _spread:
+		_spread = Motion.spread()
+		RenderingServer.global_shader_parameter_set(&"anim_spread", _spread)
 	if _booted < PRERENDER_AFTER:
 		_booted += delta
 	var idle := _booted >= PRERENDER_AFTER and state != null and battle == null and not sector_map.visible \

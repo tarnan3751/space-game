@@ -986,7 +986,10 @@ strip. Each battle is surrendered and left before the next.
   frame is one cycle after the first and a loop's seam shows between them. Then `row-<type>`, six
   of the missile battery, the crystal harvester and the metal extractor at the top level in a row,
   at size 24 uncropped (8 frames over 3.5 s): identical buildings must not move in lockstep.
-  Checks: every view showed its model.
+  Checks: every view showed its model; the six in each row run on six different clocks
+  (`Motion.offset_at`); and, sampled every frame, every moving part's node carries its own
+  building's bucket of the spread (`Motion.mark`, read back with `Motion.marked`) wherever its origin
+  stands, so riders and marching figures run on their building's clock.
 - `scenarios/anim_effects.gd`: `swarm-dome` (8, 250 ms), `emp-ring` (8, 50 ms) and `emp-grey`
   (8, 500 ms: the stun and the waking), `emp-wake` (8, 50 ms, camera size 4, from two ticks before
   the turret wakes from a second burst: its wake flash), `strike-marker` (8, 100 ms), `strike-land` (16, 50 ms,

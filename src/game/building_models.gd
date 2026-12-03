@@ -208,7 +208,10 @@ static func create(type: String, level: int, size: int, tier: int) -> Node3D:
 	root.scale = Vector3.ONE * scale_of(type, size)
 	var meshes: Meshes = _cache.get(key)
 	if meshes == null:
-		meshes = _store(key, parts_of(type, level, size, tier))
+		var p := parts_of(type, level, size, tier)
+		# A building's model in the world runs on its building's clock; a HUD picture does not.
+		p.spread = true
+		meshes = _store(key, p)
 	_add_parts(root, meshes)
 	return root
 
@@ -346,7 +349,8 @@ static func _meshes(p: Parts) -> Meshes:
 
 
 ## The surfaces of the model built as `p`, as arrays: the body's, with the idle moving parts folded
-## in (stamped with their motion, _folds), and each kept moving part's. Works out every array of
+## in (stamped with their motion, _folds), and each kept moving part's; a building's (Parts.spread)
+## every vertex stamped Surf.SPREAD, so it runs on its building's own clock. Works out every array of
 ## the meshes without making a resource or a node and without touching a cache, so it may run on a
 ## worker thread (ModelPreview's pictures); meshes_from() makes the meshes on the main thread.
 static func mesh_data(p: Parts) -> MeshData:
@@ -387,6 +391,12 @@ static func mesh_data(p: Parts) -> MeshData:
 		moving.rides = kept.get(p.rides[i], -1)
 		moving.marches = p.movers[i].has_flag(Surf.MARCH)
 		data.moving.append(moving)
+	if p.spread:
+		for arrays: Array in [data.opaque, data.holo, data.outline]:
+			LowPolyMesh.stamp_flags(arrays, Surf.SPREAD)
+		for moving: MovingData in data.moving:
+			for arrays: Array in [moving.opaque, moving.holo, moving.outline]:
+				LowPolyMesh.stamp_flags(arrays, Surf.SPREAD)
 	return data
 
 

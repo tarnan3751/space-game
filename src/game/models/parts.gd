@@ -101,6 +101,10 @@ var upright := true:
 	set(value):
 		upright = value
 		body.upright = value
+## Whether the model is a building's, whose every part runs on its building's own clock
+## (Surf.SPREAD, stamped by BuildingModels.mesh_data): set by BuildingModels.create, not for a HUD
+## picture.
+var spread := false
 ## The moving parts, each with its pivot and Motion, in the order moving() made them.
 var movers: Array[LowPolyMesh] = []
 var pivots := PackedVector3Array()

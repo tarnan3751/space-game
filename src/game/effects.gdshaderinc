@@ -13,6 +13,13 @@
 // effects (a muzzle's BLINK on its barrel's kick). Declared under [shader_globals] in
 // project.godot. Used instead of TIME, whose zero is the engine's first drawn frame.
 global uniform float anim_time;
+// SPREAD: how far apart, in seconds, the clocks of the buildings run (Motion.spread(), which
+// main.gd sets when it changes): a building's parts (Surf.SPREAD, stamped on every building
+// model's vertices) run on anim_time plus their building's spread_share times this, so identical
+// buildings never move in lockstep. 0 while the harness holds the clock (Motion.fix_clock), so a
+// fixed clock draws every building at that very moment. Declared under [shader_globals] in
+// project.godot.
+global uniform float anim_spread;
 
 const int FLAG_UNLIT = 1;
 const int FLAG_GLOSSY = 2;
@@ -29,6 +36,7 @@ const int FLAG_RISE = 2048;
 const int FLAG_MOVE = 4096;
 const int FLAG_RIG = 8192;
 const int FLAG_MARCH = 16384;
+const int FLAG_SPREAD = 32768;
 
 // PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds.
 const float PULSE_PERIOD = 1.6;
@@ -82,6 +90,42 @@ float effect_hash(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
+// SPREAD: a building's bucket of anim_spread, 0 to SPREAD_BUCKETS - 1, from where it stands: the
+// cell under its origin (the floor of x and z plus a quarter, so a footprint's centre, on a whole
+// or a half unit, is never on a cell's edge) through an integer hash, which Motion.spread_bucket
+// mirrors exactly on the CPU. A building's body and outline stand over its cell. A moving part's
+// node, whose origin may stand over another cell as it turns or rides, is marked with its
+// building's bucket instead (Motion.mark: its local x stretched by (bucket + 1) / 16384), which
+// spread_share reads first, as the ratio of its basis's first two columns, so every node of a
+// building runs on the building's clock, the clock BuildingView poses it at.
+const int SPREAD_BUCKETS = 128;
+const float MARK_STEPS = 16384.0;
+
+int spread_bucket(vec3 origin) {
+	ivec2 cell = ivec2(floor(origin.xz + 0.25));
+	uint h = (uint(cell.x + 1024) * 73856093u) ^ (uint(cell.y + 1024) * 19349663u);
+	h = h ^ (h >> 15u);
+	h = h * 2246822519u;
+	h = h ^ (h >> 13u);
+	return int(((h & 65535u) * uint(SPREAD_BUCKETS)) >> 16u);
+}
+
+// The instance's share of anim_spread, 0 to 1: its mark's bucket, else its cell's.
+float spread_share(mat4 model) {
+	int mark = int(round((length(model[0].xyz) / length(model[1].xyz) - 1.0) * MARK_STEPS));
+	int bucket = mark >= 1 && mark <= SPREAD_BUCKETS ? mark - 1 : spread_bucket(model[3].xyz);
+	return float(bucket) / float(SPREAD_BUCKETS);
+}
+
+// The clock a vertex's effects and moves run on: anim_time, offset on a building's parts (SPREAD)
+// by its share of anim_spread.
+float effect_clock(int flags, mat4 model) {
+	if (!has_flag(flags, FLAG_SPREAD) || anim_spread <= 0.0) {
+		return anim_time;
+	}
+	return anim_time + spread_share(model) * anim_spread;
+}
+
 // MOVE (LowPolyMesh.set_motion and stamp_motion, Motion.channel0 and channel3): a part that moves
 // about its pivot as Motion.transform_at moves a moving part's node, a building's idle part folded
 // into its body (BuildingModels) or a unit's rotor. Per vertex, CUSTOM0 is the pivot (xyz, in the
@@ -91,9 +135,10 @@ float effect_hash(vec3 p) {
 // in its order: SPIN, SWING, SLIDE; LINEAR, SMOOTH, HAMMER, RECOIL. A mesh with no moving part
 // carries neither channel, so they are read only under the flag.
 //
-// The part moves on move_clock(hold): anim_time, or while a held copy's move_hold is set (not 0)
-// that time, at which it holds its pose (BuildingView, while the building is busy or disabled); its
-// surface effects run on anim_time either way. Its FLICKER and JITTER act in its own space, before
+// The part moves on move_clock(hold, clock): its clock (effect_clock), or while a held copy's
+// move_hold is set (not 0) that time, on the building's own clock, at which it holds its pose
+// (BuildingView, while the building is busy, disabled or lifted); its surface effects run on its
+// clock either way. Its FLICKER and JITTER act in its own space, before
 // it moves, and its BOB and RISE after, as on a moving part's node (move_after_flags).
 // The hold: a shader that defines MOVE_HELD before including this file (toon_move, ink_move and
 // holo_move) declares the move_hold uniform, a plain material uniform set on a held building's own
@@ -114,8 +159,8 @@ const int MOVE_EASE_LINEAR = 0;
 const int MOVE_EASE_SMOOTH = 1;
 const int MOVE_EASE_HAMMER = 2;
 
-float move_clock(float hold) {
-	return hold != 0.0 ? hold : anim_time;
+float move_clock(float hold, float clock) {
+	return hold != 0.0 ? hold : clock;
 }
 
 // Motion.wave's shape at the cycle's share u, from -1 to 1 (Motion.recoil for RECOIL).
@@ -195,8 +240,8 @@ vec3 effect_gait(vec3 vertex, vec4 custom) {
 // rigged part carries neither channel, so they are read only under the flag.
 //
 // MARCH (Surf.MARCH): a rigged part of a model that is not drawn in a battle's MultiMesh (a
-// building's figure), whose instance state is zero, walks on the clock instead: x the gait's
-// phase 2 fract(RIG_MARCH_RATE anim_time), two steps a cycle, and y 1, the full gait. Under any
+// building's figure), whose instance state is zero, walks on its clock instead: x the gait's
+// phase 2 fract(RIG_MARCH_RATE clock), two steps a cycle, and y 1, the full gait. Under any
 // other state (a battle's instance) the flag does nothing.
 const int RIG_HIP_L = 1;
 const int RIG_HIP_R = 2;
@@ -352,71 +397,71 @@ void rig_move(inout vec3 v, inout vec3 n, vec4 joint, vec4 state) {
 }
 
 // A rigged vertex and its normal posed: by its own joint, then by its parent's (on the clock's
-// march under MARCH at a zero state).
-void effect_rig(int flags, vec4 joint, vec4 parent, vec4 state, inout vec3 v, inout vec3 n) {
+// march under MARCH at a zero state, on `clock`).
+void effect_rig(int flags, vec4 joint, vec4 parent, vec4 state, float clock, inout vec3 v, inout vec3 n) {
 	if (!has_flag(flags, FLAG_RIG)) {
 		return;
 	}
 	vec4 posed = state;
 	if (has_flag(flags, FLAG_MARCH) && state.x == 0.0 && state.y == 0.0) {
-		posed.xy = vec2(2.0 * fract(RIG_MARCH_RATE * anim_time), 1.0);
+		posed.xy = vec2(2.0 * fract(RIG_MARCH_RATE * clock), 1.0);
 	}
 	rig_move(v, n, joint, posed);
 	rig_move(v, n, parent, posed);
 }
 
-// How far through its climb a RISE part is now, 0 to 1.
-float rise_progress(float phase) {
-	return fract(anim_time / RISE_PERIOD + phase);
+// How far through its climb a RISE part is at `clock`, 0 to 1.
+float rise_progress(float clock, float phase) {
+	return fract(clock / RISE_PERIOD + phase);
 }
 
-// Where a vertex of a part goes, in the mesh's own space: BOB lifts it along world Y, RISE climbs
-// it and drifts it in world space, JITTER shakes it, and FLICKER collapses the whole part to the
-// origin while it is off, so it draws nothing (a discard would cost every fragment of the shared
-// material its early depth test); LIGHTNING slows FLICKER and JITTER to the lightning rates.
-// `model` turns only about axes and scales uniformly, so its inverse is its transpose over the
-// scale squared.
-vec3 effect_vertex(vec3 vertex, int flags, float phase, mat4 model) {
+// Where a vertex of a part goes at `clock`, in the mesh's own space: BOB lifts it along world Y,
+// RISE climbs it and drifts it in world space, JITTER shakes it, and FLICKER collapses the whole part to the origin while it is off, so it
+// draws nothing (a discard would cost every fragment of the shared material its early depth
+// test); LIGHTNING slows FLICKER and JITTER to the lightning rates. `model` turns only about axes
+// and scales uniformly, so its inverse is its transpose over the scale squared.
+vec3 effect_vertex(vec3 vertex, int flags, float phase, mat4 model, float clock) {
 	bool lightning = has_flag(flags, FLAG_LIGHTNING);
 	float flicker_rate = lightning ? LIGHTNING_FLICKER_RATE : FLICKER_RATE;
 	float flicker_on = lightning ? LIGHTNING_ON : FLICKER_ON;
 	if (has_flag(flags, FLAG_FLICKER)
-			&& effect_hash(vec3(floor(anim_time * flicker_rate), phase * 97.0, 7.0)) >= flicker_on) {
+			&& effect_hash(vec3(floor(clock * flicker_rate), phase * 97.0, 7.0)) >= flicker_on) {
 		return vec3(0.0);
 	}
 	vec3 moved = vertex;
+	float scale_sq = dot(model[0].xyz, model[0].xyz);
 	if (has_flag(flags, FLAG_BOB)) {
-		float lift = BOB_HEIGHT * sin(TAU * (anim_time / BOB_PERIOD + phase));
-		moved += transpose(mat3(model)) * vec3(0.0, lift, 0.0) / dot(model[0].xyz, model[0].xyz);
+		float lift = BOB_HEIGHT * sin(TAU * (clock / BOB_PERIOD + phase));
+		moved += transpose(mat3(model)) * vec3(0.0, lift, 0.0) / scale_sq;
 	}
 	if (has_flag(flags, FLAG_RISE)) {
-		float t = rise_progress(phase);
+		float t = rise_progress(clock, phase);
 		vec3 climb = vec3(0.0, t * RISE_HEIGHT, 0.0) + t * RISE_DRIFT;
-		moved += transpose(mat3(model)) * climb / dot(model[0].xyz, model[0].xyz);
+		moved += transpose(mat3(model)) * climb / scale_sq;
 	}
 	if (has_flag(flags, FLAG_JITTER)) {
-		vec3 cell = floor(vertex * 1000.0) + floor(anim_time * (lightning ? LIGHTNING_JITTER_RATE : JITTER_RATE));
+		vec3 cell = floor(vertex * 1000.0) + floor(clock * (lightning ? LIGHTNING_JITTER_RATE : JITTER_RATE));
 		vec3 shake = vec3(effect_hash(cell), effect_hash(cell + 17.0), effect_hash(cell + 41.0)) * 2.0 - 1.0;
 		moved += shake * JITTER_REACH;
 	}
 	return moved;
 }
 
-// How bright a part is now, 0 to 1: PULSE and BLINK.
-float effect_light(int flags, float phase) {
+// How bright a part is at `clock`, 0 to 1: PULSE and BLINK.
+float effect_light(int flags, float phase, float clock) {
 	float light = 1.0;
 	if (has_flag(flags, FLAG_PULSE)) {
-		light *= mix(PULSE_LOW, 1.0, 0.5 + 0.5 * sin(TAU * (anim_time / PULSE_PERIOD + phase)));
+		light *= mix(PULSE_LOW, 1.0, 0.5 + 0.5 * sin(TAU * (clock / PULSE_PERIOD + phase)));
 	}
 	if (has_flag(flags, FLAG_BLINK)) {
-		light *= fract(anim_time / BLINK_PERIOD + phase) < BLINK_ON / BLINK_PERIOD ? 1.0 : BLINK_LOW;
+		light *= fract(clock / BLINK_PERIOD + phase) < BLINK_ON / BLINK_PERIOD ? 1.0 : BLINK_LOW;
 	}
 	return light;
 }
 
-// The part's texture coordinates now: FLOW scrolls them along V, FLOW_U along U.
-vec2 effect_uv(vec2 uv, int flags, float phase) {
-	float shift = mod(anim_time * (phase - 0.5) * FLOW_SPEED, 1.0);
+// The part's texture coordinates at `clock`: FLOW scrolls them along V, FLOW_U along U.
+vec2 effect_uv(vec2 uv, int flags, float phase, float clock) {
+	float shift = mod(clock * (phase - 0.5) * FLOW_SPEED, 1.0);
 	if (has_flag(flags, FLAG_FLOW)) {
 		uv.y -= shift;
 	}
@@ -426,10 +471,12 @@ vec2 effect_uv(vec2 uv, int flags, float phase) {
 	return uv;
 }
 
-// A MOVE vertex `v` and its normal `n` moved at `time` (move_clock): in its own space, its FLICKER
-// and JITTER, then turned about the axis through the pivot as Godot's Basis(axis, angle) turns
-// (SPIN, SWING; the normal too) or slid along it (SLIDE).
-void effect_move(int flags, vec4 c0, vec4 c3, float time, float phase, inout vec3 v, inout vec3 n) {
+// A MOVE vertex `v` and its normal `n` moved at `time` (move_clock), its effects at `clock`: in its
+// own space its FLICKER and JITTER, then turned
+// about the axis through the pivot as Godot's Basis(axis, angle) turns (SPIN, SWING; the normal
+// too) or slid along it (SLIDE).
+void effect_move(int flags, vec4 c0, vec4 c3, float time, float clock, float phase, inout vec3 v,
+		inout vec3 n) {
 	if (!has_flag(flags, FLAG_MOVE)) {
 		return;
 	}
@@ -437,7 +484,8 @@ void effect_move(int flags, vec4 c0, vec4 c3, float time, float phase, inout vec
 	float move_phase = c0.w - 2.0 * float(code);
 	int kind = code / 4;
 	int easing = code - kind * 4;
-	vec3 local = effect_vertex(v - c0.xyz, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING), phase, mat4(1.0));
+	vec3 local = effect_vertex(v - c0.xyz, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING), phase,
+		mat4(1.0), clock);
 	float wave = move_wave(easing, fract(time / c3.w + move_phase));
 	float magnitude = length(c3.xyz);
 	if (kind > MOVE_SWING) {
