@@ -9,6 +9,8 @@
 #                                                   every run uses the engine's Dummy audio driver,
 #                                                   so nothing reaches the speakers (the harness
 #                                                   observes plays through main.audio, not the device)
+#   tools/harness/run.sh <scenario> --rendered --keep-focus
+#                                                   let Godot keep the keyboard focus it takes (below)
 # The save file is <out>/base.json, never user://base.json, and --no-cheats keeps a debug
 # build's dev cheats off (main.gd), so every scenario runs on the real numbers. The output
 # directory is emptied first, so every run starts from a new base. Exits non-zero when a
@@ -22,6 +24,14 @@
 # byte-identical to an earlier one: its window stopped drawing. A shot the scenario took with
 # screenshot(name, true) is logged "(may repeat)" and exempt, for one meant to show that
 # nothing changed.
+#
+# Godot makes itself the frontmost app at launch and again during a run, taking the keyboard
+# from whatever the person at the machine is using. On macOS a rendered run hands it back: a
+# watcher samples the frontmost app (lsappinfo) every 0.1 s and, whenever it is this run's
+# Godot, activates the app that was frontmost before (the one at the run's start, or one the
+# person brought to the front since), by pid, never a Godot, and never relaunching one that has
+# quit. --keep-focus turns it off, for a person who wants to watch the window and use it;
+# elsewhere it does nothing.
 set -uo pipefail
 
 LOCK_DIR="${TMPDIR:-/tmp}/space-game-harness-rendered.lock"
@@ -45,6 +55,7 @@ audio="--audio-driver"
 audio_driver="Dummy"
 out=""
 timeout=()
+keep_focus=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --rendered) mode="" ;;
@@ -52,13 +63,14 @@ while [ $# -gt 0 ]; do
     --out) out="$2"; shift ;;
     --timeout) timeout=("--timeout=$2"); shift ;;
     --audible) audio_driver="" ;;
+    --keep-focus) keep_focus=1 ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) scenario="$1" ;;
   esac
   shift
 done
 if [ -z "$scenario" ]; then
-  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--audible] [--out <dir>] [--timeout <s>]" >&2
+  echo "usage: tools/harness/run.sh <scenario> [--rendered] [--keep-focus] [--audible] [--out <dir>] [--timeout <s>]" >&2
   echo "scenarios:" >&2
   ls tools/harness/scenarios/*.gd 2>/dev/null | sed 's#.*/##; s#\.gd$##; s#^#  #' >&2
   exit 2
@@ -75,10 +87,64 @@ out="$(cd "$out" && pwd)"
 # The driver needs class_name scripts (HarnessScenario, the game's classes) registered.
 "$GODOT" --headless --path . --import >/dev/null 2>&1
 
+GODOT_BUNDLE="org.godotengine.godot"
+
 release_lock() {
   rm -f "$LOCK_DIR/owner"
   rmdir "$LOCK_DIR" 2>/dev/null
 }
+
+# The frontmost app's pid, type and bundle id, "<pid> <type> <bundle id>" (lsappinfo needs no
+# permission). A menu bar or system agent's type is UIElement; an app with windows, Foreground.
+front_app() {
+  local info
+  info="$(lsappinfo info -only pid -only ApplicationType -only bundleid "$(lsappinfo front)" 2>/dev/null)"
+  echo "$(sed -n 's/^"pid"=\([0-9]*\).*/\1/p' <<<"$info")" \
+    "$(sed -n 's/^"ApplicationType"="\(.*\)"$/\1/p' <<<"$info")" \
+    "$(sed -n 's/^"CFBundleIdentifier"="\(.*\)"$/\1/p' <<<"$info")"
+}
+
+# Activates the running app with pid $1 (NSRunningApplication, through osascript's Objective-C
+# bridge: no Apple Events, so no permission). An app that has quit since is not relaunched.
+activate_pid() {
+  osascript -l JavaScript -e "ObjC.import('AppKit');
+    var app = \$.NSRunningApplication.runningApplicationWithProcessIdentifier($1);
+    app.isNil() || app.activateWithOptions(0)" >/dev/null 2>&1
+}
+
+# Hands focus back while Godot (pid $1) runs: whenever it is the frontmost app, the app to return
+# to (pid $2, frontmost when the run started) is activated again; an app the person brings to the
+# front during the run becomes the one to return to. Apps are told apart by pid; only an app with
+# windows is one to return to (not the menu bar or a system agent), and never a Godot, this run's
+# or another (the coordinator's, another lane's).
+watch_focus() {
+  local godot_pid=$1 back=$2 pid type bundle
+  while kill -0 "$godot_pid" 2>/dev/null; do
+    read -r pid type bundle <<<"$(front_app)"
+    if [ "$pid" = "$godot_pid" ]; then
+      if [ -n "$back" ]; then activate_pid "$back"; fi
+    elif [ "$type" = Foreground ] && [ "$bundle" != "$GODOT_BUNDLE" ]; then
+      back="$pid"
+    fi
+    sleep 0.1
+  done
+}
+
+# On any exit (a failure, an interrupt): Godot and the focus watcher stopped, Godot's output file
+# removed, the lock released.
+godot_pid=""
+watcher=""
+locked=0
+godot_output=""
+clean_up() {
+  if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null; fi
+  if [ -n "$godot_pid" ]; then kill "$godot_pid" 2>/dev/null; fi
+  if [ -n "$godot_output" ]; then rm -f "$godot_output"; fi
+  if [ $locked -eq 1 ]; then release_lock; fi
+}
+trap clean_up EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 window=""
 if [ -z "$mode" ]; then
@@ -102,16 +168,36 @@ if [ -z "$mode" ]; then
     sleep $LOCK_POLL
     waited=$((waited + LOCK_POLL))
   done
+  locked=1
   echo "$$ $(pwd) $scenario" > "$LOCK_DIR/owner"
-  trap release_lock EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
 fi
 
 if [ -n "$audio_driver" ]; then audio_args=("$audio" "$audio_driver"); else audio_args=(); fi
-output="$("$GODOT" $mode $window ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
-  "--scenario=$scenario" "--out=$out" "--save-path=$out/base.json" --no-cheats ${timeout[@]+"${timeout[@]}"} 2>&1)"
+# Hand-back, rendered runs on macOS only: Godot activates itself at launch and again later, and
+# takes the keyboard from whatever the person is using.
+hand_back=0
+back=""
+if [ -z "$mode" ] && [ $keep_focus -eq 0 ] && [ "$(uname)" = Darwin ] && command -v lsappinfo >/dev/null 2>&1; then
+  hand_back=1
+  read -r back type bundle <<<"$(front_app)"
+  if [ "$type" != Foreground ] || [ "$bundle" = "$GODOT_BUNDLE" ]; then back=""; fi
+fi
+godot_output="$(mktemp "${TMPDIR:-/tmp}/space-game-harness.XXXXXX")"
+"$GODOT" $mode $window ${audio_args[@]+"${audio_args[@]}"} --path . -s res://tools/harness/driver.gd -- \
+  "--scenario=$scenario" "--out=$out" "--save-path=$out/base.json" --no-cheats ${timeout[@]+"${timeout[@]}"} \
+  >"$godot_output" 2>&1 &
+godot_pid=$!
+if [ $hand_back -eq 1 ]; then
+  watch_focus "$godot_pid" "$back" &
+  watcher=$!
+fi
+wait "$godot_pid"
 status=$?
+godot_pid=""
+if [ -n "$watcher" ]; then wait "$watcher" 2>/dev/null; watcher=""; fi
+output="$(cat "$godot_output")"
+rm -f "$godot_output"
+godot_output=""
 echo "$output"
 if grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" <<<"$output"; then
   echo "FAILED: Godot reported script errors (see above)." >&2
