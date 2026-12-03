@@ -42,7 +42,7 @@ const SKIMMER_DECK := 0.21
 
 ## The skimmer: a hover drone that hunts defences, a lens-shaped saucer, its underside the tier's
 ## hull and its top veined (UnitModels.veined), a rim of the tier's trim and a second trim ring round
-## its crown, four glow slots round a glass sensor
+## its crown, the crown inside it army orange at every tier, four glow slots round a glass sensor
 ## dome whose eye is its weapon: a fat lens barrel standing out of the dome's front, a collar of the
 ## tier's trim round its mouth and the glowing pupil its bore, the `eye` socket, where its beam
 ## leaves; a tall orange heading fin behind and a glowing ring under it, whose rear holds its
@@ -68,7 +68,7 @@ static func _saucer(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	]), 24, xf.origin, UnitModels.veined(tier, true), rot)
 	m.lathe(PackedVector2Array([
 		Vector2(SKIMMER_DECK, 0.15), Vector2(0.12, 0.165), Vector2(0, 0.168),
-	]), 24, xf.origin, UnitModels.veined(tier, true), rot)
+	]), 24, xf.origin, ORANGE_ROUND, rot)
 	m.lathe(PackedVector2Array([Vector2(SKIMMER_RADIUS, 0.068), Vector2(SKIMMER_RADIUS, 0.102)]), 24, xf.origin,
 		UnitModels.trim(tier, true), rot)
 	m.ring(SKIMMER_DECK - 0.012, SKIMMER_DECK + 0.02, 0.022, 24, xf * Vector3(0, 0.138, 0), UnitModels.trim(tier, true), rot)
@@ -103,8 +103,9 @@ static func _dome_eye(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 # --- The gunship ----------------------------------------------------------------------
 
 ## The gunship: a rotor-pod aircraft. A tier-hull chamfered fuselage with a dark belly band and its
-## deck plate on the roof (UnitModels.deck), a nose with a colonist pilot sunk behind the glass
-## windscreen, a twin chin gun, stub wings of the tier's panels carrying a nacelle at each tip with a
+## deck plate across the whole roof (UnitModels.deck), army orange at every tier under the tier's
+## strip, a nose with a colonist pilot sunk behind the glass windscreen, a twin chin gun, orange stub
+## wings at every tier carrying a nacelle at each tip with a
 ## band of the tier's glow and a cap of the tier's trim, the two rotors spinning on them (parts of
 ## the body moving with LowPolyMesh.set_motion, which the shaders turn), and a tail boom (the hull, the
 ## trim from Obsidian) with orange fins; hovering and bobbing. The nacelles' backs are its `exhaust`
@@ -118,13 +119,13 @@ static func build_gunship(p: Parts) -> void:
 	m.box_chamfered(Vector3(0.38, 0.32, 0.72), 0.08, Vector3(0, bottom, -0.02), UnitModels.veined(tier))
 	UnitModels.belt(m, Vector3(0.38, 0.32, 0.72), 0.08, Vector3(0, bottom, -0.02), tier)
 	m.box_chamfered(Vector3(0.39, 0.08, 0.73), 0.02, Vector3(0, bottom - 0.002, -0.02), Parts.HULL_DARK)
-	UnitModels.deck(m, Vector3(0.22, 0.016, 0.56), Vector3(0, bottom + 0.32, -0.04), tier)
+	UnitModels.deck(m, Vector3(0.32, 0.016, 0.62), Vector3(0, bottom + 0.32, -0.04), tier, Vector3.ZERO, ORANGE)
 	m.box_chamfered(Vector3(0.3, 0.24, 0.3), 0.07, Vector3(0, bottom, 0.4), UnitModels.hull(tier))
 	var boom := UnitModels.trim(tier) if tier >= Parts.Tier.OBSIDIAN else UnitModels.hull(tier)
 	Parts.beam(m, Vector3(0, bottom + 0.18, -0.34), Vector3(0, bottom + 0.22, -0.6), 0.12, boom, 0.035)
 	m.box_chamfered(Vector3(0.04, 0.22, 0.16), 0.015, Vector3(0, bottom + 0.22, -0.54), ORANGE, Vector3(-12, 0, 0))
 	m.box_chamfered(Vector3(0.36, 0.035, 0.12), 0.012, Vector3(0, bottom + 0.2, -0.54), ORANGE)
-	m.box_chamfered(Vector3(0.86, 0.06, 0.2), 0.025, Vector3(0, bottom + 0.16, -0.02), UnitModels.panel(tier))
+	m.box_chamfered(Vector3(0.86, 0.06, 0.2), 0.025, Vector3(0, bottom + 0.16, -0.02), ORANGE)
 	var cockpit := UnitModels.pivot(Vector3(0, bottom + 0.24, 0.37))
 	var seat := UnitModels.seat_under(bottom + 0.24 + UnitModels.canopy_top(0.16, 42.0), GUNSHIP_PILOT)
 	UnitModels.pilot(m, Vector3(0, seat, 0.36), 0.0, GUNSHIP_PILOT)

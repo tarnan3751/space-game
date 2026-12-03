@@ -130,12 +130,12 @@ static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 const WALKER_RECOIL := 0.15
 const TITAN_RECOIL := 0.25
 
-## The siege walker: an armoured biped, a tier-hull chamfered hull with a chest band (orange to
-## Gold, the tier's trim above), on two thick
+## The siege walker: an armoured biped, a tier-hull chamfered hull with an orange chest band at
+## every tier, on two thick
 ## digitigrade legs with orange hip caps and thigh plates, knee joints and broad feet; a big gun arm
 ## on each side with twin barrels in a shroud; a colonist pilot sunk in the top behind a glass
-## windscreen and a dark dashboard, a raised block behind it carrying its deck plate
-## (UnitModels.deck), and a short mast with a lamp of the tier's glow. Its legs step on the heavy
+## windscreen and a dark dashboard, a raised orange block behind it carrying its deck plate
+## (UnitModels.deck, orange under the tier's strip), and a short mast with a lamp of the tier's glow. Its legs step on the heavy
 ## hip and knee channels (Rig.HIP_HEAVY_L, KNEE_HEAVY_L and the right's), and its gun arms recoil in
 ## turn (Rig.SLIDE_L, SLIDE_R).
 static func build_siege_walker(p: Parts) -> void:
@@ -143,10 +143,10 @@ static func build_siege_walker(p: Parts) -> void:
 	var tier := p.tier
 	m.box_chamfered(Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), UnitModels.veined(tier))
 	UnitModels.belt(m, Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), tier)
-	var band := ORANGE_FINE if tier <= Parts.Tier.GOLD else UnitModels.trim(tier)
+	var band := ORANGE_FINE
 	m.box_chamfered(Vector3(0.44, 0.13, 0.05), 0.02, Vector3(0, 0.84, 0.27), band)
-	m.box_chamfered(Vector3(0.44, 0.12, 0.18), 0.04, Vector3(0, 1.14, -0.17), UnitModels.veined(tier))
-	UnitModels.deck(m, Vector3(0.36, 0.012, 0.1), Vector3(0, 1.26, -0.17), tier)
+	m.box_chamfered(Vector3(0.44, 0.12, 0.18), 0.04, Vector3(0, 1.14, -0.17), ORANGE)
+	UnitModels.deck(m, Vector3(0.36, 0.012, 0.1), Vector3(0, 1.26, -0.17), tier, Vector3.ZERO, ORANGE)
 	for side: float in [1.0, -1.0]:
 		_walker_leg(m, UnitModels.pivot(Vector3(side * 0.31, 0.86, -0.02)), side, tier)
 		_gun_arm(m, UnitModels.pivot(Vector3(side * 0.25, 1.04, 0.04)), side, tier)
@@ -231,9 +231,9 @@ const TANK_HOVER := 0.22
 const TANK_RECOIL := 0.25
 
 ## The hover tank: a tier-hull hull floating TANK_HOVER up over a glowing underside, its deck plate
-## on top (UnitModels.deck), on orange skirts flared out along its sides with three glowing vents
-## in each, two thrusters on its rear corners angled out; a tall turret on a ring of the tier's
-## trim, capped in the tier's trim, with an orange mantlet and one fat barrel with collars of
+## on top (UnitModels.deck), army orange at every tier under the tier's strip, on orange skirts
+## flared out along its sides with three glowing vents in each, two thrusters on its rear corners
+## angled out; a tall orange turret at every tier on a ring of the tier's trim, with an orange mantlet and one fat barrel with collars of
 ## the tier's trim and a glowing bore, and the pilot sunk in a hatch behind a small windscreen; it
 ## bobs as it hovers, banks into its turns (Rig.BANK) and its barrel recoils (Rig.SLIDE), its bore
 ## the `muzzle` socket, the thrusters' mouths `exhaust` and `exhaust_2`.
@@ -246,7 +246,7 @@ static func build_hover_tank(p: Parts) -> void:
 	m.box(Vector3(0.7, 0.03, 1.1), Vector3(0, TANK_HOVER - 0.025, -0.05), glow)
 	m.box_chamfered(Vector3(0.8, 0.28, 1.2), 0.08, Vector3(0, TANK_HOVER, -0.05), UnitModels.hull(tier))
 	UnitModels.belt(m, Vector3(0.8, 0.28, 1.2), 0.08, Vector3(0, TANK_HOVER, -0.05), tier)
-	UnitModels.deck(m, Vector3(0.62, 0.012, 1.02), Vector3(0, TANK_HOVER + 0.28, -0.05), tier)
+	UnitModels.deck(m, Vector3(0.62, 0.012, 1.02), Vector3(0, TANK_HOVER + 0.28, -0.05), tier, Vector3.ZERO, ORANGE)
 	for side: float in [1.0, -1.0]:
 		_skirt(m, UnitModels.pivot(Vector3(side * 0.45, TANK_HOVER - 0.025, -0.05), Vector3(0, 0, side * 20.0)), side, tier)
 		_thruster(m, UnitModels.pivot(Vector3(side * 0.3, TANK_HOVER + 0.16, -0.6), Vector3(-90, -side * 25.0, 0)), tier,
@@ -276,14 +276,14 @@ static func _thruster(m: LowPolyMesh, xf: Transform3D, tier: int, exhaust: Strin
 	m.socket(exhaust, xf * Vector3(0, 0.081, 0), xf.basis.y)
 
 
-## The turret on the pivot `xf` (its ring on the hull): a tall tier-hull drum on a ring of the
-## tier's trim, a cap of the tier's trim, an orange mantlet, the fat gunmetal barrel with a collar
+## The turret on the pivot `xf` (its ring on the hull): a tall army-orange drum at every tier on a
+## ring of the tier's trim, its cap the tier's trim, an orange mantlet, the fat gunmetal barrel with a collar
 ## of the tier's trim at its middle and at its muzzle and a glowing bore, and the hatch (_hatch).
 static func _turret(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	const TALL := 0.25
 	var rot := UnitModels.euler(xf)
 	m.ring(0.19, 0.3, 0.04, 16, xf.origin, UnitModels.trim(tier, true), rot)
-	Parts.drum(m, 0.2, TALL, 0.05, 16, xf.origin, UnitModels.hull(tier, true), rot)
+	Parts.drum(m, 0.2, TALL, 0.05, 16, xf.origin, ORANGE_ROUND, rot)
 	m.lathe(PackedVector2Array([Vector2(0.15, 0), Vector2(0.15, 0.02), Vector2(0, 0.02)]), 16, xf * Vector3(0, TALL - 0.004, 0),
 		UnitModels.trim(tier, true), rot)
 	var body := m.rig

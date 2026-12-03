@@ -62,7 +62,7 @@ static func build_ranger(p: Parts) -> void:
 	m.rig = rigging.shoulders[1]
 	_rifle(m, grip, grip + LOW_READY.normalized() * FORE_SPAN, p.tier)
 	m.rig = Vector4.ZERO
-	_ranger_pack(m, j.waist, _torso_top(j, 1.0), p.tier)
+	_ranger_pack(m, j.waist, _torso_top(j, 1.0))
 	m.ink = ink
 
 
@@ -210,14 +210,6 @@ static func _hand(j: Figures.Joints, s: int, k: float) -> Vector3:
 	return j.wrists[s] * Vector3(0, -0.042 * k, 0)
 
 
-## The paint of the packs the infantry wear over their suits: orange to
-## Gold, so it stays bright, and the tier's hull from Chrome, so the tier shows on it.
-static func _gear(tier: int, smooth: bool = false) -> Surf:
-	if tier < Parts.Tier.CHROME:
-		return Figures.ARMY_SMALL if smooth else ORANGE_SMALL
-	return UnitModels.hull(tier, smooth)
-
-
 ## The torso's height from the waist to its collar (Figures' torso top), of a figure `k` times the
 ## colonist's size.
 static func _torso_top(j: Figures.Joints, k: float) -> float:
@@ -259,11 +251,12 @@ static func _shroud(tier: int) -> Surf:
 
 
 ## The ranger's pack on the waist `xf`'s back (the torso `top` high): a shell over the lower part
-## of the suit's backpack, under its tank, orange to Gold, the tier's hull from Chrome.
-static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float, tier: int) -> void:
+## of the suit's backpack, under its tank, army orange at every tier, so the ranger shows the army's
+## colour from behind and from above.
+static func _ranger_pack(m: LowPolyMesh, xf: Transform3D, top: float) -> void:
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.18, 0.17, 0.1), 0.035, xf * Vector3(0, top * 0.36 - 0.005, -0.1), _gear(tier),
+	m.box_chamfered(Vector3(0.18, 0.17, 0.1), 0.035, xf * Vector3(0, top * 0.36 - 0.005, -0.1), ORANGE_SMALL,
 		UnitModels.euler(xf))
 	m.ink = ink
 
@@ -363,14 +356,14 @@ static func _carbine(m: LowPolyMesh, wrist: Transform3D, tier: int) -> void:
 	m.socket("muzzle", muzzle, along)
 
 
-## The jetpack on the waist `xf`'s back: a pack over the suit's backpack (orange to Gold, the tier's
-## hull from Chrome), two gunmetal nozzles under its outer corners blowing pulsing flames down past
+## The jetpack on the waist `xf`'s back: a pack over the suit's backpack (army orange at every
+## tier), two gunmetal nozzles under its outer corners blowing pulsing flames down past
 ## the legs, and two orange stub wings out of its sides, swept back.
 static func _jetpack(m: LowPolyMesh, xf: Transform3D, top: float, tier: int, body: Vector4) -> void:
 	var pack := Vector3(0, top * 0.22, -0.165)
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK_MASS
-	m.box_chamfered(Vector3(0.24, 0.25, 0.11), 0.035, xf * pack, _gear(tier), UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.24, 0.25, 0.11), 0.035, xf * pack, ORANGE_SMALL, UnitModels.euler(xf))
 	m.ink = ink
 	for side: float in Figures.SIDES:
 		_nozzle(m, xf * Transform3D(Basis.from_euler(Vector3(deg_to_rad(-20), 0, deg_to_rad(side * 14))),

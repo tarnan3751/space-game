@@ -201,11 +201,14 @@ static func veined(tier: int, smooth: bool = false) -> Surf:
 ## on `pos`, turned `rot`, of the hull to Chrome and the veins from Obsidian (veined()), and from
 ## Gold up a strip of the tier's trim down its middle, 0.9 of its length and half its width (gold,
 ## the cyan light strip), from Obsidian DARK_STRIP of it (the violet light strip, Crown's gold
-## filigree), so the dark tiers' biggest top face is mostly bright.
-static func deck(m: LowPolyMesh, size: Vector3, pos: Vector3, tier: int, rot: Vector3 = Vector3.ZERO) -> void:
-	m.box(size, pos, veined(tier), rot)
+## filigree), so the dark tiers' biggest top face is mostly bright. A machine whose deck is its
+## army-orange plate (the orange rule: the hover tank's, the walker's, the gunship's) passes `plate`,
+## the orange, for the veined plate, and keeps half of it orange at every tier.
+static func deck(m: LowPolyMesh, size: Vector3, pos: Vector3, tier: int, rot: Vector3 = Vector3.ZERO,
+		plate: Surf = null) -> void:
+	m.box(size, pos, veined(tier) if plate == null else plate, rot)
 	if tier >= Parts.Tier.GOLD:
-		var share := DARK_STRIP if tier >= Parts.Tier.OBSIDIAN else 0.5
+		var share := DARK_STRIP if tier >= Parts.Tier.OBSIDIAN and plate == null else 0.5
 		m.box(Vector3(size.x * share, size.y + 0.008, size.z * 0.9), pos, trim(tier), rot)
 
 
