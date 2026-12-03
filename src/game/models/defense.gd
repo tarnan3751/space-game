@@ -220,9 +220,9 @@ const SHIELD_LIFTS := [0.5, 0.8, 1.05, 1.3]
 const SHIELD_FIELD := 0.42
 const SHIELD_RING := 0.5
 const SHIELD_RING_DROP := 0.32
-## The pylons' width, and the red collars' round them.
+## The pylons' width to L5, and from L6 the claws'.
 const SHIELD_PYLON := 0.2
-const SHIELD_COLLAR := 0.3
+const SHIELD_CLAW := 0.32
 ## The arc tower from L5, by level from L5: the plinth's height, the coil's and the twin coils'.
 const ARC_PLINTHS := [0.36, 0.4, 0.56, 0.6]
 const ARC_HEIGHTS := [1.85, 2.05, 2.3, 2.5]
@@ -829,8 +829,8 @@ static func _loader_arm(p: Parts, foot: Vector3, reach: Vector3, tier: int, shou
 ## pylon's outer face over a red armour collar, a bigger orb and a cyan field ring round it. L6
 ## (Obsidian): a taller plinth with glowing violet vein panels on its faces the camera sees, the
 ## dome, drum and pylons obsidian, veins round the deck, up the dome and the pylons, crystal
-## inlays on the deck. L7 a field ring hovering round the orb's lower half, turning, and a second
-## collar on every pylon. L8 (Crown): gold filigree round the plinth and the pylons, the antimatter
+## inlays on the deck, and four broad claws in place of the three arms and their short pylons. L7 a
+## field ring hovering round the orb's lower half, turning, and a second collar on every claw. L8 (Crown): gold filigree round the plinth and the pylons, the antimatter
 ## core glowing round the dome's foot, a gold halo over the orb and a gold field ring outside the
 ## cyan one. The shield's glow is cyan at every tier: the orb, its conduits, emitters, arcs,
 ## hologram band and field ring.
@@ -851,25 +851,39 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 	var orb := Vector3(0, top + 1.45 + 0.05 * level + lift, 0)
 	var knuckle := GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR_ROUND
 	var pylon := _by_tier(p.tier, SHELL_DARK, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
-	for k: int in 3:
-		var degrees := 75.0 + 120.0 * k
+	# From L6 four broad claws in place of the three arms and their short pylons, no balls at their
+	# bends.
+	var claws := level >= 6
+	var arms := 4 if claws else 3
+	var width := SHIELD_CLAW if claws else SHIELD_PYLON
+	var collar := Vector3(width + 0.1, 0.15, width + 0.1)
+	for k: int in arms:
+		var degrees := (360.0 / arms * k) if claws else 75.0 + 120.0 * k
 		var root := Parts.around(0.6, degrees, foot + 0.35)
 		var elbow := Parts.around(1.0, degrees, foot + 0.72 + lift)
 		# The tip stands off the orb, its cone's point 0.12 short of it, for an arc to jump.
 		var toward := (Parts.around(0.44, degrees, orb.y - orb_radius * 0.75) - orb).normalized()
 		var tip := orb + toward * (orb_radius + 0.3)
 		# A chamfered pylon and a glowing conduit meeting under the knuckle, which hides the bend;
-		# current runs up the conduit to the tip. A red armour collar round the pylon's foot.
+		# current runs up the conduit to the tip. A red armour collar round the pylon's foot. A claw's
+		# upper reach is a broad beam too, a current strip along its outer face, its bend a block.
 		var up := Parts.facing(elbow - root)
-		Parts.beam(m, root, elbow, SHIELD_PYLON, pylon, 0.04)
-		Parts.pipe_run(m, PackedVector3Array([elbow, tip]), 0.09, ION_CURRENT)
-		m.orb(0.15, 12, 5, elbow, knuckle)
-		m.box_chamfered(Vector3(SHIELD_COLLAR, 0.15, SHIELD_COLLAR), 0.03, root.lerp(elbow, 0.08), ARMOUR, up)
+		Parts.beam(m, root, elbow, width, pylon, 0.04)
+		if claws:
+			Parts.beam(m, elbow, tip, width - 0.06, pylon, 0.04)
+			var out := (tip - elbow).cross(Vector3.UP).cross(tip - elbow).normalized() * -1.0
+			Parts.beam(m, elbow + out * (width * 0.5 - 0.02), tip + out * (width * 0.5 - 0.04), 0.06, ION_CURRENT, 0.01)
+			m.box_chamfered(Vector3(width + 0.03, width + 0.03, width + 0.03), 0.05, elbow - Vector3(0, (width + 0.03) * 0.5, 0),
+				pylon, Vector3(0, 90.0 - degrees, 0))
+		else:
+			Parts.pipe_run(m, PackedVector3Array([elbow, tip]), 0.09, ION_CURRENT)
+			m.orb(0.15, 12, 5, elbow, knuckle)
+		m.box_chamfered(collar, 0.03, root.lerp(elbow, 0.08), ARMOUR, up)
 		m.cone(0.11, 0.18, 16, tip, ION, Parts.facing(orb - tip))
-		Parts.arc(m, orb + toward * (orb_radius + 0.12), orb + toward * (orb_radius - 0.02), 3, 0.03, ION_ARC.phased(k / 3.0))
-		if level >= 2:
+		Parts.arc(m, orb + toward * (orb_radius + 0.12), orb + toward * (orb_radius - 0.02), 3, 0.03, ION_ARC.phased(k / float(arms)))
+		if level >= 2 and not claws:
 			Parts.torus(m, 0.13, 0.04, 12, 6, elbow.lerp(tip, 0.45), ION, Parts.facing(tip - elbow))
-		if level >= 3:
+		if level >= 3 and not claws:
 			var short_degrees := degrees + 60.0
 			var short_root := Parts.around(0.62, short_degrees, foot + 0.3)
 			var short_tip := Parts.around(0.84, short_degrees, foot + 0.72)
@@ -877,15 +891,14 @@ static func build_shield_generator(p: Parts, level: int) -> void:
 			m.orb(0.11, 12, 5, short_tip, knuckle)
 		if level >= 5:
 			# A glowing strip up the pylon's outer face (cyan, violet from the Obsidian tier); a
-			# second collar under the knuckle from L7.
+			# second collar under the bend from L7.
 			var out := Parts.around(1.0, degrees, 0.0)
-			Parts.beam(m, root.lerp(elbow, 0.2) + out * 0.11, elbow.lerp(root, 0.12) + out * 0.11, 0.05,
+			Parts.beam(m, root.lerp(elbow, 0.2) + out * (width * 0.5 + 0.01), elbow.lerp(root, 0.12) + out * (width * 0.5 + 0.01), 0.05,
 				Parts.CORE_GLOW if obsidian else Parts.CYAN_STRIP, 0.01)
 			if level >= 7:
-				m.box_chamfered(Vector3(SHIELD_COLLAR, 0.15, SHIELD_COLLAR), 0.03, elbow.lerp(root, 0.2), ARMOUR, up)
+				m.box_chamfered(collar, 0.03, elbow.lerp(root, 0.2), ARMOUR, up)
 			if level >= 8:
-				m.box_chamfered(Vector3(SHIELD_COLLAR - 0.04, 0.1, SHIELD_COLLAR - 0.04), 0.02, root.lerp(elbow, 0.5), Parts.FILIGREE,
-					up)
+				m.box_chamfered(collar - Vector3(0.04, 0.05, 0.04), 0.02, root.lerp(elbow, 0.35), Parts.FILIGREE, up)
 	m.orb(orb_radius, 20, 8, orb, ION_ORB)
 	if level >= 4:
 		Parts.torus(m, orb_radius + 0.16, 0.035, 20, 10, orb - Vector3(0, 0.035, 0),
