@@ -71,6 +71,8 @@ const FOOTPRINT_INVALID := Color(0.95, 0.3, 0.3, 0.65)
 const GHOST_MIX := 0.65
 ## How much white a building's body takes for the moment it is hit in battle (hit_flash).
 const HIT_FLASH_MIX := 0.6
+## How much white it takes for a light hit (hit_glint): a glint, not a white-out.
+const HIT_GLINT_MIX := 0.22
 ## The grey a building's body takes while an EMP burst has it disabled in battle (disabled), and
 ## how much of it.
 const DISABLED_GREY := Color("6e6c80")
@@ -116,6 +118,8 @@ static var _hit_flash: ShaderMaterial
 static var _disabled: ShaderMaterial
 static var _rival: ShaderMaterial
 static var _hit_flash_rival: ShaderMaterial
+static var _hit_glint: ShaderMaterial
+static var _hit_glint_rival: ShaderMaterial
 static var _disabled_rival: ShaderMaterial
 ## reveal()'s materials, the plain then the rival ones, made on first use.
 static var _reveal: Array[ShaderMaterial] = []
@@ -204,11 +208,21 @@ static func footprint_over() -> StandardMaterial3D:
 	return _footprint_over
 
 
-## The body of a building in battle for the moment it is hit: whitened (BuildingView.set_flash).
+## The body of a building in battle for the moment a heavy hit lands: whitened (BuildingView.set_flash).
 static func hit_flash() -> ShaderMaterial:
 	if _hit_flash == null:
 		_hit_flash = _toon_material(Color(Color.WHITE, HIT_FLASH_MIX))
 	return _hit_flash
+
+
+## The body of a building in battle for the moment a light hit lands: a glint of white, the rival
+## version for a rival colony's (BuildingView.set_flash).
+static func hit_glint(rival_tint: bool) -> ShaderMaterial:
+	if _hit_glint == null:
+		_hit_glint = _toon_material(Color(Color.WHITE, HIT_GLINT_MIX))
+		_hit_glint_rival = _toon_material(Color(Color.WHITE, HIT_GLINT_MIX))
+		_hit_glint_rival.set_shader_parameter("rival", 1.0)
+	return _hit_glint_rival if rival_tint else _hit_glint
 
 
 ## The body of a building disabled in battle (an EMP burst): dimmed grey

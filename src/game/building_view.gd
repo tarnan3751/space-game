@@ -9,8 +9,9 @@ extends Node3D
 ## shared one from MaterialKit, never a new material: a selected or lifted building's outlines
 ## turn core gold (ink_selected) until both end, when the override is cleared (null); a
 ## placement ghost keeps plain ink outlines, lifted as it is, and its bodies take the valid or
-## invalid ghost tint (set_ghost) for as long as it lives. In battle (BattleView) a hit whitens the
-## bodies for a moment (set_flash, MaterialKit.hit_flash), and an EMP burst dims them grey while the
+## invalid ghost tint (set_ghost) for as long as it lives. In battle (BattleView) a heavy hit
+## whitens the bodies for a moment and a light one gives them a glint (set_flash, MaterialKit.hit_flash,
+## hit_glint), and an EMP burst dims them grey while the
 ## building is disabled (set_disabled, MaterialKit.disabled). A rival colony's building carries the
 ## faction tint (set_rival, MaterialKit.rival), and its flash and its grey are the tinted ones
 ## (hit_flash_rival, disabled_rival).
@@ -107,9 +108,9 @@ var _lifted: bool = false
 ## A placement ghost's body tint (set_ghost), null for any other view. A ghost's outlines stay
 ## plain ink though it is lifted.
 var _ghost_tint: Material = null
-## Whether the bodies carry the hit flash now (set_flash), and whether the building is disabled
-## (set_disabled), which tints them grey while no flash is on.
-var _flashed: bool = false
+## The hit flash the bodies carry now (set_flash: 0 none, 1 a glint, 2 the full flash), and whether
+## the building is disabled (set_disabled), which tints them grey while no flash is on.
+var _flashed: int = 0
 var _disabled: bool = false
 ## Whether the bodies carry the faction tint (set_rival).
 var _rival: bool = false
@@ -636,7 +637,7 @@ func play_finish() -> void:
 	if _finish >= 0.0 or _ghost_tint != null:
 		return
 	_finish = 0.0
-	set_flash(true)
+	set_flash(2)
 	_ring = BuildingModels.create_drone_effect("ring")
 	add_child(_ring)
 	_play(0.0)
@@ -658,8 +659,8 @@ func _play(delta: float) -> void:
 	elif t < POP_SETTLE:
 		pop = lerpf(POP_OVER, 1.0, smoothstep(POP_PEAK, POP_SETTLE, t))
 	_model.scale = Vector3.ONE * _model_scale * pop
-	if t >= FINISH_FLASH and _flashed:
-		set_flash(false)
+	if t >= FINISH_FLASH and _flashed != 0:
+		set_flash(0)
 	var spread := minf(t / FINISH_SECONDS, 1.0)
 	_ring.scale = Vector3.ONE * footprint_size * lerpf(0.35, RING_REACH, 1.0 - (1.0 - spread) * (1.0 - spread))
 	_ring.position = Vector3(0, _model.position.y + 0.06, 0)
@@ -671,12 +672,13 @@ func _play(delta: float) -> void:
 		set_process(_wants_process())
 
 
-## Whitens the bodies (MaterialKit.hit_flash) for the moment the building is hit in battle, or
-## clears it. A ghost keeps its tint.
-func set_flash(on: bool) -> void:
-	if on == _flashed or _ghost_tint != null:
+## Whitens the bodies for the moment the building is hit in battle: `strength` 2 the full flash
+## (MaterialKit.hit_flash, a heavy hit), 1 a glint (hit_glint, a light one), 0 clears it. A ghost
+## keeps its tint.
+func set_flash(strength: int) -> void:
+	if strength == _flashed or _ghost_tint != null:
 		return
-	_flashed = on
+	_flashed = strength
 	_apply_tint()
 
 
@@ -747,8 +749,10 @@ func set_rival(on: bool) -> void:
 ## plain body is rival().
 func _apply_tint() -> void:
 	var material: Material = MaterialKit.rival() if _rival else null
-	if _flashed:
+	if _flashed == 2:
 		material = MaterialKit.hit_flash_rival() if _rival else MaterialKit.hit_flash()
+	elif _flashed == 1:
+		material = MaterialKit.hit_glint(_rival)
 	elif _reveal_step >= 0:
 		material = MaterialKit.reveal(_reveal_step, _rival)
 	elif _disabled:

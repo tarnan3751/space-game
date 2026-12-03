@@ -315,7 +315,8 @@ const SHOT_ZOOM_FROM := 10.0
 const SHOT_GROWTH := 0.08
 const SHOT_SCALE_MAX := 2.1
 
-## Called with (building id, unit id) when a bolt aimed at either arrives.
+## Called with (building id, unit id, whether it landed as a blast) when a bolt aimed at either
+## arrives.
 var arrived: Callable
 ## Plays the battle's sounds (sound()): a weapon's shot and its landing (Sounds.fire_key and
 ## land_key, by its type) in fire() and land(), a shield's in set_shield(), and BattleView's
@@ -1907,7 +1908,12 @@ func _arrive(weapon: Weapons.Weapon, from: Vector3, to: Vector3, impact: float, 
 	if impact > 0.0:
 		land(weapon, _surface(from, to, stand_off(weapon, impact)), impact, now)
 	if arrived.is_valid() and (building != 0 or unit != 0):
-		arrived.call(building, unit)
+		arrived.call(building, unit, false)
+
+
+## Whether `weapon` lands as a blast (small, medium or big).
+static func _is_blast(weapon: Weapons.Weapon) -> bool:
+	return weapon.impact in [Weapons.Impact.BLAST_S, Weapons.Impact.BLAST_M, Weapons.Impact.BLAST_L]
 
 
 ## How far short of the point it was aimed at `weapon`'s impact of `size` lands: SURFACE, or a
@@ -2035,7 +2041,7 @@ func _draw_flights(list: Flights, now: float) -> void:
 			if list.impact[i] > 0.0:
 				land(weapon, _surface(list.from[i], to, stand_off(weapon, list.impact[i])), list.impact[i], now)
 			if arrived.is_valid() and (list.building[i] != 0 or list.unit[i] != 0):
-				arrived.call(list.building[i], list.unit[i])
+				arrived.call(list.building[i], list.unit[i], _is_blast(weapon))
 			list.remove(i)
 			continue
 		if t < 0.0:

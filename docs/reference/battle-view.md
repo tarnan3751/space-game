@@ -129,10 +129,16 @@ The view stays on the field after the end, its last effects finishing, until `le
   (`rebuild_cells`); a fallen wall leaves it (one rebuild at the end of a frame, however many fell)
   and a low strip of stones takes its cell (`BattleEffects.wall_rubble`, one MultiMesh pair).
 - **Every other building** is a `BuildingView` at its level and tier, its moving parts turning as
-  in the base but for an aiming head (**Aim and muzzles**). A hit whitens its bodies for `FLASH_SECONDS` (`BuildingView.set_flash`, the shared
-  `MaterialKit.hit_flash` material on surface 0, no material per building) and shakes it for
-  `SHAKE_SECONDS`, `SHAKE` either way; its health bar shows for `BAR_SECONDS` after the last hit.
-  An expedition's buildings carry the faction tint and flash on `MaterialKit.hit_flash_rival`
+  in the base but for an aiming head (**Aim and muzzles**). A hit flashes its bodies for `FLASH_SECONDS` by its share of the
+  building's hull (what fell since the last hit arrived): from `HIT_HEAVY` (10%), or from any shot that
+  lands as a blast (a shell's, a missile's, a bomb's, the breacher's charge), the full white
+  (`BuildingView.set_flash` 2, the shared `MaterialKit.hit_flash` material on surface 0, no
+  material per building), from `HIT_LIGHT` (2%) a glint (1, `hit_glint`, about a third as white), and
+  under that no flash of the body at all, the hit showing where it landed by its impact, so massed
+  small fire does not strobe the model; either way it shakes for `SHAKE_SECONDS`, `SHAKE` either
+  way; its health bar shows for `BAR_SECONDS` after the last hit.
+  An expedition's buildings carry the faction tint and flash on `MaterialKit.hit_flash_rival` (or
+  the glint's rival version)
   (**The faction tint**). At zero hull it **collapses**: it leaves the drawn views and over
   `COLLAPSE_SECONDS` (0.35 s) sinks `COLLAPSE_SINK` (0.6) of its height, tilts `COLLAPSE_TILT`
   (12 degrees) about a level axis of its own (from its id) and shakes, in a ring of dust puffs;

@@ -84,8 +84,12 @@ const MASK_FLASH := 0.75
 const MASK_FLASH_SECONDS := 0.5
 ## How long a revealed defence takes to fade in (BuildingView.set_reveal).
 const REVEAL_SECONDS := 0.3
-## A hit's flash and shake on a building, and how far it shakes.
+## A hit's flash and shake on a building, and how far it shakes. A hit takes the full white flash
+## from HIT_HEAVY of the building's hull (or a blast's), a glint from HIT_LIGHT, and under that
+## only its impact where it landed and the shake, so massed small fire does not strobe the model.
 const FLASH_SECONDS := 0.08
+const HIT_HEAVY := 0.1
+const HIT_LIGHT := 0.02
 const SHAKE_SECONDS := 0.18
 const SHAKE := 0.05
 ## How long a building's health bar shows after its last hit, and how high over it.
@@ -257,6 +261,10 @@ var _walls_changed: bool = false
 ## Per building hit lately: when its flash and its shake end, until when its bar shows, its bar's
 ## fill; and the ids done this frame, reused.
 var _flash_until: Dictionary[int, float] = {}
+## Per building hit lately: its flash's strength (BuildingView.set_flash), and its hull at its last
+## hit's arrival, so a hit's share of the hull is what fell since.
+var _flash_strength: Dictionary[int, int] = {}
+var _hulls: Dictionary[int, int] = {}
 var _shake_until: Dictionary[int, float] = {}
 var _bar_until: Dictionary[int, float] = {}
 var _bars: Dictionary[int, float] = {}
@@ -941,7 +949,7 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 			var at := Vector3(side.x, 0.3, side.y)
 			effects.land(weapon, at, size, _clock)
 			effects.debris(at, 4, 0.5, 0.1, _clock, MaterialKit.WALL, MaterialKit.HULL_DARK)
-			_on_arrived(building, 0)
+			_on_arrived(building, 0, true)
 		_:
 			units.shoot(unit, hit_at, building, maxf(0.3, splash), _clock)
 
@@ -1058,8 +1066,9 @@ func _crash_socket(unit: int) -> String:
 	return CRASH_SOCKETS[-1]
 
 
-## A bolt reached `building` or `unit` (0 for none): it flashes, a building shakes and shows its bar.
-func _on_arrived(building: int, unit: int) -> void:
+## A bolt reached `building` or `unit` (0 for none), landing as a blast when `blast`: it flashes, a
+## building shakes and shows its bar.
+func _on_arrived(building: int, unit: int, blast: bool = false) -> void:
 	if unit != 0:
 		units.hit(unit, _clock)
 		var death := Weapons.of(sim.unit_type(unit)).death
@@ -1067,7 +1076,14 @@ func _on_arrived(building: int, unit: int) -> void:
 		effects.sound(&"unit_hit_machine" if machine else &"unit_hit_figure", _clock)
 	if building != 0 and _views.has(building):
 		effects.sound(&"building_hit", _clock)
-		_flash_until[building] = _clock + FLASH_SECONDS
+		var hull := sim.building_hp(building)
+		var share := float(_hulls.get(building, sim.building_max_hp(building)) - hull) / maxf(1.0,
+			float(sim.building_max_hp(building)))
+		_hulls[building] = hull
+		var strength := 2 if share >= HIT_HEAVY or blast else (1 if share >= HIT_LIGHT else 0)
+		if strength > 0 and (not _flash_until.has(building) or strength >= _flash_strength[building]):
+			_flash_until[building] = _clock + FLASH_SECONDS
+			_flash_strength[building] = strength
 		_shake_until[building] = _clock + SHAKE_SECONDS
 		_bar_until[building] = _clock + BAR_SECONDS
 		if not _bars.has(building):
@@ -1445,7 +1461,7 @@ func _draw_buildings(shown: float) -> void:
 	_done.clear()
 	for id: int in _flash_until:
 		var on := _clock < _flash_until[id]
-		_views[id].set_flash(on)
+		_views[id].set_flash(_flash_strength[id] if on else 0)
 		if not on:
 			_done.append(id)
 	for id: int in _done:

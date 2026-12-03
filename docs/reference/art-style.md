@@ -715,7 +715,7 @@ materials change only on a step.
   busy builders.
 - **The finish** (`BuildingView.play_finish`, ID-02): when a level is done the finished model plays
   it once, from `BaseView.sync` as the new view replaces the busy one (or from `show_status` when a
-  dragged view is kept, and then not again when it is dropped while the drone still leaves): the hit flash (`set_flash`) for 0.08 s, a pop of the model from 0.86 of
+  dragged view is kept, and then not again when it is dropped while the drone still leaves): the full hit flash (`set_flash(2)`) for 0.08 s, a pop of the model from 0.86 of
   its size up past 1.06 in 0.12 s and back to 1 by 0.3 s (`POP_*`), and a ring
   (`create_drone_effect("ring")`, `DroneModels.build_ring`: a flat cyan band round a white-hot
   rim, unlit, no shadow) spreading on the ground from 0.35 to 0.8 of the footprint over 0.45 s
@@ -1648,7 +1648,7 @@ surface wears a held copy of the hologram material, unchanged but for the hold.
 | Selected (`set_footprint(SELECTED)`) or lifted (`set_lifted(true)`, while dragged) | the outline instances take `ink_selected` (core gold); the footprint tile shows as before |
 | Placement ghost (`set_ghost(valid)`, from `PlacementController` as its spot is checked) | the body instances take `ghost_valid` or `ghost_invalid`: the toon shader with energy cyan or defence red mixed in at 0.65; the outline stays plain ink, though the ghost is lifted. `ghost_invalid` is on `toon_ghost.gdshader` and its outline on `ink_ghost.gdshader` (`MaterialKit.ink_over`) (`GHOST_OVER`): drawn 2.5 (`GHOST_LIFT`) nearer the camera along the view, which the orthographic camera does not see but the depth test does, so the ghost shows over the building that blocks it as one object, its faces hiding each other and its outline on it; and the red `INVALID` footprint tile is a shared material with no depth test (`MaterialKit.footprint_over`, made once at boot) (ID-15) |
 | Under construction, first build or upgrade | the scaffold's pad and posts, and on them the site: the model of the level being built, solid up to the height built so far and a hologram above it, on its own site copies of its materials (**Construction site**); a construction drone works over it (**Construction drone**) |
-| Hit in battle (`set_flash(on)`, from `BattleView` for a moment after each hit) | the body instances take `hit_flash`: the toon shader with white mixed in at 0.6 (`HIT_FLASH_MIX`); the outlines stay plain ink |
+| Hit in battle (`set_flash(strength)`, from `BattleView` for a moment after a hit, by its share of the hull) | a heavy hit's (2): the body instances take `hit_flash`, the toon shader with white mixed in at 0.6 (`HIT_FLASH_MIX`); a light hit's (1): `hit_glint`, white at 0.22 (`HIT_GLINT_MIX`); the outlines stay plain ink |
 | Disabled in battle (`set_disabled(on)`, from `BattleView` while an EMP burst has the building disabled) | the body instances take `disabled`: the toon shader with grey (`DISABLED_GREY`) mixed in at 0.5; a hit's flash shows over it; the outlines stay plain ink |
 
 A wall drawn by the merged wall mesh hides its own model, outlines included (`set_merged`), so a
