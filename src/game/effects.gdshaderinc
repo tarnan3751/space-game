@@ -37,6 +37,7 @@ const int FLAG_MOVE = 4096;
 const int FLAG_RIG = 8192;
 const int FLAG_MARCH = 16384;
 const int FLAG_SPREAD = 32768;
+const int FLAG_SWELL = 65536;
 
 // PULSE: the colour swells between PULSE_LOW and 1 on a sine of PULSE_PERIOD seconds, and towards
 // the top of the swell up to PULSE_WHITE of white is mixed in, so the trough stays the part's own
@@ -67,12 +68,20 @@ const float JITTER_REACH = 0.04;
 const float LIGHTNING_FLICKER_RATE = 7.0;
 const float LIGHTNING_ON = 0.6;
 const float LIGHTNING_JITTER_RATE = 5.0;
-// RISE: a climb of RISE_HEIGHT along world Y over RISE_PERIOD seconds, from the part's phase,
-// drifting RISE_DRIFT world units sideways by the top, then a restart (holo.gdshader fades it in
-// at the start and out by the top, so the restart does not show).
+// RISE: a climb of RISE_HEIGHT along world Y over RISE_PERIOD seconds from the part's phase, eased
+// out (fast off the mouth, slowing at the top), drifting RISE_DRIFT world units sideways along a
+// straight line by the top, then a restart (holo.gdshader fades it in at the start and out by the
+// top, so the restart does not show). With SWELL (smoke, Parts.puffs) the part also swells, each
+// vertex pushed out along its normal by up to SWELL_GROW world units, and drifts SWELL_DRIFT
+// instead, turned about Y by its phase times SWELL_TURN turns and growing with the square of the
+// climb, so the puffs of one stack fan out at the top; on the hologram surface it is denser than a
+// hologram (holo.gdshader's SMOKE_ALPHA), so a puff reads as smoke at the play camera.
 const float RISE_PERIOD = 3.0;
 const float RISE_HEIGHT = 0.7;
 const vec3 RISE_DRIFT = vec3(0.12, 0.0, 0.08);
+const float SWELL_GROW = 0.1;
+const float SWELL_DRIFT = 0.16;
+const float SWELL_TURN = 2.4;
 
 int surf_flags(vec2 uv2) {
 	return int(uv2.y + 0.5);
@@ -421,11 +430,12 @@ float rise_progress(float clock, float phase) {
 }
 
 // Where a vertex of a part goes at `clock`, in the mesh's own space: BOB lifts it along world Y,
-// RISE climbs it and drifts it in world space, JITTER shakes it, and FLICKER collapses the whole part to the origin while it is off, so it
+// RISE climbs it and drifts it in world space (with SWELL also pushing it out along its `normal`),
+// JITTER shakes it, and FLICKER collapses the whole part to the origin while it is off, so it
 // draws nothing (a discard would cost every fragment of the shared material its early depth
 // test); LIGHTNING slows FLICKER and JITTER to the lightning rates. `model` turns only about axes
 // and scales uniformly, so its inverse is its transpose over the scale squared.
-vec3 effect_vertex(vec3 vertex, int flags, float phase, mat4 model, float clock) {
+vec3 effect_vertex(vec3 vertex, vec3 normal, int flags, float phase, mat4 model, float clock) {
 	bool lightning = has_flag(flags, FLAG_LIGHTNING);
 	float flicker_rate = lightning ? LIGHTNING_FLICKER_RATE : FLICKER_RATE;
 	float flicker_on = lightning ? LIGHTNING_ON : FLICKER_ON;
@@ -441,8 +451,14 @@ vec3 effect_vertex(vec3 vertex, int flags, float phase, mat4 model, float clock)
 	}
 	if (has_flag(flags, FLAG_RISE)) {
 		float t = rise_progress(clock, phase);
-		vec3 climb = vec3(0.0, t * RISE_HEIGHT, 0.0) + t * RISE_DRIFT;
-		moved += transpose(mat3(model)) * climb / scale_sq;
+		float climb = 1.0 - (1.0 - t) * (1.0 - t);
+		vec3 drift = RISE_DRIFT * climb;
+		if (has_flag(flags, FLAG_SWELL)) {
+			float turn = TAU * SWELL_TURN * phase;
+			drift = vec3(cos(turn), 0.0, sin(turn)) * SWELL_DRIFT * climb * climb;
+			moved += normalize(normal) * SWELL_GROW * climb / sqrt(scale_sq);
+		}
+		moved += transpose(mat3(model)) * (vec3(0.0, climb * RISE_HEIGHT, 0.0) + drift) / scale_sq;
 	}
 	if (has_flag(flags, FLAG_JITTER)) {
 		vec3 cell = floor(vertex * 1000.0) + floor(clock * (lightning ? LIGHTNING_JITTER_RATE : JITTER_RATE));
@@ -491,7 +507,7 @@ void effect_move(int flags, vec4 c0, vec4 c3, float time, float clock, float pha
 	float move_phase = c0.w - 2.0 * float(code);
 	int kind = code / 4;
 	int easing = code - kind * 4;
-	vec3 local = effect_vertex(v - c0.xyz, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING), phase,
+	vec3 local = effect_vertex(v - c0.xyz, n, flags & (FLAG_FLICKER | FLAG_JITTER | FLAG_LIGHTNING), phase,
 		mat4(1.0), clock);
 	float wave = move_wave(easing, fract(time / c3.w + move_phase));
 	float magnitude = length(c3.xyz);

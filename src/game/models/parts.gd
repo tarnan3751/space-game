@@ -352,9 +352,10 @@ static func dish_post(m: LowPolyMesh, foot: Vector3, height: float, surface: Sur
 ## A crackling arc's radius: its segments are three-sided tubes about 0.03 across.
 const ARC_RADIUS := 0.02
 
-## Smoke puffs: pale hologram smoke, rising and fading; HULL_MID is too faint against the violet
-## ground.
-static var SMOKE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HULL_LIGHT, 1.0, Surf.HOLO | Surf.RISE, true)
+## Smoke puffs: pale hologram smoke, a third of the way from the hull's cream to white so it parts from the
+## violet ground, rising, swelling and fading; HULL_MID is too faint against the ground.
+static var SMOKE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HULL_LIGHT.lerp(Color.WHITE, 0.35), 1.0,
+	Surf.HOLO | Surf.RISE | Surf.SWELL, true)
 
 
 ## A crackling arc's surface: a glow in `tint` that flickers and shakes at the LIGHTNING rates,
@@ -419,15 +420,19 @@ static func dome_seam(m: LowPolyMesh, radius: float, height: float, pos: Vector3
 
 ## Smoke rising from a stack's `mouth`: `count` puffs, orbs of `sides` and `rings` of mixed sizes
 ## (radii from 0.07, 0.017 more a puff), all starting just above the mouth on `surface` with RISE
-## added, their phases spread evenly from `phase` so the column is always full: each climbs,
-## drifts and fades (on a hologram surface) and starts again.
+## and SWELL added, their normals pointed out from their centres (LowPolyMesh.round_normals) so each
+## swells as one ball, their phases spread evenly from `phase` so the column is always full: each
+## climbs, swells, drifts its own way (so the column fans out at the top) and fades (on a hologram
+## surface) and starts again.
 static func puffs(m: LowPolyMesh, mouth: Vector3, phase: float, count: int = 4, sides: int = 8,
 		rings: int = 3, surface: Surf = SMOKE) -> void:
-	var rising := Surf.make(surface.layer, surface.tint, surface.uv_scale, surface.flags | Surf.RISE, surface.smooth,
-		surface.outline)
+	var rising := Surf.make(surface.layer, surface.tint, surface.uv_scale, surface.flags | Surf.RISE | Surf.SWELL,
+		surface.smooth, surface.outline)
 	for k: int in count:
+		var start := m.vertex_count()
 		m.orb(0.07 + 0.017 * k, sides, rings, mouth + Vector3(0, 0.08, 0),
 			rising.phased(fposmod(phase + float(k) / count, 1.0)))
+		m.round_normals(start, mouth + Vector3(0, 0.08, 0))
 
 
 # --- Escorts: the Crown tier's fourth moving part (docs/reference/art-style.md, **Tiers**) ---

@@ -34,9 +34,9 @@ const HOLO := 512
 ## With FLICKER and JITTER: a lightning arc's slow crackle, at the LIGHTNING rates instead of a
 ## spark's fast ones.
 const LIGHTNING := 1024
-## The part climbs world Y by RISE_HEIGHT over RISE_PERIOD seconds from its phase, drifting
-## RISE_DRIFT sideways, then starts again; on the hologram surface it fades out as it climbs, so
-## smoke puffs rise from a stack's mouth (on an opaque surface the restart shows).
+## The part climbs world Y by RISE_HEIGHT over RISE_PERIOD seconds from its phase, eased out,
+## drifting RISE_DRIFT sideways along a straight line, then starts again; on the hologram surface
+## it fades out as it climbs, so the restart does not show (on an opaque surface it does).
 const RISE := 2048
 ## The part moves about a pivot as a Motion does (spins, swings or slides, eased), the pivot and
 ## the motion carried per vertex in CUSTOM0 and CUSTOM3: set through LowPolyMesh.set_motion or
@@ -53,6 +53,10 @@ const MARCH := 16384
 ## (Motion.offset_at), so identical buildings do not move in lockstep. Stamped on every vertex of a
 ## building's model (BuildingModels.mesh_data, Parts.spread), never by a Surf.
 const SPREAD := 32768
+## With RISE: smoke. The part swells as it climbs, pushed out along its normals (a smooth orb's
+## grow round it), and drifts its own way, turned by its phase, fanning out at the top
+## (Parts.puffs).
+const SWELL := 65536
 ## The flags whose parts are never outlined, whatever `outline` says.
 const NO_OUTLINE := FLICKER | JITTER | HOLO
 

@@ -196,6 +196,21 @@ func has_flag(flag: int) -> bool:
 	return false
 
 
+## The vertices emitted so far: where the next part starts (round_normals).
+func vertex_count() -> int:
+	return _vertices.size()
+
+
+## Points the normals of every vertex from `from` on straight out from `centre`: a round part (a
+## smoke puff, Parts.puffs) whose faces the smoothing leaves hard, so a push along its normals (SWELL)
+## grows it about its centre as one ball.
+func round_normals(from: int, centre: Vector3) -> void:
+	for i: int in range(from, _vertices.size()):
+		var out := _vertices[i] - centre
+		if out.length() > 0.0:
+			_normals[i] = out.normalized()
+
+
 ## Triangles in the body mesh, both surfaces.
 func triangle_count() -> int:
 	var count := _vertices.size() / 3

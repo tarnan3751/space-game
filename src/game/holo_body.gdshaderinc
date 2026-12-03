@@ -3,7 +3,8 @@
 // kit layer times the tint at HOLO_ALPHA, scan bands drifting up through it, a rim where the
 // view grazes the surface, and a "phase out" every HOLO_DIP_PERIOD seconds, when it fades to
 // HOLO_DIP_ALPHA for HOLO_DIP_SECONDS, offset by the part's phase (surf_phase). A RISE part fades
-// in just above its start and out over the top half of its climb, so it is gone when it restarts.
+// in just above its start and out over the top half of its climb, so it is gone when it restarts;
+// smoke (RISE with SWELL) at SMOKE_ALPHA, fading in sooner and out over its top 40 %.
 // The other effects (effects.gdshaderinc) apply as on any part, and a battle's MultiMesh instance
 // (INSTANCE_CUSTOM) fades out by its w. Holograms are never outlined, so
 // the rim is a fresnel term here, unlike the toon shader.
@@ -20,6 +21,8 @@ const float HOLO_DIP_PERIOD = 2.6;
 const float HOLO_DIP_SECONDS = 0.1;
 const float HOLO_DIP_ALPHA = 0.2;
 const float RIM_BRIGHTEN = 0.3;
+// Smoke (RISE with SWELL) is denser than a hologram and fades out later in its climb.
+const float SMOKE_ALPHA = 0.65;
 
 uniform sampler2DArray kit : source_color, filter_linear_mipmap, repeat_enable;
 
@@ -37,7 +40,7 @@ void vertex() {
 	vec3 normal = NORMAL;
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, rigged, normal);
 	vec3 spun = effect_gait(rigged, INSTANCE_CUSTOM);
-	VERTEX = effect_vertex(spun, move_after_flags(flags), phase, MODEL_MATRIX, clock);
+	VERTEX = effect_vertex(spun, normal, move_after_flags(flags), phase, MODEL_MATRIX, clock);
 	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	fade = INSTANCE_CUSTOM.w;
 }
@@ -54,7 +57,11 @@ void fragment() {
 	float alpha = dipped ? HOLO_DIP_ALPHA : HOLO_ALPHA;
 	if (has_flag(flags, FLAG_RISE)) {
 		float t = rise_progress(clock, phase);
-		alpha *= smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.5, 1.0, t));
+		if (has_flag(flags, FLAG_SWELL)) {
+			alpha = (dipped ? HOLO_DIP_ALPHA : SMOKE_ALPHA) * smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.6, 1.0, t));
+		} else {
+			alpha *= smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.5, 1.0, t));
+		}
 	}
 	ALPHA = alpha * (1.0 - fade);
 }

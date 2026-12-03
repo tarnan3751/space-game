@@ -12,7 +12,7 @@
 //
 // The surface flags in UV2.y animate a part from anim_time, offset by its phase in COLOR.a
 // (effects.gdshaderinc), on the instance's clock (a building's own, SPREAD): the vertex moves
-// (MOVE, RIG, BOB, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the colour,
+// (MOVE, RIG, BOB, RISE, JITTER, FLICKER), the texture scrolls (FLOW, FLOW_U) and the colour,
 // emission included, brightens and dims (PULSE, BLINK).
 
 #include "res://src/game/toon_common.gdshaderinc"
@@ -32,7 +32,7 @@ void vertex() {
 	clock = effect_clock(flags, MODEL_MATRIX);
 	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, VERTEX, NORMAL);
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, VERTEX, NORMAL);
-	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), move_after_flags(flags), phase,
+	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
 	if (rival > 0.5) {
