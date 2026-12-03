@@ -113,7 +113,7 @@ const AIM_RETURN := 3.0
 ## (BattleUnits.aim_point, an aircraft's height and a hovering machine's lift in it).
 const PITCH_LIMITS := {
 	"laser_turret": Vector2(-15, 45), "flak_cannon": Vector2(0, 75), "cloaked_sentry": Vector2(-15, 45),
-	"missile_battery": Vector2(0, 60), "railgun": Vector2(0, 20), "ion_beam": Vector2(-15, 45),
+	"missile_battery": Vector2(0, 60), "railgun": Vector2(-10, 45), "ion_beam": Vector2(-15, 45),
 }
 ## A lobbing defence's elevation by its target's range, per type: degrees at its full range and at
 ## its foot, straight between; and how fast it gets there (as AIM_TURN).

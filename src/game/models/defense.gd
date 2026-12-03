@@ -277,8 +277,17 @@ const RAIL_PLINTHS := [0.34, 0.34, 0.46, 0.5]
 const RAIL_LIFTS := [0.73, 0.75, 0.9, 1.1]
 const RAIL_CAN := 0.5
 const RAIL_ROW := 0.98
-## How high over the mount's top the railgun's rail assembly pitches.
-const RAIL_TRUNNION := 0.2
+## The railgun's trunnion: how high over the mount's top the yoke's cheeks hold the housing's foot,
+## clear of the mount as it pitches up, and how high over the mount's top the rail assembly pitches,
+## through the housing's middle; the housing's depth along the rails, short so its back clears the
+## mount at full elevation; and how far behind the mount's axis the rails start.
+const RAIL_YOKE := 0.3
+const RAIL_TRUNNION := 0.53
+const RAIL_HOUSING := 0.7
+const RAIL_BACK := 0.55
+## The railgun's rails' length to L3, by level, and from L4.
+const RAIL_LENGTHS := [2.0, 2.2, 2.4]
+const RAIL_LENGTH := 2.55
 ## The ion beam's lens housing's radius, and from L3 its cowl's.
 const ION_HOUSING := 0.39
 const ION_COWL := 0.47
@@ -1435,8 +1444,10 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 		_crown(m, cage + Vector3(0, 0.68, 0), 0.44, 8, 0.16)
 
 
-## A mount lifts the gun over its capacitor banks, higher each level: to L3 a red housing and a
-## wide barrel, two cream rails on a gunmetal spine with the strip between them, three gunmetal
+## A mount lifts the gun over its capacitor banks, higher each level, and on it a yoke turns: two
+## cheeks holding the red housing on a trunnion through its middle, so the rails pitch up at the
+## aircraft the railgun shoots and the short housing's back clears the mount and the cans at full
+## elevation. To L3 a wide barrel, two cream rails on a gunmetal spine with the strip between them, three gunmetal
 ## collars and gold rail ends, and ribbed cream capacitors banded in cyan, a bank at L1, two at
 ## L2 and a rear row at L3. L4 (Chrome): chrome plinth, drum, mount, housing and slimmer rails,
 ## cyan strips along the rails, taller chrome capacitors and a longer barrel. L5
@@ -1473,22 +1484,34 @@ static func build_railgun(p: Parts, level: int) -> void:
 	m.inner_unseen = false
 	var band := 0.08 if level < 5 else 0.16
 	m.ring(0.35, 0.385, band, 24, foot + Vector3(0, lift - 0.04 - band, 0), glow)
-	# The rail assembly turns on the mount: the housing, the rails and all they carry, one moving
-	# part about the mount's axis (its pivot on the ground under it, so it is built in the model's
-	# space less that), holding still until it aims in battle (BuildingView), each shot kicking it
-	# back along the rails; its muzzle socket at the rails' end.
+	# The yoke turns on the mount: two cheeks standing on its top either side of the housing, with
+	# their trunnion caps, one moving part about the mount's axis (its pivot on the ground under it,
+	# so it is built in the model's space less that), holding still until it aims in battle
+	# (BuildingView).
 	var axis := Vector3(foot.x, 0, foot.z)
-	var gun := p.moving(axis, Motion.swing(Vector3.UP, 0.0, 1.0))
-	var deck_g := deck - axis
-	gun.box_chamfered(Vector3(0.95, 0.46, 1.1), 0.08, _at(deck_g, Vector3(0, 0, -0.3), heading), ARMOUR, heading)
-	gun.box_chamfered(Vector3(0.7, 0.3, 0.34), 0.05, _at(deck_g, Vector3(0, 0.46, -0.62), heading), VENT, heading)
-	gun.box(Vector3(0.36, 0.05, 0.02), _at(deck_g, Vector3(0, 0.6, -0.449), heading), ION, heading)
+	var yoke := p.moving(axis, Motion.swing(Vector3.UP, 0.0, 1.0))
+	# The mount's top over its axis, in the yoke's space, and the trunnion over it.
+	var top_y := Vector3(0, deck.y, 0)
+	var trunnion := top_y + Vector3(0, RAIL_TRUNNION, 0)
+	var trim := GOLD if p.tier >= Parts.Tier.GOLD else Parts.GUNMETAL
 	for side: float in [-1.0, 1.0]:
-		gun.box_chamfered(Vector3(0.05, 0.3, 0.8), 0.015, _at(deck_g, Vector3(side * 0.49, 0.08, -0.3), heading),
+		yoke.box_chamfered(Vector3(0.1, RAIL_TRUNNION + 0.16, 0.46), 0.03, _at(top_y, Vector3(side * 0.535, 0, 0), heading),
 			_by_tier(p.tier, SHELL, Parts.CHROME, Parts.OBSIDIAN), heading)
-	gun.box_chamfered(Vector3(0.6, 0.06, 0.3), 0.02, _at(deck_g, Vector3(0, 0.46, 0.0), heading), HAZARD_FINE, heading)
-	var length := 1.8 + 0.3 * mini(level, 4)
-	var root := _at(deck_g, Vector3(0, 0.42, -1.0), heading)
+		yoke.prism(0.13, 0.13, 0.06, 16, _at(trunnion, Vector3(side * 0.585, 0, 0), heading), trim,
+			heading + Vector3(0, 0, -90 * side))
+	# The rail assembly rides the yoke, pitching about the trunnion between the cheeks: the housing,
+	# the rails and all they carry, built about the trunnion; each shot kicks it back along the rails,
+	# its muzzle socket at the rails' end.
+	var gun := p.riding(yoke, axis + trunnion, Motion.swing(Vector3.UP, 0.0, 1.0))
+	gun.socket("trunnion", Vector3.ZERO, Vector3.UP)
+	# The housing's foot, in the gun's space, over the mount's axis.
+	var base := Vector3(0, RAIL_YOKE - RAIL_TRUNNION, 0)
+	gun.box_chamfered(Vector3(0.95, 0.46, RAIL_HOUSING), 0.08, base, ARMOUR, heading)
+	gun.box_chamfered(Vector3(0.7, 0.3, 0.34), 0.05, _at(base, Vector3(0, 0.46, -0.2), heading), VENT, heading)
+	gun.box(Vector3(0.36, 0.05, 0.02), _at(base, Vector3(0, 0.6, -0.029), heading), ION, heading)
+	gun.box_chamfered(Vector3(0.6, 0.06, 0.22), 0.02, _at(base, Vector3(0, 0.46, 0.15), heading), HAZARD_FINE, heading)
+	var length: float = RAIL_LENGTHS[level - 1] if low else RAIL_LENGTH
+	var root := _at(base, Vector3(0, 0.42, -RAIL_BACK), heading)
 	var rail := Vector3(RAIL_WIDE, 0.3, RAIL_WIDE + 0.02) if low else Vector3(0.14, 0.26, 0.16)
 	var across := RAIL_WIDE * 0.5 + RAIL_GAP * 0.5 if low else 0.16
 	if low:
@@ -1508,14 +1531,12 @@ static func build_railgun(p: Parts, level: int) -> void:
 		RAIL_CURRENT, aim)
 	gun.box(Vector3(0.16, 0.18, 0.06), _at(root, Vector3(0, 0.03, length - 0.06), aim), ION_PULSE, aim)
 	gun.socket("muzzle", _at(root, Vector3(0, 0.03, length + 0.02), aim), LowPolyMesh.turn(Vector3.BACK, aim))
-	# The whole assembly pitches about the top of its mount.
-	gun.socket("trunnion", Vector3(0, deck_g.y + RAIL_TRUNNION, 0), Vector3.UP)
-	# Three bold collars along the barrel, wider round the wider barrel to L3.
-	var pitch := (length - 0.75) / 3.0 if low else 0.75
+	# Three bold collars along the barrel ahead of the housing, wider round the wider barrel to L3.
+	var pitch := (length - 1.0) / 3.0
 	var collar := Parts.FILIGREE if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME, Parts.OBSIDIAN)
 	for i: int in 3:
 		gun.box_chamfered(Vector3(0.74, 0.44, 0.16) if low else Vector3(0.6, 0.4, 0.16), 0.03,
-			_at(root, Vector3(0, -0.12 if low else -0.08, 0.75 + pitch * i), aim), collar, aim)
+			_at(root, Vector3(0, -0.12 if low else -0.08, 1.0 + pitch * i), aim), collar, aim)
 	# The banks stand on the drum either side of the mount (one at L1), the rear row on the plinth
 	# behind it from L3, and from L5 a third bank on the plinth's front under the barrel: the charge
 	# runs from the rear row through the banks to the front.
@@ -1540,7 +1561,7 @@ static func build_railgun(p: Parts, level: int) -> void:
 	m.ring(0.855, 0.875, 0.07, 24, Vector3(0, top + 0.03, 0), VEIN_PANEL)
 	m.ring(0.5, 0.84, 0.012, 24, lower, VEIN_PANEL)
 	for side: float in [-1.0, 1.0]:
-		gun.box(Vector3(0.18, 0.02, 0.6), _at(deck_g, Vector3(side * 0.36, 0.46, -0.1), heading), VEIN_PANEL, heading)
+		gun.box(Vector3(0.18, 0.02, RAIL_HOUSING - 0.16), _at(base, Vector3(side * 0.36, 0.46, 0), heading), VEIN_PANEL, heading)
 	for degrees: float in [15.0, 75.0]:
 		m.prism(0.07, 0.07, 0.05, 4, Parts.around(1.0, degrees, top), INLAY.phased(degrees / 90.0), Vector3(90, 90.0 - degrees, 0))
 	if level < 7:

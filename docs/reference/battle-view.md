@@ -430,7 +430,7 @@ direction; `BuildingView` collects them from its model's root and moving parts
 
 - **Aim**: a defence whose `muzzle` socket is on a moving part aims it (`BuildingView.can_aim`):
   the laser turret's head, the missile battery's launcher, the plasma mortar's barrel, the flak
-  cannon's head, the cloaked sentry's lid, the railgun's rail assembly, the ion beam's emitter and
+  cannon's head, the cloaked sentry's lid, the railgun's yoke, the ion beam's emitter and
   the orbital cannon's mount, which carries its gun and its fire-control spire (`art-style.md`,
   **Moving parts**). One whose muzzle is on its body (the
   arc tower, the EMP tower, the gravity well), or with none, never does. Each frame the view turns
@@ -450,9 +450,10 @@ direction; `BuildingView` collects them from its model's root and moving parts
   straight at the unit's drawn middle (`BattleUnits.aim_point`, an aircraft's height and a hovering
   machine's lift in it) from its trunnion (`pitch_origin`), within `PITCH_LIMITS` (degrees over
   level: the laser turret and the cloaked sentry -15 to 45, the flak cannon 0 to 75, the missile
-  battery 0 to 60, the railgun 0 to 20, its mount lifting it clear of its capacitors at every level and
-  its L6 targeting ring hovering clear over its raised rails, the
-  ion beam -15 to 45), at its `AIM_TURN` rate. A lobbing gun elevates by the unit's range instead
+  battery 0 to 60, the railgun -10 to 45, so its rails point at the aircraft it shoots (a body's
+  middle at 4.0 from about two cells out to its 14) while its short housing, pitching between the
+  yoke's cheeks through its middle, clears the mount and the capacitors at every level and heading
+  (`model_clash`'s aim sweep), the ion beam -15 to 45), at its `AIM_TURN` rate. A lobbing gun elevates by the unit's range instead
   (`LOB_ELEVATION`, straight from the elevation at its full range to the one at its foot: the
   orbital cannon 20 to 70 degrees, the plasma mortar 45 to 70; the orbital cannon's far end at 0.7
   of its 50 cells, `LOB_REACH`, since the field's farthest unit is about 34 cells off), at
