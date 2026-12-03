@@ -33,6 +33,8 @@ const HARNESS_TIMEOUT_SECONDS := 300
 ## stopped playback at its next mix step (the Dummy driver mixes in large buffers, about 90 ms) and
 ## AudioServer.update() collects it on a later frame; 0.1 s leaked in rendered runs.
 const SILENCE_SECONDS := 0.3
+## A shot is checked for one colour all over (a frame never drawn) at a grid of this many points.
+const BLANK_PROBES := Vector2i(32, 18)
 ## A strip's frames: each downscaled to STRIP_FRAME, laid left to right STRIP_COLUMNS to a row.
 const STRIP_FRAME := Vector2i(640, 360)
 const STRIP_COLUMNS := 4
@@ -230,6 +232,19 @@ func _past_capture() -> void:
 	await process_frame
 
 
+## Whether `image` is one colour at every point of a BLANK_PROBES grid: a black or blank frame, which
+## a window that never drew leaves.
+func _blank(image: Image) -> bool:
+	var size := image.get_size()
+	var first := image.get_pixel(size.x / (BLANK_PROBES.x * 2), size.y / (BLANK_PROBES.y * 2))
+	for y: int in BLANK_PROBES.y:
+		for x: int in BLANK_PROBES.x:
+			if image.get_pixel((x * 2 + 1) * size.x / (BLANK_PROBES.x * 2),
+					(y * 2 + 1) * size.y / (BLANK_PROBES.y * 2)) != first:
+				return false
+	return true
+
+
 func frames(count: int) -> void:
 	for i: int in maxi(count, 0):
 		await process_frame
@@ -248,6 +263,8 @@ func screenshot(name: String, may_repeat: bool = false) -> void:
 	await process_frame
 	await process_frame
 	var image := root.get_texture().get_image()
+	if _blank(image):
+		check(false, "screenshot %s is not blank (one colour all over, a frame never drawn)" % file_name)
 	var path := out_dir.path_join(file_name)
 	var error := image.save_png(path)
 	if error == OK:
@@ -280,6 +297,7 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 	var sheet: Image = null
 	var previous := PackedByteArray()
 	var identical := 0
+	var blank := 0
 	var gaps := PackedStringArray()
 	var last := 0
 	for i: int in count:
@@ -293,6 +311,8 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 		if crop:
 			frame = frame.get_region(Rect2i(frame.get_size() / 4, frame.get_size() / 2))
 		frame.resize(STRIP_FRAME.x, STRIP_FRAME.y, Image.INTERPOLATE_BILINEAR)
+		if _blank(frame):
+			blank += 1
 		if sheet == null:
 			sheet = Image.create(STRIP_FRAME.x * mini(count, STRIP_COLUMNS), STRIP_FRAME.y * rows, false,
 				frame.get_format())
@@ -302,6 +322,9 @@ func strip(name: String, count: int, step_ms: int, crop: bool = false) -> void:
 		previous = data
 		sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, STRIP_FRAME),
 			Vector2i(i % STRIP_COLUMNS, i / STRIP_COLUMNS) * STRIP_FRAME)
+	if blank > 0:
+		check(false, "strip %s has no blank frame (%d of %d one colour all over)" % [
+			file_name, blank, count])
 	var path := out_dir.path_join(file_name)
 	var error := sheet.save_png(path)
 	if error == OK:
