@@ -149,21 +149,24 @@ const PLINTH_FACES := [0.0, 45.0, 90.0]
 ## The Crown's filigree band round a plinth's foot: tall enough for its pattern to read.
 const PLINTH_FILIGREE := 0.1
 
-## The laser turret to L5: its dome's radius and height, its barrels' radius and length, and
-## their red emitter caps' radius.
+## The laser turret to L5: its dome's radius and height. Its emitters: to L5 fat barrels of
+## LASER_BORE ending in a red lens LASER_LENS round in a collar, one LASER_LENGTHS long by level (a
+## second beside it from L3); from L6 a red shroud of LASER_SHROUDS (width, height, length) by
+## level from L6, its lenses LASER_CLUSTER round in its face, two at L6 and three from L7.
 const LASER_DOME := Vector2(0.68, 0.36)
-const LASER_BORE := 0.09
-const LASER_LENGTH := 0.8
-const LASER_CAP := 0.14
-## Where the laser turret's barrels pitch, in the head's space before its heading: through the
-## lower pair's roots.
-const LASER_TRUNNION := Vector3(0, 0.29, 0.45)
+const LASER_BORE := 0.2
+const LASER_LENGTHS := [0.86, 1.1, 1.1, 1.1, 1.1]
+const LASER_LENS := 0.17
+const LASER_SHROUDS := [Vector3(0.7, 0.4, 0.82), Vector3(0.76, 0.66, 0.9)]
+const LASER_CLUSTER := 0.12
+## Where the laser turret's emitters pitch, in the head's space before its heading: between its
+## trunnion cheeks at the dome's front, to L5 and from L6.
+const LASER_TRUNNION := Vector3(0, 0.42, 0.42)
+const LASER_TRUNNION_HIGH := Vector3(0, 0.44, 0.3)
 ## The laser turret from L6, by level from L6: the plinth's height, and how far the mount lifts
 ## the head above the turret ring.
 const LASER_PLINTHS := [0.5, 0.5, 0.58, 0.58, 0.64]
 const LASER_LIFTS := [0.3, 0.54, 0.62, 0.72, 0.86]
-## The L9 targeting ring's height over the dome's top.
-const LASER_RING_LIFT := 0.45
 ## The missile battery from L6: its tubes' spacing, half the slot between its pods where the radar
 ## mast stands, the trunnion's height over the deck, and by level from L6 the dish's height over
 ## the trunnion.
@@ -333,18 +336,22 @@ const ORBITAL_BEAM := 1.3
 const TOWARD_LENS := Vector3(0.5792, 0.5736, 0.5792)
 
 
-## To L5 a big red dome on a cream drum (gold at L5) heads the turret, its twin barrels long and
-## fat with red emitter caps. From L6 the head rides a mount that lifts it a little more each
-## level, on a taller plinth. L6 (Chrome): chrome plinth, mount, head and barrels, cyan strips along the barrels and cyan
-## capacitor rings round their breeches, the cheeks chrome armour and bigger. L7 a much taller
-## mount with a broad glowing band under the head, and a second pair of barrels over the first on
-## a mantlet. L8 (Obsidian): the plinth, mount and head obsidian, glowing violet vein panels on the
-## plinth's faces the camera sees and veins round the deck, the mount and the head, crystal inlays
-## at the mount's foot, a violet focusing crystal at every muzzle. L9 a targeting ring hovering
-## over the head, turning. L10 (Crown): gold filigree round the plinth and the head, a big gold
-## crown on a stem over the dome, in the targeting ring, holding the antimatter core up. Each
-## barrel's tip is a muzzle socket on the head (muzzle, muzzle_2, and from L7 muzzle_3 and
-## muzzle_4), so in battle the head aims and its shots leave the barrels in turn.
+## The turret is its emitter: a big red dome on a drum heads it at every tier, and a fat barrel
+## (from L6 a red shroud) stands out of a slot in the dome's front between two trunnion cheeks,
+## ending in a big lens glowing laser red in a collar, so it reads as a laser and shows its aim. One
+## bold step a level: L1 one fat barrel on a cream drum; L2 the barrel longer; L3 a second barrel
+## beside it; L4 a sight on a post over the barrels; L5 (Gold) a gold drum and gold lens collars.
+## From L6 the head rides a mount that lifts it a little more each level, on a taller plinth. L6
+## (Chrome): chrome plinth, mount, drum and cheeks, the barrels give way to a red shroud with two
+## lenses in its face, cyan strips along its sides. L7 a much taller mount with a broad glowing band
+## under the head, and a bigger shroud with a cluster of three lenses. L8 (Obsidian): the plinth,
+## mount, drum and cheeks obsidian, glowing violet vein panels on the plinth's faces the camera sees
+## and veins round the deck, the mount and the drum, crystal inlays at the mount's foot. L9 a big
+## capacitor glowing laser red lying across the head's back. L10 (Crown): gold filigree round the
+## plinth and the drum, a big gold crown on a stem over the dome holding the antimatter core up.
+## The dome and the shroud stay red, the lenses laser red, at every tier. Each lens is a muzzle
+## socket on the pitching emitters (muzzle, muzzle_2, muzzle_3), so in battle the head aims and its
+## shots leave the lenses in turn.
 static func build_laser_turret(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.42 if level < 6 else float(LASER_PLINTHS[level - 6])
@@ -381,105 +388,106 @@ static func build_laser_turret(p: Parts, level: int) -> void:
 		_plinth_filigree(m, 1.2)
 		m.ring(0.98, 1.12, 0.02, 8, Vector3(0, top, 0), Parts.FILIGREE, Parts.OCTAGON)
 	var pivot := Vector3(0, foot + lift, 0)
-	# The head is built turned to SCREEN_RIGHT - 25, so the middle of its scan shows the barrels'
+	# The head is built turned to SCREEN_RIGHT - 25, so the middle of its scan shows the emitter's
 	# length.
 	var head := p.moving(pivot, Motion.swing(Vector3.UP, 45.0, 6.0))
 	var heading := Vector3(0, SCREEN_RIGHT - 25.0, 0)
 	var along := Vector3(90, SCREEN_RIGHT - 25.0, 0)
 	var shell := _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
-	# To L5 the head is a big red dome on a cream drum (a gold one at L5), its barrels long and fat
-	# with red emitter caps, so the turret reads red from across the base.
 	var low := level < 6
-	var drum := shell
-	if level == 5:
-		drum = Parts.GOLD_ROUND
-	Parts.drum(head, LASER_DOME.x if low else 0.62, 0.32, 0.05, 20, Vector3.ZERO, drum)
-	if low:
-		head.dome(LASER_DOME.x, LASER_DOME.y, 20, 6, Vector3(0, 0.32, 0), ARMOUR_ROUND)
-	else:
-		head.dome(0.57, 0.3, 20, 6, Vector3(0, 0.32, 0), shell)
-	head.box_chamfered(Vector3(0.72, 0.38, 0.3), 0.06, LowPolyMesh.turn(Vector3(0, 0.1, 0.5), heading), DENSE, heading)
-	var bore := LASER_BORE if low else 0.07 + 0.012 * mini(level, 5)
-	var length := LASER_LENGTH if low else 0.5 + 0.04 * mini(level, 5)
-	var barrel := BARREL if p.tier < Parts.Tier.CHROME else Parts.CHROME_ROUND
-	# The barrels pitch on their own part riding the head, about a trunnion through the lower pair's
-	# roots, so the dome stays level while they dip at a unit close in or rise at a far one.
-	var trunnion := LowPolyMesh.turn(LASER_TRUNNION, heading)
+	var radius := LASER_DOME.x if low else 0.62
+	Parts.drum(head, radius, 0.32, 0.05, 20, Vector3.ZERO, Parts.GOLD_ROUND if level == 5 else shell)
+	# The red dome at every tier: the turret's big red part.
+	head.dome(radius, LASER_DOME.y if low else 0.32, 20, 6, Vector3(0, 0.32, 0), ARMOUR_ROUND)
+	var collar := GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR_ROUND
+	# The emitters pitch on their own part riding the head, about a trunnion between the cheeks at
+	# the dome's front, so the dome stays level while they dip at a unit close in or rise at a far one.
+	var trunnion := LowPolyMesh.turn(LASER_TRUNNION if low else LASER_TRUNNION_HIGH, heading)
 	var guns := p.riding(head, pivot + trunnion, Motion.swing(Vector3.UP, 0.0, 1.0))
 	guns.socket("trunnion", Vector3.ZERO, Vector3.UP)
-	var pairs: Array[Vector3] = [Vector3(0.18, 0.29, 0.5)]
-	if level >= 7:
-		pairs.append(Vector3(0.15, 0.58, 0.5))
-		guns.box_chamfered(Vector3(0.6, 0.2, 0.34), 0.04, LowPolyMesh.turn(Vector3(0, 0.45, 0.46), heading) - trunnion,
-			_by_tier(p.tier, DENSE, Parts.CHROME, Parts.OBSIDIAN), heading)
-	for pair: int in pairs.size():
-		var scale := 1.0 if pair == 0 else 0.85
-		var thick := bore * scale
-		var long := length * (1.0 if pair == 0 else 0.9)
-		# The upper pair is thinner, so it takes fewer sides.
-		var sides := 16 if pair == 0 else 12
-		for k: int in 2:
-			var root := LowPolyMesh.turn(Vector3((2 * k - 1) * pairs[pair].x, pairs[pair].y, pairs[pair].z), heading) - trunnion
-			guns.prism(thick, thick, long, sides, root, barrel, along)
-			if low:
-				# A red emitter cap round the muzzle.
-				guns.tube(thick * 0.5, LASER_CAP, 0.14, sides, _at(root, Vector3(0, long - 0.12, 0), along), ARMOUR_ROUND, along)
-			else:
-				guns.tube(thick * 0.5, thick + 0.035, 0.12, sides, _at(root, Vector3(0, long - 0.1, 0), along),
-					GOLD if p.tier >= Parts.Tier.GOLD else Parts.GUNMETAL, along)
-			# The muzzle sockets, the shots leaving them in turn: the lower pair's, then the upper's. To L5
-			# each sits at its red cap's end.
-			var barrel_index := pair * 2 + k
-			guns.socket("muzzle" if barrel_index == 0 else "muzzle_%d" % (barrel_index + 1),
-				_at(root, Vector3(0, long + (0.02 if low else 0.03), 0), along), LowPolyMesh.turn(Vector3.UP, along))
-			if level < 8:
-				guns.orb(thick * 0.85, sides if pair == 0 else 10, 8 if pair == 0 else 4, _at(root, Vector3(0, long + 0.03, 0), along),
-					LASER_PULSE.phased(0.5 * k))
-			else:
-				# A violet focusing crystal in the muzzle: a long point out, a short one back.
-				guns.cone(thick * 0.8, 0.2 * scale, 8, _at(root, Vector3(0, long + 0.02, 0), along), FOCUS.phased(0.5 * k), along)
-				guns.cone(thick * 0.8, 0.06, 8, _at(root, Vector3(0, long + 0.02, 0), along), FOCUS.phased(0.5 * k),
-					Vector3(-90, along.y, 0))
-			if level >= 6:
-				guns.box(Vector3(0.04, 0.025, long * 0.5), _at(root, Vector3(0, thick - 0.012, long * 0.25), heading), glow,
-					heading)
-				if pair == 0:
-					for ring: float in [0.2, 0.32]:
-						Parts.torus(guns, thick + 0.012, 0.026, 12, 6, _at(root, Vector3(0, ring, 0), along), glow, along)
-	if level >= 2:
-		var cheek := Vector3(0.14, 0.34, 0.62) if level < 6 else Vector3(0.16, 0.44, 0.72)
-		# To L5 the cheeks are cream, so they part from the red dome and deck.
-		var cheek_surf := _by_tier(p.tier, SHELL, Parts.CHROME, Parts.OBSIDIAN)
+	# The lenses' places on the emitters' face, across and up from its axis, and how far out it is.
+	var lenses: Array[Vector2] = []
+	var reach := 0.0
+	var cheek_out := 0.0
+	if low:
+		var length: float = LASER_LENGTHS[level - 1]
+		reach = length - 0.18
+		var across: Array[float] = [0.0]
+		if level >= 3:
+			across = [-0.21, 0.21]
+		for x: float in across:
+			lenses.append(Vector2(x, 0))
+			var root := LowPolyMesh.turn(Vector3(x, 0, -0.18), heading)
+			guns.prism(LASER_BORE * (1.0 if level < 3 else 0.85), LASER_BORE * (1.0 if level < 3 else 0.85), length - 0.12, 16,
+				root, BARREL, along)
+			# A broad band round the barrel's breech, where it leaves the dome.
+			guns.tube(LASER_BORE * 0.6, LASER_BORE + 0.03, 0.12, 16, _at(root, Vector3(0, 0.38, 0), along),
+				shell, along)
+		cheek_out = absf(across[0]) + LASER_BORE + 0.08
+		if level >= 4:
+			# A sight on a post over the barrels, its lens laser red, pitching with them.
+			var sight := LowPolyMesh.turn(Vector3(0, 0.26, 0.08), heading)
+			guns.box_chamfered(Vector3(0.12, 0.14, 0.14), 0.03, sight, Parts.GUNMETAL, heading)
+			guns.box_chamfered(Vector3(0.28, 0.26, 0.62), 0.06, sight + Vector3(0, 0.12, 0), shell, heading)
+			guns.disc(0.1, 16, _at(sight, Vector3(0, 0.25, 0.33), heading), LASER, along)
+	else:
+		var shroud: Vector3 = LASER_SHROUDS[0 if level < 7 else 1]
+		reach = shroud.z * 0.75
+		lenses = [Vector2(-0.17, 0), Vector2(0.17, 0)]
+		if level >= 7:
+			lenses = [Vector2(-0.17, -0.12), Vector2(0.17, -0.12), Vector2(0, 0.17)]
+		# The shroud: a red armoured box from inside the dome out past its front, its face a plate in
+		# the tier's trim holding the lenses.
+		guns.box_chamfered(shroud, 0.07, LowPolyMesh.turn(Vector3(0, -shroud.y * 0.5, reach - shroud.z * 0.5 - 0.06), heading),
+			ARMOUR, heading)
+		guns.box_chamfered(Vector3(shroud.x - 0.08, shroud.y - 0.08, 0.05), 0.02,
+			LowPolyMesh.turn(Vector3(0, -(shroud.y - 0.08) * 0.5, reach - 0.06), heading), shell, heading)
 		for side: float in [-1.0, 1.0]:
-			var out := 0.72 if level < 6 else 0.64
-			head.box_chamfered(cheek, 0.04, LowPolyMesh.turn(Vector3(side * out, 0.04, 0.02), heading), cheek_surf, heading)
-			if level >= 8 and LowPolyMesh.turn(Vector3(side, 0, 0), heading).dot(TOWARD_CAMERA) > 0.2:
-				head.box(Vector3(0.02, cheek.y - 0.14, cheek.z - 0.16),
-					LowPolyMesh.turn(Vector3(side * (out + cheek.x * 0.5 + 0.01), 0.11, 0.02), heading), VEIN_PANEL, heading)
-	if level >= 3:
-		head.box_chamfered(Vector3(0.66, 0.3, 0.34), 0.05, LowPolyMesh.turn(Vector3(0, 0.14, 0.8), heading), VENT, heading)
-		head.box(Vector3(0.42, 0.05, 0.02), LowPolyMesh.turn(Vector3(0, 0.33, 0.655), heading), LASER, heading)
-	if level >= 4:
-		head.box_chamfered(Vector3(0.62, 0.36, 0.34), 0.06, LowPolyMesh.turn(Vector3(0, 0.12, -0.62), heading), DENSE, heading)
-		_lamp_post(head, LowPolyMesh.turn(Vector3(-0.28, 0.5, -0.25), heading), 0.4, LASER_BLINK)
+			# A light strip along each side: cyan, violet from the Obsidian tier.
+			guns.box(Vector3(0.02, 0.06, shroud.z - 0.3),
+				LowPolyMesh.turn(Vector3(side * (shroud.x * 0.5 + 0.005), 0.02, reach - shroud.z * 0.5 - 0.06), heading), glow,
+				heading)
+		cheek_out = shroud.x * 0.5 + 0.08
+	for k: int in lenses.size():
+		var at := LowPolyMesh.turn(Vector3(lenses[k].x, lenses[k].y, reach), heading)
+		var lens := LASER_LENS if low else LASER_CLUSTER
+		# The lens: a collar (gold from the Gold tier) round a red glass lens bulging out of it.
+		guns.tube(lens * 0.85, lens + 0.04, 0.1, 16, at, collar, along)
+		guns.dome(lens, lens * 0.6, 16, 3, _at(at, Vector3(0, 0.06, 0), along), LASER, along)
+		guns.socket("muzzle" if k == 0 else "muzzle_%d" % (k + 1), _at(at, Vector3(0, 0.08 + lens * 0.6, 0), along),
+			LowPolyMesh.turn(Vector3.UP, along))
+	# The trunnion cheeks either side of the emitters, standing on the drum's front, so their pitch
+	# has something to turn in.
+	var cheek_surf := _by_tier(p.tier, SHELL, Parts.CHROME, Parts.OBSIDIAN)
+	var cheek := Vector3(0.12, 0.38 if low else 0.5, 0.4)
+	var centre := LASER_TRUNNION if low else LASER_TRUNNION_HIGH
+	for side: float in [-1.0, 1.0]:
+		var at := LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x * 0.5), centre.y - cheek.y * 0.5, centre.z - 0.04), heading)
+		head.box_chamfered(cheek, 0.04, at, cheek_surf, heading)
+		head.prism(0.11, 0.11, 0.05, 16, LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x), centre.y, centre.z), heading),
+			collar, heading + Vector3(0, 0, -90 * side))
+		if level >= 8 and LowPolyMesh.turn(Vector3(side, 0, 0), heading).dot(TOWARD_CAMERA) > 0.2:
+			head.box(Vector3(0.02, cheek.y - 0.16, cheek.z - 0.16),
+				LowPolyMesh.turn(Vector3(side * (cheek_out + cheek.x + 0.01), centre.y - cheek.y * 0.5 + 0.08, centre.z - 0.04),
+					heading), VEIN_PANEL, heading)
 	if level >= 6:
-		Parts.torus(head, 0.63, 0.035, 24, 10, Vector3(0, 0.27, 0), GOLD)
+		Parts.torus(head, radius + 0.01, 0.035, 24, 10, Vector3(0, 0.27, 0), GOLD)
 	if level >= 8:
-		# Veins round the head's drum and up its dome.
-		head.ring(0.615, 0.64, 0.12, 20, Vector3(0, 0.08, 0), VEIN_PANEL)
-		for degrees: float in [25.0, 115.0, 205.0, 295.0]:
-			Parts.dome_seam(head, 0.57, 0.3, Vector3(0, 0.32, 0), degrees, Parts.CORE_GLOW)
-	if level >= 10:
-		# Filigree round the drum, and a gold crown on a stem over the dome, in the targeting ring,
-		# holding the antimatter core up where it shows.
-		head.ring(0.625, 0.645, 0.1, 20, Vector3(0, 0.2, 0), Parts.FILIGREE)
-		head.prism(0.07, 0.05, 0.4, 12, Vector3(0, 0.56, 0), Parts.GOLD_ROUND)
-		_crown(head, Vector3(0, 0.94, 0), 0.25, 6, 0.18)
-		head.orb(0.19, 16, 6, Vector3(0, 1.08, 0), Parts.CORE_GLOW)
+		# Veins round the head's drum.
+		head.ring(radius - 0.005, radius + 0.02, 0.12, 20, Vector3(0, 0.08, 0), VEIN_PANEL)
 	if level >= 9:
-		var ring_y := pivot.y + 0.62 + LASER_RING_LIFT
-		var ring := p.moving(Vector3(0, ring_y, 0), Motion.spin(Vector3.UP, 0.6))
-		_hover_ring(ring, 0.5, 0.62, p.tier)
+		# A big capacitor glowing laser red lying across the head's back, capped at both ends.
+		var back := LowPolyMesh.turn(Vector3(-0.45, 0.62, -0.48), heading)
+		var across := heading + Vector3(0, 0, -90)
+		head.prism(0.25, 0.25, 0.9, 16, back, LASER, across)
+		for k: int in 2:
+			head.tube(0.18, 0.3, 0.1, 16, _at(back, Vector3(0, -0.02 + 0.84 * k, 0), across), shell, across)
+	if level >= 10:
+		# Filigree round the drum, and a gold crown on a stem over the dome holding the antimatter core up.
+		head.ring(radius + 0.005, radius + 0.025, 0.1, 20, Vector3(0, 0.2, 0), Parts.FILIGREE)
+		head.prism(0.08, 0.06, 0.5, 12, Vector3(0, 0.6, 0), Parts.GOLD_ROUND)
+		_crown(head, Vector3(0, 1.06, 0), 0.27, 6, 0.2)
+		head.orb(0.21, 16, 6, Vector3(0, 1.22, 0), Parts.CORE_GLOW)
 
 
 ## From L6 a chrome radar mast rises through the launcher's centre with a dish turning on top, and

@@ -382,7 +382,7 @@ timed by `BattleUnits.death_seconds`), `hold` (a beam's).
 
 | Type | Attacks with | Impact |
 | --- | --- | --- |
-| laser turret | a thin long red laser from its four barrel tips in turn, a red star flash | red sparks |
+| laser turret | a thin long red laser from its lenses in turn (one to three), a red star flash | red sparks |
 | missile battery | missiles on a lofted arc with a smoke trail, a puff at the tube | a medium blast |
 | plasma mortar | a violet plasma blob on the sim's high arc trailing wisps, a ring flash at the chamber | a violet splash as wide as the splash, wisps |
 | flak cannon | yellow tracers, two a shot | an air burst at the unit |
