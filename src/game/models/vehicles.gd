@@ -140,6 +140,7 @@ static func build_siege_walker(p: Parts) -> void:
 	var m := p.body
 	var tier := p.tier
 	m.box_chamfered(Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), UnitModels.veined(tier))
+	UnitModels.belt(m, Vector3(0.54, 0.36, 0.56), 0.07, Vector3(0, 0.78, 0), tier)
 	var band := ORANGE_FINE if tier <= Parts.Tier.GOLD else UnitModels.trim(tier)
 	m.box_chamfered(Vector3(0.44, 0.13, 0.05), 0.02, Vector3(0, 0.84, 0.27), band)
 	m.box_chamfered(Vector3(0.44, 0.12, 0.18), 0.04, Vector3(0, 1.14, -0.17), UnitModels.veined(tier))
@@ -242,6 +243,7 @@ static func build_hover_tank(p: Parts) -> void:
 	m.rig = Rig.part(Rig.BANK, Vector3(0, TANK_HOVER + 0.14, -0.05))
 	m.box(Vector3(0.7, 0.03, 1.1), Vector3(0, TANK_HOVER - 0.025, -0.05), glow)
 	m.box_chamfered(Vector3(0.8, 0.28, 1.2), 0.08, Vector3(0, TANK_HOVER, -0.05), UnitModels.hull(tier))
+	UnitModels.belt(m, Vector3(0.8, 0.28, 1.2), 0.08, Vector3(0, TANK_HOVER, -0.05), tier)
 	UnitModels.deck(m, Vector3(0.62, 0.012, 1.02), Vector3(0, TANK_HOVER + 0.28, -0.05), tier)
 	for side: float in [1.0, -1.0]:
 		_skirt(m, UnitModels.pivot(Vector3(side * 0.45, TANK_HOVER - 0.025, -0.05), Vector3(0, 0, side * 20.0)), side, tier)
@@ -327,6 +329,7 @@ static func build_titan(p: Parts) -> void:
 	for side: float in [1.0, -1.0]:
 		_titan_leg(m, UnitModels.pivot(Vector3(side * 0.42, 1.2, 0)), side, tier)
 	m.box_chamfered(Vector3(1.04, 0.42, 0.86), 0.09, Vector3(0, 1.3, 0), UnitModels.veined(tier))
+	UnitModels.belt(m, Vector3(1.04, 0.42, 0.86), 0.09, Vector3(0, 1.3, 0), tier)
 	m.box_chamfered(Vector3(1.04, 0.32, 0.36), 0.08, Vector3(0, 1.72, -0.25), ORANGE)
 	m.box_chamfered(Vector3(0.9, 0.05, 0.3), 0.02, Vector3(0, 2.04, -0.25),
 		Parts.HULL_LIGHT if tier == Parts.Tier.BASE else UnitModels.trim(tier))

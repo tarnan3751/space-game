@@ -74,6 +74,11 @@ static var OBSIDIAN_ROUND := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIA
 ## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as grey.
 static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Surf.UNLIT, true)
 
+## The share of a deck plate's width its trim strip takes from Obsidian (deck()), and of a hull's
+## height its belt takes (belt()): the dark tiers' bright faces.
+const DARK_STRIP := 0.8
+const BELT := 0.34
+
 ## How far a pilot's helmet shows over its windscreen's top edge, in helmet radii (seat_under()):
 ## a little over one, so the visor shows whole past the glass in front of it.
 const SEAT_SHOW := 1.25
@@ -192,12 +197,27 @@ static func veined(tier: int, smooth: bool = false) -> Surf:
 ## A machine's deck plate: the one camera-facing top plate every machine carries so that no tier
 ## reads as a dark lump from the camera, as the titan's deck cap does. A thin plate `size` standing
 ## on `pos`, turned `rot`, of the hull to Chrome and the veins from Obsidian (veined()), and from
-## Gold up a strip of the tier's trim down its middle, half its width and 0.9 of its length: gold,
-## the cyan light strip, chrome on the veins, Crown's gold filigree.
+## Gold up a strip of the tier's trim down its middle, 0.9 of its length and half its width (gold,
+## the cyan light strip), from Obsidian DARK_STRIP of it (the violet light strip, Crown's gold
+## filigree), so the dark tiers' biggest top face is mostly bright.
 static func deck(m: LowPolyMesh, size: Vector3, pos: Vector3, tier: int, rot: Vector3 = Vector3.ZERO) -> void:
 	m.box(size, pos, veined(tier), rot)
 	if tier >= Parts.Tier.GOLD:
-		m.box(Vector3(size.x * 0.5, size.y + 0.008, size.z * 0.9), pos, trim(tier), rot)
+		var share := DARK_STRIP if tier >= Parts.Tier.OBSIDIAN else 0.5
+		m.box(Vector3(size.x * share, size.y + 0.008, size.z * 0.9), pos, trim(tier), rot)
+
+
+## A belt of the tier's trim round a machine's chamfered hull `size` standing on `pos` (as
+## LowPolyMesh.box_chamfered places it), turned `rot`, from Gold up: BELT of the hull's height round
+## its middle, standing a hair proud, so the hull's big side faces carry a bright band (gold, the
+## cyan strip, the violet strip, Crown's filigree) and an Obsidian hull is not a dark lump. None at
+## Base, where the cream hull is bright.
+static func belt(m: LowPolyMesh, size: Vector3, chamfer: float, pos: Vector3, tier: int, rot: Vector3 = Vector3.ZERO) -> void:
+	if tier < Parts.Tier.GOLD:
+		return
+	var tall := size.y * BELT
+	m.box_chamfered(Vector3(size.x + 0.012, tall, size.z + 0.012), minf(chamfer, tall * 0.45),
+		pos + LowPolyMesh.turn(Vector3(0, (size.y - tall) * 0.5, 0), rot), trim(tier), rot)
 
 
 ## The trim of `tier` (rims, caps, bands, collars, edges): hull mid at Base, then gold, the cyan
