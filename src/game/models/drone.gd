@@ -13,6 +13,9 @@ extends RefCounted
 ## pulses, the sparks flicker and shake, each on its own phase, and the rotors are hologram discs
 ## whose hazard stripes spin.
 
+## The flying drone's top: army orange on the flat layer, so the player's builder is findable at a
+## glance over a cream building.
+static var TOP := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 ## The eye and the emitter lens.
 static var GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true)
 static var DUCT_BAND := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 3.0, Surf.LIT, true)
@@ -85,17 +88,25 @@ static func build_drone(p: Parts) -> void:
 
 ## A saucer body with a glass canopy and a glowing eye at its front, four ducted rotors on arms
 ## at the diagonals, each duct banded in hazard stripes round a blur disc, and the tool arm, with
-## its centre at `pos`. `parked`: the drone bay's, turned PARKED_YAW and idling (above).
+## its centre at `pos`. Flying, its top is army orange (TOP), its ducts' hazard bands twice as
+## bold and their insides dark under the blur discs, so it reads at the starting zoom. `parked`:
+## the drone bay's, turned PARKED_YAW and idling (above), cream with thin bands, as the bay has it.
 static func add_drone(m: LowPolyMesh, pos: Vector3, parked: bool) -> void:
 	var turn := Vector3(0, PARKED_YAW if parked else 0.0, 0)
 	var hull := PARKED_HULL if parked else Parts.HULL_LIGHT_ROUND
 	var glow := PARKED_GLOW if parked else GLOW
 	var gunmetal := PARKED_GUNMETAL if parked else Parts.GUNMETAL
 	var base := pos + BASE
-	m.lathe(PackedVector2Array([
-		Vector2(0, 0), Vector2(0.1, 0), Vector2(0.2, 0.05), Vector2(0.21, 0.09), Vector2(0.15, 0.14),
-		Vector2(0, 0.15),
-	]), 12, base, hull)
+	if parked:
+		m.lathe(PackedVector2Array([
+			Vector2(0, 0), Vector2(0.1, 0), Vector2(0.2, 0.05), Vector2(0.21, 0.09), Vector2(0.15, 0.14),
+			Vector2(0, 0.15),
+		]), 12, base, hull)
+	else:
+		m.lathe(PackedVector2Array([
+			Vector2(0, 0), Vector2(0.1, 0), Vector2(0.2, 0.05), Vector2(0.21, 0.09),
+		]), 12, base, hull)
+		m.lathe(PackedVector2Array([Vector2(0.21, 0.09), Vector2(0.15, 0.14), Vector2(0, 0.15)]), 12, base, TOP)
 	m.dome(0.09, 0.08, 10, 3, base + Vector3(0, 0.13, 0), PARKED_GLASS if parked else Parts.GLASS)
 	m.box_chamfered(Vector3(0.12, 0.05, 0.05), 0.015, base + LowPolyMesh.turn(Vector3(0, 0.05, 0.19), turn), glow, turn)
 	for k: int in 4:
@@ -104,7 +115,11 @@ static func add_drone(m: LowPolyMesh, pos: Vector3, parked: bool) -> void:
 		m.strut(base + Parts.around(0.15, degrees, 0.07), hub, 0.05, PARKED_ROD if parked else Parts.ROD)
 		m.lathe(PackedVector2Array([Vector2(0.115, 0), Vector2(0.115, 0.06), Vector2(0.08, 0.06)]), 10,
 			hub - Vector3(0, 0.02, 0), PARKED_DUCT if parked else Parts.HULL_MID_ROUND)
-		m.ring(0.112, 0.127, 0.032, 12, hub - Vector3(0, 0.006, 0), PARKED_BAND if parked else DUCT_BAND)
+		if parked:
+			m.ring(0.112, 0.127, 0.032, 12, hub - Vector3(0, 0.006, 0), PARKED_BAND)
+		else:
+			m.ring(0.106, 0.136, 0.04, 12, hub - Vector3(0, 0.01, 0), DUCT_BAND)
+			m.disc(0.08, 10, hub + Vector3(0, 0.004, 0), Parts.HULL_DARK)
 		m.disc(0.085, 10, hub + Vector3(0, 0.02, 0), PARKED_ROTOR if parked else ROTOR.phased(ROTOR_SPEEDS[k]))
 	var knuckle := pos + LowPolyMesh.turn(KNUCKLE, turn)
 	var arm_end := pos + LowPolyMesh.turn(ARM_END, turn)

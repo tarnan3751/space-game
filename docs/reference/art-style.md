@@ -635,7 +635,11 @@ While a building is constructed or upgraded, a builder drone works over it
   so the bay has no hologram surface). A 12-sided saucer on `HULL_LIGHT_ROUND`, a `GLASS` canopy, an `ENERGY` eye
   at its front (+Z), four `ROD` arms on the diagonals to `HULL_MID_ROUND` ducts, each banded in
   hazard stripes round a rotor blur disc (`ROTOR`, a hologram: below), and a gunmetal tool arm
-  under the nose ending in an `ENERGY` emitter lens (`EMITTER`). It is built round its own centre
+  under the nose ending in an `ENERGY` emitter lens (`EMITTER`). Flying (not parked), its
+  saucer's top is army orange on the flat layer (`DroneModels.TOP`), its ducts' hazard bands are
+  twice as bold (0.03 wide, 0.04 tall) and a dark disc closes each duct under its blur disc, so
+  the player's builder is findable at a glance over a cream building; parked, it keeps the cream
+  top and thin bands. It is built round its own centre
   at the bay's size and shown 1.4 times larger (`SCALE`), so it reads at the starting zoom.
   `BuildingModels.create_drone()` builds and caches it like a model: a body, whose rotors are its
   mesh's second surface (**Animation**, **Holograms**), and its outline.
