@@ -169,13 +169,14 @@ const TRAP_POP := 0.15
 const FUNNEL_SECONDS := 0.6
 const FUNNEL_SPIN := 14.0
 const FUNNEL_SINK := 0.2
-## A camera shake's strength (world units) and length for a mega mine.
+## A camera shake's strength (world units) and length for a mega mine and an orbital strike.
 const QUAKE := 0.18
 const QUAKE_SECONDS := 0.45
-## The abilities' tints: the swarm's dome, the EMP's ring, the strike's marker and its blast.
+## The abilities' tints: the swarm's dome, the EMP's ring, the strike's marker (the defence red,
+## lightened, so it stands out on the violet ground) and its blast.
 const SWARM_GLOW := MaterialKit.NANITE_GREEN
 const EMP_RING := MaterialKit.ARC_BLUE
-const STRIKE_MARKER := MaterialKit.DEFENCE
+const STRIKE_MARKER := Color("f0878f")
 const STRIKE_BLAST := Color("ff6a3d")
 const STRIKE_CORE := Color("fff6e0")
 ## A strike's blast lasts this long (the other impacts IMPACT_SECONDS).
@@ -793,6 +794,9 @@ func _read_events() -> void:
 				effects.strike_landed(at, radius, _under_strike(at, radius, true).x, _clock, STRIKE_BLAST_SECONDS, STRIKE_CORE,
 					STRIKE_BLAST)
 				effects.sound(&"strike_land", _clock, 0.03)
+				_quake = QUAKE
+				_quake_from = _clock
+				_quake_until = _clock + QUAKE_SECONDS
 
 
 ## An ability (its place in catalog.ability_types() plus one, `index`) used at the field point

@@ -81,7 +81,7 @@ const FLOATS := 20
 ## The effect lists by their member names in BattleEffects: those holding a `multimesh`, then the
 ## bare MultiMeshes. Debris and the walls' rubble are opaque; the rest blend.
 const LISTS: Array[String] = ["_bolts", "_missiles", "_bombs", "_pulses", "_beams", "_vortices", "_debris",
-	"_domes", "_markers", "_hover_markers", "_sky_bolts", "_fireballs", "_flashes", "_smoke", "_rings",
+	"_domes", "_markers", "_hover_markers", "_sky_bolts", "_fireballs", "_flashes", "_ground_rings", "_rings",
 	"_sparks", "_puffs", "_glows", "_stuns", "_scorches"]
 const BARE: Array[String] = ["_vortex_rings", "_impacts", "_arcs", "_wall_rubble", "_wall_rubble_outline", "_bars",
 	"_shield_domes"]

@@ -48,22 +48,35 @@ const MAX_IMPACTS := 256
 const MAX_ARCS := 96
 const MAX_SCORCH := 64
 const MAX_BARS := 768
-## The abilities' effects at once: swarm domes, strike markers, strike smoke.
+## The abilities' effects at once: swarm domes, strike markers.
 const MAX_ABILITY_EFFECTS := 32
+## Rings on the ground at once (ground_ring): a strike's countdown and the rings sliding down its
+## bolt, and the like.
+const MAX_GROUND_RINGS := 96
 ## Muzzle flashes at once, and how long one lasts.
 const MAX_FLASHES := 128
 const FLASH_SECONDS := 0.06
-## A swarm dome's height for its radius; a strike's: how long its smoke rises from the landing
-## and fades, how long its bolt falls from the sky before it lands (ten ticks), its width, and how
-## far over the target's top its crosshair hovers and how big it is.
+## A swarm dome's height for its radius; a strike's: how long its bolt falls from the sky before it
+## lands (five ticks), its width, how far over the target's top its crosshair hovers and how big it
+## is; its countdown, a ring closing on the marker every STRIKE_COUNT_STEP from STRIKE_COUNT_FROM
+## times its radius; the rings sliding down its bolt as it falls; the white flash of the whole
+## column as it lands, and how wide it is for the strike's radius.
 const DOME_HEIGHT := 0.45
-const SMOKE_SECONDS := 1.1
-const SKY_BOLT_SECONDS := 0.5
-const SKY_BOLT_WIDTH := 0.22
+const SKY_BOLT_SECONDS := 0.25
+const SKY_BOLT_WIDTH := 0.6
 const HOVER_OVER := 0.9
 const HOVER_SIZE := 0.8
-## The fireball's radius as a share of the strike's.
-const FIREBALL_SHARE := 0.75
+const STRIKE_COUNT_STEP := 0.4
+const STRIKE_COUNT_FROM := 0.6
+const STRIKE_SLIDES := 4
+const STRIKE_FLASH_SECONDS := 0.08
+const STRIKE_FLASH_WIDTH := 0.5
+## The fireball's radius as a share of the strike's, and its smoke: puffs over the ground, how long
+## they rise, and the column after them.
+const FIREBALL_SHARE := 1.0
+const STRIKE_SMOKE_PUFFS := 6
+const STRIKE_SMOKE_SECONDS := 1.8
+const STRIKE_SMOKE_COLUMN := 1.5
 ## A bolt's shortest flight.
 const BOLT_MIN_SECONDS := 0.06
 ## A missile's shortest flight and least loft (world units); a bomb's fall (world units a second
@@ -237,7 +250,9 @@ class Timed:
 	## rising its `lift` and swelling as RISING does, its colour's alpha fading by its share of its
 	## life raised to `fade_power` (a smoke puff, on a material that fades by its colour). MARK: on
 	## the ground at its radius, shrinking away over the last MARK_SHRINK of its life (a scorch).
-	enum Mode { GROUND, FACING, FALLING, RISING, POP, FLASH, SWELL, BURST, GLOW, CLOUD, MARK }
+	## RIPPLE: level, from `lift` times its radius more than its radius (less for a negative lift) to
+	## its radius over its life (a ring closing or swelling).
+	enum Mode { GROUND, FACING, FALLING, RISING, POP, FLASH, SWELL, BURST, GLOW, CLOUD, MARK, RIPPLE }
 	var mode: Mode = Mode.GROUND
 	## The camera's plane, for the modes facing it: its right, its up, towards it.
 	var facing := Basis()
@@ -356,6 +371,9 @@ class Timed:
 				Mode.MARK:
 					var left := r * clampf((1.0 - k) / MARK_SHRINK, 0.0, 1.0)
 					basis = Basis.from_scale(Vector3(left, 1.0, left))
+				Mode.RIPPLE:
+					var span := r * (1.0 + lift[i] * (1.0 - k))
+					basis = Basis.from_scale(Vector3(span, 1.0, span))
 			buffer.put(i, basis, origin, tint, Color(0, 0, 0, fade))
 			i += 1
 		multimesh.buffer = buffer.data
@@ -745,15 +763,12 @@ static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HO
 static var ARC := Surf.make(MaterialKit.Layer.GLOW, Color("cfe9ff"), 1.0, Surf.UNLIT | Surf.JITTER | Surf.LIGHTNING)
 static var SCORCH := Surf.make(MaterialKit.Layer.ROCK, Color("2c2838"), 1.0, Surf.LIT, false, false)
 static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
-## The abilities': a white hologram the instance colour tints (the swarm's dome, the strike's
-## crosshair, pulsing), and the strike's grey smoke, rising.
+## The abilities': a white hologram the instance colour tints (the swarm's dome), and the strike's
+## crosshair, an unlit glow the instance colour tints, pulsing.
 static var ABILITY_HOLO := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
-static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO | Surf.PULSE, true)
-static var STRIKE_SMOKE := Surf.make(MaterialKit.Layer.GLOW, Color("c9c2e0"), 1.0, Surf.HOLO, true)
+static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 ## The strike's fireball: an opaque unlit dome the instance colour tints, popping.
 static var FIREBALL := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
-## The strike's bolt from the sky: a bright unlit column the instance colour tints.
-static var SKY_BOLT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
 ## A beam: an unlit glow whose texture flows along it.
 static var BEAM := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.FLOW, true, false)
 ## A debris chunk: lit plate the instance colour tints.
@@ -837,7 +852,9 @@ var _hover_markers: Timed
 var _sky_bolts: Timed
 var _fireballs: Timed
 var _flashes: Timed
-var _smoke: Timed
+## Flat rings on the ground (or level at any height), closing on or swelling to their radius
+## (ground_ring; Timed's RIPPLE).
+var _ground_rings: Timed
 var _rings: Timed
 var _sparks: Timed
 var _puffs: Timed
@@ -997,23 +1014,29 @@ func setup(walls: int, area: AABB) -> void:
 	_hover_markers = Timed.new(_multimesh(marker_mesh, MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
 		Timed.Mode.FACING)
 	_hover_markers.facing = view
-	# The bolt from the sky: a column one unit tall, stretched as it falls.
+	# The bolt from the sky: a white-hot core in a sheath, a column one unit tall and wide, stretched
+	# as it falls.
 	var column := LowPolyMesh.new()
-	column.prism(0.5, 0.5, 1.0, 10, Vector3.ZERO, SKY_BOLT)
-	_sky_bolts = Timed.new(_multimesh(column.to_mesh(), MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
+	column.prism(0.22, 0.22, 1.0, 8, Vector3.ZERO, CORE)
+	column.prism(0.5, 0.5, 1.0, 12, Vector3.ZERO, BOLT_SHEATH)
+	_sky_bolts = Timed.new(_multimesh(_core(column.to_mesh()), MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
 		Timed.Mode.FALLING)
+	# A flat ring of unit radius on the ground, its face up, both faces (RIPPLE).
+	var level_ring := LowPolyMesh.new()
+	for k: int in 40:
+		var a_in := Parts.around(0.9, 9.0 * k, 0.0)
+		var b_in := Parts.around(0.9, 9.0 * (k + 1), 0.0)
+		var a_out := Parts.around(1.0, 9.0 * k, 0.0)
+		var b_out := Parts.around(1.0, 9.0 * (k + 1), 0.0)
+		_both_faces(level_ring, a_in, b_out, a_out)
+		_both_faces(level_ring, a_in, b_in, b_out)
+	_ground_rings = Timed.new(_multimesh(level_ring.to_mesh(), MAX_GROUND_RINGS, area, false), MAX_GROUND_RINGS,
+		Timed.Mode.RIPPLE)
 	# A fireball (a strike's, a blast's): a dome of unit radius, popping.
 	var fireball := LowPolyMesh.new()
 	fireball.dome(1.0, 1.0, 16, 4, Vector3.ZERO, FIREBALL)
 	_fireballs = Timed.new(_multimesh(fireball.to_mesh(), MAX_ABILITY_EFFECTS * 2, area, false),
 		MAX_ABILITY_EFFECTS * 2, Timed.Mode.POP)
-	# A strike's smoke: puffs over the ground, a unit across, scaled to its radius, rising and
-	# swelling from the landing.
-	var smoke := LowPolyMesh.new()
-	for k: int in 5:
-		smoke.orb(0.22 + 0.04 * k, 8, 3, Parts.around(0.25 * (k % 3), 72.0 * k, 0.1 + 0.15 * k), STRIKE_SMOKE)
-	_smoke = Timed.new(_multimesh(smoke.to_mesh(), MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
-		Timed.Mode.RISING)
 	# A muzzle flash: an eight-pointed star of unit radius, flat, its face up (FLASH turns it to the
 	# camera).
 	var star := LowPolyMesh.new()
@@ -1358,29 +1381,61 @@ func swarm(at: Vector3, radius: float, now: float, seconds: float, color: Color)
 ## An orbital strike aimed at `at`, `radius` across, from `now` until it lands `seconds` later,
 ## over a target whose top stands `top` high: a pulsing ring of `color` on the ground at least
 ## `ground` across (wider than the footprint under it), the same crosshair hovering over the top
-## facing the camera, and in the last SKY_BOLT_SECONDS a bright column falling from the sky onto
-## the point.
+## facing the camera, a ring closing on the marker every STRIKE_COUNT_STEP as the countdown, and in
+## the last SKY_BOLT_SECONDS a white-hot bolt falling from the sky onto the point, rings sliding
+## down it.
 func strike_marker(at: Vector3, radius: float, ground: float, top: float, now: float, seconds: float,
 		color: Color) -> void:
-	_markers.add(Vector3(at.x, 0.03, at.z), maxf(radius, ground), now, seconds, color)
+	var r := maxf(radius, ground)
+	_markers.add(Vector3(at.x, 0.03, at.z), r, now, seconds, color)
 	_hover_markers.add(Vector3(at.x, top + HOVER_OVER, at.z), HOVER_SIZE, now, seconds, color)
 	var falls := minf(SKY_BOLT_SECONDS, seconds)
-	_sky_bolts.add(Vector3(at.x, 0.0, at.z), SKY_BOLT_WIDTH, now + seconds - falls, falls, color.lerp(Color.WHITE, 0.55))
+	var lands := now + seconds
+	var k := 0
+	while now + k * STRIKE_COUNT_STEP < lands - falls:
+		ground_ring(Vector3(at.x, 0.04, at.z), r, color, now + k * STRIKE_COUNT_STEP, STRIKE_COUNT_STEP,
+			STRIKE_COUNT_FROM)
+		k += 1
+	var width := SKY_BOLT_WIDTH * shot_scale
+	_sky_bolts.add(Vector3(at.x, 0.0, at.z), width, lands - falls, falls, color.lerp(Color.WHITE, 0.3))
+	for slide: int in STRIKE_SLIDES:
+		var share := (slide + 1.0) / STRIKE_SLIDES
+		ground_ring(Vector3(at.x, maxf(top, SKY * (1.0 - share)), at.z), width * 1.4,
+			color.lerp(Color.WHITE, 0.5), lands - falls * (1.0 - share), falls / STRIKE_SLIDES,
+			-0.5)
 
 
 ## A strike landed at `at`, `radius` across, at `now`, on buildings whose top stands `top` high:
-## its marker, crosshair and bolt end; a white-hot fireball of `core` pops for `seconds` from half
-## that height, so it shows over what it hits, inside a wider ring of `blast` on the ground; pale
-## smoke rises and swells from it for SMOKE_SECONDS and fades.
+## its marker, crosshair, countdown and bolt end; the whole column flashes white from the sky; a
+## white-hot fireball of `core` FIREBALL_SHARE of the radius pops on top of what it hits, cooling to
+## one of `blast_color` inside it as it shrinks, over `seconds`, over a big blast there (its rings, sparks, debris and scorch), inside a wider ring of
+## `blast_color` on the ground and its light; dark smoke billows from the landing and a column
+## rises after it.
 func strike_landed(at: Vector3, radius: float, top: float, now: float, seconds: float, core: Color,
 		blast_color: Color) -> void:
 	_markers.end_at(at, now)
 	_hover_markers.end_at(at, now)
 	_sky_bolts.end_at(at, now)
-	_fireballs.add(Vector3(at.x, top * 0.5, at.z), radius * FIREBALL_SHARE, now, seconds, core)
-	impact(at, radius * 1.6, blast_color, now, seconds)
-	impact(at + Vector3.UP * 0.1, radius * 0.9, blast_color.lerp(core, 0.5), now, seconds * 0.7)
-	_smoke.add(Vector3(at.x, 0.0, at.z), radius * 0.9, now + seconds * 0.3, SMOKE_SECONDS, Color.WHITE)
+	_ground_rings.end_at(at, now)
+	var ground := Vector3(at.x, 0.0, at.z)
+	var roof := Vector3(at.x, top, at.z)
+	_beams.add(Vector3(at.x, SKY, at.z), roof, now, STRIKE_FLASH_SECONDS, radius * STRIKE_FLASH_WIDTH, 2.0, core)
+	_fireballs.add(roof, radius * FIREBALL_SHARE, now, seconds * 0.75, core)
+	_fireballs.add(roof, radius * FIREBALL_SHARE * 0.85, now + seconds * 0.3, seconds * 0.9, blast_color)
+	blast(roof, radius, 2, now, true)
+	impact(ground, radius * 1.6, blast_color, now, seconds)
+	impact(ground + Vector3.UP * 0.1, radius * 0.9, blast_color.lerp(core, 0.5), now, seconds * 0.7)
+	glow(ground, radius * 2.0, blast_color.lerp(core, 0.3), now, seconds)
+	for k: int in STRIKE_SMOKE_PUFFS:
+		puff(ground + Parts.around(radius * 0.55, 360.0 * k / STRIKE_SMOKE_PUFFS, 0.3 + top * 0.6), radius * 0.6,
+			Weapons.SMOKE.lerp(Weapons.DARK_SMOKE, 0.3), now + seconds * 0.45 + 0.05 * k, STRIKE_SMOKE_SECONDS, 2.0)
+	smoke_column(ground, radius * 0.35, now + seconds * 0.5, STRIKE_SMOKE_COLUMN)
+
+
+## A level ring at `at` (on the ground, or at its height) of `color`, from `now` for `seconds`, from
+## `from_share` times `radius` more than its radius (less for a negative share) to its radius.
+func ground_ring(at: Vector3, radius: float, color: Color, now: float, seconds: float, from_share: float) -> void:
+	_ground_rings.add(at, radius, now, seconds, color, from_share)
 
 
 ## A shield generator `id`'s dome, centred on `at`, `radius` across the ground; MAX_SHIELDS at
@@ -1468,7 +1523,7 @@ func draw(now: float) -> void:
 	_flashes.draw(now, 1.0, 0.0)
 	_rings.draw(now, 1.0, 0.0)
 	_sparks.draw(now, 1.0, 0.0)
-	_smoke.draw(now, 1.0, 2.0)
+	_ground_rings.draw(now, 1.0, 0.0)
 	_puffs.draw(now, 1.0, 1.5)
 	_glows.draw(now, 1.0, 0.0)
 	_stuns.draw(now, 1.0, 0.0)
