@@ -270,7 +270,7 @@ const EMP_RISES := [0.45, 0.9, 1.2]
 ## runs, and the spine under them.
 const RAIL_LIFTS_LOW := [0.7, 0.71, 0.72]
 const RAIL_WIDE := 0.2
-const RAIL_GAP := 0.16
+const RAIL_GAP := 0.24
 const RAIL_SPINE := 0.3
 ## The railgun from L4, by level from L4: the plinth's height and how far the mount lifts the gun
 ## over the drum; the capacitor cans' height on the drum, and how far the rear row and the L5
@@ -1463,18 +1463,18 @@ static func build_emp_tower(p: Parts, level: int) -> void:
 ## A mount lifts the gun over its capacitor banks, higher each level, and on it a yoke turns: two
 ## cheeks holding the red housing on a trunnion through its middle, so the rails pitch up at the
 ## aircraft the railgun shoots and the short housing's back clears the mount and the cans at full
-## elevation. To L3 a wide barrel, two cream rails on a gunmetal spine with the strip between them, three gunmetal
-## collars and gold rail ends, and ribbed cream capacitors banded in cyan, a bank at L1, two at
-## L2 and a rear row at L3. L4 (Chrome): chrome plinth, drum, mount, housing and slimmer rails,
-## cyan strips along the rails, taller chrome capacitors and a longer barrel. L5
-## a third bank on the plinth's front under the barrel, a taller mount and a broad band. L6
-## (Obsidian): a taller plinth with glowing violet vein panels on its faces the camera sees, the
-## drum, mount, housing and rails obsidian, veins up the mount, round the drum and across its top,
-## and across the housing's top, crystal inlays on the plinth, the capacitors capped with violet
-## crystals swelling in turn. L7 (Crown): gold
-## filigree round the plinth, the mount and the barrel's collars, the breech the antimatter core
-## glowing light violet in gold rings, and a gold crown on the muzzle. The housing stays red at
-## every tier.
+## elevation. The rails are thick, the cyan slot glowing between them along their whole length (the
+## bore is the bright line), forked past its end into capped tips, with three wide clamps. To L3 a
+## wide barrel of two cream rails on a gunmetal spine, red clamps and gold rail tips, and ribbed
+## cream capacitors banded in cyan, a bank at L1, two at L2 and a rear row at L3. L4 (Chrome):
+## chrome plinth, drum, mount, housing, rails and clamps, cyan strips along the rails, taller
+## chrome capacitors and a longer barrel. L5 a third bank on the plinth's front under the barrel, a
+## taller mount and a broad band. L6 (Obsidian): a taller plinth with glowing violet vein panels on
+## its faces the camera sees, the drum, mount, rails and clamps obsidian, violet strips down the
+## rails, veins up the mount, round the drum and across its top, and across the housing's top,
+## crystal inlays on the plinth, the capacitors' caps blinking violet in turn. L7 (Crown): gold
+## filigree round the plinth and the mount, gold clamps, and the breech the antimatter core glowing
+## light violet in gold rings. The housing stays red at every tier.
 static func build_railgun(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.34 if level < 4 else float(RAIL_PLINTHS[level - 4])
@@ -1524,12 +1524,14 @@ static func build_railgun(p: Parts, level: int) -> void:
 	var base := Vector3(0, RAIL_YOKE - RAIL_TRUNNION, 0)
 	gun.box_chamfered(Vector3(0.95, 0.46, RAIL_HOUSING), 0.08, base, ARMOUR, heading)
 	gun.box_chamfered(Vector3(0.7, 0.3, 0.34), 0.05, _at(base, Vector3(0, 0.46, -0.2), heading), VENT, heading)
-	gun.box(Vector3(0.36, 0.05, 0.02), _at(base, Vector3(0, 0.6, -0.029), heading), ION, heading)
 	gun.box_chamfered(Vector3(0.6, 0.06, 0.22), 0.02, _at(base, Vector3(0, 0.46, 0.15), heading), HAZARD_FINE, heading)
 	var length: float = RAIL_LENGTHS[level - 1] if low else RAIL_LENGTH
 	var root := _at(base, Vector3(0, 0.42, -RAIL_BACK), heading)
-	var rail := Vector3(RAIL_WIDE, 0.3, RAIL_WIDE + 0.02) if low else Vector3(0.14, 0.26, 0.16)
-	var across := RAIL_WIDE * 0.5 + RAIL_GAP * 0.5 if low else 0.16
+	# Two thick rails with the cyan slot glowing between them along their whole length, so the bore is
+	# the bright line, standing past the slot's end as a fork with capped tips.
+	var rail := Vector3(RAIL_WIDE, 0.3, RAIL_WIDE + 0.02) if low else Vector3(0.16, 0.3, 0.18)
+	var across := RAIL_WIDE * 0.5 + RAIL_GAP * 0.5 if low else 0.17
+	var gap := RAIL_GAP if low else 0.18
 	if low:
 		# The spine the two rails stand on, so they read as one barrel.
 		gun.box_chamfered(Vector3(RAIL_SPINE, RAIL_SPINE, length - 0.1), 0.04, _at(root, Vector3(0, -0.1, length * 0.5 - 0.05), aim),
@@ -1542,17 +1544,18 @@ static func build_railgun(p: Parts, level: int) -> void:
 			GOLD if p.tier >= Parts.Tier.GOLD else ARMOUR, aim)
 		if level >= 4:
 			# A light strip down the rail's outer face.
-			gun.box(Vector3(0.02, 0.08, length - 0.6), _at(root, Vector3(side * 0.24, 0.1, length * 0.5), aim), glow, aim)
-	gun.box(Vector3(RAIL_GAP if low else 0.14, 0.08, length - 0.5), _at(root, Vector3(0, 0.14 if low else 0.08, length * 0.5 + 0.15), aim),
-		RAIL_CURRENT, aim)
-	gun.box(Vector3(0.16, 0.18, 0.06), _at(root, Vector3(0, 0.03, length - 0.06), aim), ION_PULSE, aim)
-	gun.socket("muzzle", _at(root, Vector3(0, 0.03, length + 0.02), aim), LowPolyMesh.turn(Vector3.BACK, aim))
-	# Three bold collars along the barrel ahead of the housing, wider round the wider barrel to L3.
-	var pitch := (length - 1.0) / 3.0
-	var collar := Parts.FILIGREE if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME, Parts.OBSIDIAN)
+			gun.box(Vector3(0.02, 0.08, length - 0.6), _at(root, Vector3(side * (across + rail.x * 0.5 + 0.005), 0.1, length * 0.5), aim),
+				glow, aim)
+	gun.box(Vector3(gap, 0.2, length - 0.4), _at(root, Vector3(0, 0.06, length * 0.5 - 0.1), aim), RAIL_CURRENT, aim)
+	gun.box(Vector3(gap, 0.22, 0.06), _at(root, Vector3(0, 0.05, length - 0.15), aim), ION_PULSE, aim)
+	gun.socket("muzzle", _at(root, Vector3(0, 0.15, length + 0.02), aim), LowPolyMesh.turn(Vector3.BACK, aim))
+	# Three wide clamps along the barrel ahead of the housing, in defence red to L3 so pale rails
+	# and dark clamps never read as a ladder, the tier's plate above, gold at the Crown.
+	var pitch := (length - 1.3) / 2.0
+	var collar := GOLD if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, ARMOUR, Parts.CHROME, Parts.OBSIDIAN)
 	for i: int in 3:
-		gun.box_chamfered(Vector3(0.74, 0.44, 0.16) if low else Vector3(0.6, 0.4, 0.16), 0.03,
-			_at(root, Vector3(0, -0.12 if low else -0.08, 1.0 + pitch * i), aim), collar, aim)
+		gun.box_chamfered(Vector3(0.74, 0.44, 0.24) if low else Vector3(0.66, 0.42, 0.24), 0.04,
+			_at(root, Vector3(0, -0.12 if low else -0.06, 1.0 + pitch * i), aim), collar, aim)
 	# The banks stand on the drum either side of the mount (one at L1), the rear row on the plinth
 	# behind it from L3, and from L5 a third bank on the plinth's front under the barrel: the charge
 	# runs from the rear row through the banks to the front.
@@ -1585,13 +1588,12 @@ static func build_railgun(p: Parts, level: int) -> void:
 	_plinth_filigree(m, 1.2)
 	m.ring(0.37, 0.39, 0.1, 24, foot + Vector3(0, 0.24, 0), Parts.FILIGREE)
 	# The breech: the antimatter core glowing light violet behind the rails, in gold rings, where the
-	# camera sees it; a gold crown on the muzzle.
+	# camera sees it.
 	var breech := _at(root, Vector3(0, 0.13, -0.3), aim)
 	gun.prism(0.22, 0.22, 0.3, 20, breech, BRIGHT_CORE, along)
 	gun.dome(0.22, 0.12, 20, 3, breech, BRIGHT_CORE, aim + Vector3(-90, 0, 0))
 	for k: int in 2:
 		Parts.torus(gun, 0.22, 0.035, 20, 8, _at(breech, Vector3(0, 0, 0.27 * k), aim), Parts.GOLD_ROUND, along)
-	_crown(gun, _at(root, Vector3(0, 0.26, length - 0.1), aim), 0.2, 5, 0.18)
 
 
 ## A big crystal lens in a fat housing banded in red (gold at the Gold tier) on a tripod of
@@ -1974,8 +1976,8 @@ static func _capacitor(m: LowPolyMesh, pos: Vector3, height: float, top: bool, b
 ## A capacitor can of the railgun standing on `pos`, `height` tall and 12 sides round (small, and
 ## up to twelve of them): ribbed cream (chrome from the Chrome tier, obsidian from the Obsidian
 ## tier) banded in
-## the tier's glow, its cap lit at step `step` of the six-step charging sequence: a cyan lamp
-## blinking, a violet crystal swelling from the Obsidian tier.
+## the tier's glow, its cap lit at step `step` of the six-step charging sequence: a lamp blinking,
+## cyan, violet from the Obsidian tier.
 static func _rail_cell(m: LowPolyMesh, pos: Vector3, height: float, step: int, tier: int) -> void:
 	Parts.drum(m, 0.12, height, 0.03, 12, pos, _by_tier(tier, RIBBED_LIGHT, CHROME_RIBBED, OBSIDIAN_RIBBED))
 	# The cell fills the ring: no camera sees its inner wall (LowPolyMesh.inner_unseen).
@@ -1984,10 +1986,8 @@ static func _rail_cell(m: LowPolyMesh, pos: Vector3, height: float, step: int, t
 		Parts.CORE_GLOW if tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP)
 	m.inner_unseen = false
 	var phase := Parts.chase(step, 6)
-	if tier < Parts.Tier.OBSIDIAN:
-		Parts.drum(m, 0.075, 0.07, 0.02, 12, pos + Vector3(0, height, 0), ION_BLINK.phased(phase))
-	else:
-		m.cone(0.08, 0.2, 8, pos + Vector3(0, height, 0), FOCUS.phased(phase))
+	Parts.drum(m, 0.075, 0.07, 0.02, 12, pos + Vector3(0, height, 0),
+		(CORE_BLINK if tier >= Parts.Tier.OBSIDIAN else ION_BLINK).phased(phase))
 
 ## A hovering ring centred on `at` (its part's pivot by default) and turned by `rot` so it rings a
 ## beam (the ion beam's focus ring from L5):
