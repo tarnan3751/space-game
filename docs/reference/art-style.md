@@ -559,6 +559,7 @@ job; a helper is added, never renamed, and removed only once no model calls it.
 | `dome_seam(m, radius, height, pos, degrees, surf)` | a seam up a dome of `radius` and `height` standing on `pos`, at `degrees` round it: a chain of thin struts just proud of the surface, from its foot to within 0.15 of the axis |
 | `on_sphere(radius, at)` | the point `radius` from a sphere's centre at `around()` angle `at.x` and elevation `at.y` (degrees) |
 | `chase(k, count)` | the BLINK phase of lamp `k` of `count` lit in turn, lamp 0 first: a chase |
+| `spin_marks(m, centre, radius, size, surf)`, `SPIN_MARKS` | three studs of `size` round a circle of `radius` about `centre` on a part that spins about +Y, at 0, 105 and 225 degrees (`SPIN_MARKS`): no turn maps them onto themselves, so the spin shows (**Moving parts**) |
 | `spark(tint)`, `current(tint, phase)` | new surfaces: a crackling arc's (unlit glow, FLICKER and JITTER at the LIGHTNING rates, so never inked) and a current's (the pipe layer's bands, unlit, FLOW at `phase`: above 0.5 towards a pipe's far end) |
 | `arc(m, from, to, segments, kink, surf)` | a crackling bolt on a `spark` surface, tapering from `ARC_RADIUS` (0.05) at `from` to `ARC_TIP_RADIUS` (0.022) at `to` as the camera sees it (0.1 across at the root: about 3 px at the start zoom): `segments` straight runs, the corners between them kinked `kink` times `ARC_KINK` (1.5) to either side in turn, so JITTER has corners to shake, drawn as two flat ribbons crossed along it (`LowPolyMesh.ribbon`), each turned 45 degrees from facing the camera's fixed angle, so the camera, or a quarter turn round, sees its whole width; the toon shader whitens each across to a white-hot core (LIGHTNING). Four triangles a run (the three-sided tubes it was made of took six); give each arc its own phase |
 | `puffs(m, mouth, phase, count = 4, sides = 8, rings = 3, surface = SMOKE)`, `SMOKE` | rising smoke over a stack's `mouth`: `count` orbs of `sides` and `rings`, radii 0.07 up by 0.017 a puff, all starting 0.08 above the mouth on `surface` with RISE and SWELL added and their normals pointed out from their centres (`LowPolyMesh.round_normals`), phased `phase + k / count`, so the column is always full and each puff climbs 0.7, swells, drifts its own way (the column fans out at the top) and fades before it starts again (**Surface effects**). `SMOKE` is HOLO, RISE and SWELL, `HULL_LIGHT` a third of the way to white, so it parts from the violet ground; another `surface` should be a hologram too, or the restart shows |
@@ -1124,6 +1125,12 @@ Crown, the fourth a robot tailored to the building where its story has one
 | `Motion.spin(axis, rate)` | continuous rotation about `axis` through the pivot, `rate` radians a second |
 | `Motion.swing(axis, amplitude, period, phase = 0.0, ease = SMOOTH)` | rotation about `axis` between -`amplitude` and +`amplitude` degrees |
 | `Motion.slide(axis, amplitude, period, phase = 0.0, ease = SMOOTH)` | translation along `axis` between -`amplitude` and +`amplitude` units |
+
+**A spin must show.** A part that turns with nothing to break its symmetry (a plain hover ring, a
+six-spoked wheel, four sights evenly round a ring) looks still as it spins, or strobes against the
+frame rate: give it a mark no turn maps onto itself, a saturated accent off its own colour
+(`Parts.spin_marks`, three studs unevenly apart), or a SWING with an ease instead of the spin (a
+lock wheel's quarter turn, snap and hold).
 
 A swing or a slide follows a wave from -1 to 1 over each `period` seconds, offset by `phase`
 (0 to 1), shaped by its ease (`Motion.Ease`, the `easing` field): `LINEAR` a triangle wave,

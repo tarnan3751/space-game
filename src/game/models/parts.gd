@@ -374,6 +374,21 @@ static func current(tint: Color, phase: float) -> Surf:
 	return Surf.make(MaterialKit.Layer.PIPE, tint, 3.0, Surf.UNLIT | Surf.FLOW, true, true, phase)
 
 
+## Where spin_marks() sets its studs round a ring, in degrees: three, unevenly apart, so the ring
+## has no turn that maps it onto itself and every spin shows.
+const SPIN_MARKS: Array[float] = [0.0, 105.0, 225.0]
+
+
+## Marks on a part that spins about +Y (`centre` on its axis, in its own space): a stud of `size`
+## at each of SPIN_MARKS round a circle of `radius` at the centre's height, on `surface` (a
+## saturated accent, not the ring's own colour). A plain or evenly studded ring (six spokes, four
+## sights) looks still as it turns, or strobes; these make its turn read
+## (docs/reference/art-style.md, **Moving parts**).
+static func spin_marks(m: LowPolyMesh, centre: Vector3, radius: float, size: float, surface: Surf) -> void:
+	for degrees: float in SPIN_MARKS:
+		m.box(Vector3(size, size * 0.7, size), centre + around(radius, degrees, 0.0), surface, Vector3(0, -degrees, 0))
+
+
 ## The BLINK phase of lamp `k` of `count` lit in turn, lamp 0 first: a chase.
 static func chase(k: int, count: int) -> float:
 	return fposmod(-float(k) / count, 1.0)
