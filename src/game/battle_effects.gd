@@ -171,6 +171,35 @@ const MAX_SHIELDS := 16
 ## A sound dated less than this far ahead (seconds of real time) plays at once rather than
 ## scheduled: under a frame.
 const SOUND_LATE := 0.01
+## The hot cores of the shots (a bolt's, a beam's, the strike's bolt): unlit, the instance colour
+## washed `white` of the way to white, so a shot is white-hot whatever its tint and keeps its colour
+## in the hologram sheath round it, and faded by the colour's alpha. A beam's (`flow` above 0)
+## carries two bright slugs travelling from its start (z 0) to its end (z 1) `flow` times a second.
+const CORE_SHADER := """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_opaque, cull_back;
+global uniform float anim_time;
+uniform float white = 0.75;
+uniform float flow = 0.0;
+varying float along;
+void vertex() {
+	along = VERTEX.z;
+}
+void fragment() {
+	float slug = 0.0;
+	if (flow > 0.0) {
+		slug = smoothstep(0.7, 1.0, sin(6.2832 * (2.0 * along - anim_time * flow)));
+	}
+	ALBEDO = mix(COLOR.rgb, vec3(1.0), white) * (1.0 + 0.45 * slug);
+	ALPHA = COLOR.a;
+}
+"""
+## A shot's width and length grow with the camera's size, so a shot holds a readable size on the
+## screen as the camera pulls out: times 1 at the closest zoom (SHOT_ZOOM_FROM) and SHOT_GROWTH more
+## a unit of camera size, at most SHOT_SCALE_MAX (about the play camera's 24 and out); a bolt's length
+## grows by the square root of it.
+const SHOT_ZOOM_FROM := 10.0
+const SHOT_GROWTH := 0.08
+const SHOT_SCALE_MAX := 2.1
 
 ## Called with (building id, unit id) when a bolt aimed at either arrives.
 var arrived: Callable
@@ -185,6 +214,8 @@ var speed: int = 1
 ## Harness hooks, read by no game code: projectiles started so far, and where the last one started
 ## and its colour (the rig scenario's checks).
 var bolts_fired: int = 0
+## How much the shots grow for the camera's size now (set_zoom).
+var shot_scale: float = 1.0
 var last_bolt_from := Vector3.ZERO
 var last_bolt_color := Color.WHITE
 
@@ -706,6 +737,8 @@ class Debris:
 
 
 static var BOLT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
+## A shot's white-hot core: drawn by CORE_SHADER (_core), its phase 1 so its vertex alpha is whole.
+static var CORE := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false, 1.0)
 ## A bolt's soft edge: a hologram sheath round its bright core.
 static var BOLT_SHEATH := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
@@ -832,11 +865,12 @@ var _shields_moving := false
 ## Call once, before adding to the tree. `walls` is how many walls could fall, `area` the field's
 ## AABB (every instance stays in it).
 func setup(walls: int, area: AABB) -> void:
-	# A bolt: a bright core in a soft sheath, a unit across, stretched along its flight.
+	# A bolt: a white-hot core in a soft sheath of its colour, a unit across, stretched along its
+	# flight.
 	var bolt_mesh := LowPolyMesh.new()
-	bolt_mesh.orb(0.28, 8, 4, Vector3.ZERO, BOLT)
+	bolt_mesh.orb(0.3, 8, 4, Vector3.ZERO, CORE)
 	bolt_mesh.orb(0.5, 8, 4, Vector3.ZERO, BOLT_SHEATH)
-	_bolts = Flights.new(_multimesh(bolt_mesh.to_mesh(), MAX_BOLTS, area, false), MAX_BOLTS)
+	_bolts = Flights.new(_multimesh(_core(bolt_mesh.to_mesh()), MAX_BOLTS, area, false), MAX_BOLTS)
 
 	# A missile along +Z, its nose forward: a white hull, a red nose, four gunmetal fins at the
 	# tail and an orange flame behind with a hot core.
@@ -1400,6 +1434,11 @@ func sound(key: StringName, at: float, pitch_jitter: float = 0.06, volume_db: fl
 
 # --- Drawing ---------------------------------------------------------------------
 
+## The camera's size now (BattleView, each frame): the shots' growth for it (shot_scale).
+func set_zoom(size: float) -> void:
+	shot_scale = clampf(1.0 + (size - SHOT_ZOOM_FROM) * SHOT_GROWTH, 1.0, SHOT_SCALE_MAX)
+
+
 ## Draws everything at `now`, the battle's clock, and drops what has ended.
 func draw(now: float) -> void:
 	var profiled := Profile.enabled
@@ -1670,8 +1709,11 @@ func _draw_flights(list: Flights, now: float) -> void:
 		var heading := list.heading(i, t)
 		var forward := heading.normalized() if heading.length_squared() > 0.000001 else Vector3.FORWARD
 		var across := list.width[i] * ((0.4 + 1.4 * t) if list.grows else 1.0)
-		list.buffer.put(i, along(forward, across, list.length[i] if not list.grows else across), at, list.color[i],
-			Color(0, 0, 0, 0))
+		var length := list.length[i] if not list.grows else across
+		if list == _bolts:
+			across *= shot_scale
+			length *= sqrt(shot_scale)
+		list.buffer.put(i, along(forward, across, length), at, list.color[i], Color(0, 0, 0, 0))
 		var weapon := list.weapon[i]
 		if weapon.trail != Weapons.Trail.NONE and now >= list.trail_at[i]:
 			list.trail_at[i] = maxf(list.trail_at[i] + TRAIL_STEP, now)
@@ -1738,6 +1780,20 @@ func _draw_arcs(now: float) -> void:
 		_arc_buffer.put(k, Basis(side * w, side.cross(forward) * w, along_arc), from, ARC_TINT, Color(0, 0, 0, 0))
 	_arcs.buffer = _arc_buffer.data
 	_arcs.visible_instance_count = _arc_count
+
+
+## `mesh` (a LowPolyMesh's, its CORE parts its opaque surface) with that surface drawn by
+## CORE_SHADER, its slugs travelling `flow` times a second (0 for none).
+static func _core(mesh: ArrayMesh, flow: float = 0.0) -> ArrayMesh:
+	var shader := Shader.new()
+	shader.code = CORE_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("flow", flow)
+	for surface: int in mesh.get_surface_count():
+		if mesh.surface_get_material(surface) == MaterialKit.toon():
+			mesh.surface_set_material(surface, material)
+	return mesh
 
 
 ## The triangle (a, b, c) of the unlit glow, facing both ways.

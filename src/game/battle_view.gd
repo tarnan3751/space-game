@@ -494,6 +494,7 @@ func _process(delta: float) -> void:
 	_clock += shown
 	effects.clock = _clock
 	effects.speed = speed
+	effects.set_zoom(camera.size)
 	if not sim.is_over():
 		_accumulator += shown
 		var steps := 0

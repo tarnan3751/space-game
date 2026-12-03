@@ -287,7 +287,13 @@ flickers or fades and once more after:
 
 The primitives (`BattleEffects`), none with a shadow or an outline:
 
-- **Bolts** (`MAX_BOLTS` 384): a bright unlit core in a soft hologram sheath, a unit across,
+- **The shots' cores and their growth**: a bolt's core is drawn by `CORE_SHADER`, unlit, the
+  instance colour washed three quarters of the way to white, so a shot is white-hot whatever its
+  tint and keeps its colour in its hologram sheath. Bolts grow with the camera's size (`set_zoom`,
+  from `BattleView` each frame): `shot_scale` is 1 at size `SHOT_ZOOM_FROM` (10) and `SHOT_GROWTH`
+  (0.08) more a unit of size, at most `SHOT_SCALE_MAX` (2.1, about the play camera's 24 and out),
+  across, and its square root along, so a shot keeps a size on the screen as the camera pulls out.
+- **Bolts** (`MAX_BOLTS` 384): a white-hot core in a soft hologram sheath, a unit across,
   stretched to the record's width and length along its flight, tinted per instance; straight at
   the record's speed, or on an arc (its peak the record's `arc` times the distance) over a flight
   the record's speed or the sim times. Lasers, rifle and carbine bolts, tracers, plasma, the
