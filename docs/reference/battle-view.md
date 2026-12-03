@@ -356,9 +356,16 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   alpha, rising as they swell and fade: trails, dust, an air burst's dark puffs, smoke columns,
   wreck smoke.
 - **Blasts** (`blast`, small, medium, big): a star flash and a white-hot opaque fireball popping
-  (`Timed`'s POP, near full size a third of the way in), the orange one inside it showing as it
-  shrinks, an orange ring on the ground and sparks; from medium smoke; a big one a second ring,
-  debris and a scorch. An **air burst**: two flashes, a small fireball, sparks and dark puffs
+  (`Timed`'s POP, near full size a third of the way in), the one of the weapon's colour inside it
+  showing as it shrinks, a ring of that colour on the ground and sparks; from medium smoke; a big
+  one a second ring, debris and a scorch. A fireball is a comic burst, not a smooth dome: a low dome
+  with `BURST_LOBES` (7) blunt lobes of two reaches round it and one on top, in an ink shell
+  `BURST_INK` (0.07) of its size larger and wound the other way on an unshaded ink material (the
+  inverted hull, `_inked`), so it has an outline as the models do; the shell is one more draw while
+  any fireball shows. Each weapon's blast is its own (its record's `blast`, `blast_height`,
+  `debris`): the mines' and the breacher's hazard yellow and squat, the missile's tall with two
+  chunks, the bomber's tall with three, the titan's deep orange with two, the gunship's
+  yellow-orange and small, the rest the orange; a wreck's, a crash's and the strike's their own. An **air burst**: two flashes, a small fireball, sparks and dark puffs
   hanging where it went off.
 - **Glow decals** (128): the fake light under a flash or a blast, an additive unshaded disc on the
   ground fading from the middle out by its vertex colours, its colour fading over its life; there
@@ -395,7 +402,9 @@ drawn for one hit of the sim; only the first tells its target), `trail` (none, s
 ring, blast small, medium or big, air burst, splash, burn, EMP) and `impact_size`, `light` (the
 glow decal's radius), `recoil` (how far an aiming defence's head kicks back on a shot, world units:
 the one source of the kick, **Aim and muzzles**; a unit's kick is its rig's), `death` (none, wreck, crash, blast,
-timed by `BattleUnits.death_seconds`), `hold` (a beam's).
+timed by `BattleUnits.death_seconds`), `hold` (a beam's), and a blast's own look (`blast`, the
+colour its fireball cools to and its rings and chunks take; `blast_height`, how tall its fireballs
+stand for their width; `debris`, chunks it throws in that colour).
 
 | Type | Attacks with | Impact |
 | --- | --- | --- |

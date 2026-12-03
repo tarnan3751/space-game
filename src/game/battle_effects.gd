@@ -109,9 +109,12 @@ const STREAK_RING_GAP := 0.04
 const STREAK_RING_SIZE := 2.2
 const STREAK_RING_SECONDS := 0.16
 const RING_SECONDS := 0.22
-const SPARK_SECONDS := 0.16
+const SPARK_SECONDS := 0.22
 const GLOW_SECONDS := 0.28
 const BLAST_SECONDS: Array[float] = [0.3, 0.36, 0.48]
+## A fireball's lobes round its dome, and how far its ink shell stands out (a share of its size).
+const BURST_LOBES := 7
+const BURST_INK := 0.07
 const DEBRIS_SECONDS := 2.2
 const DEBRIS_GRAVITY := 12.0
 ## How far short of the point it was aimed at a shot's impact lands at least (world units).
@@ -304,8 +307,8 @@ class Timed:
 	## face the camera (FACING: a flat mesh stood up in the view's plane), a column falling from
 	## SKY onto its point over its life (FALLING: the mesh one unit tall, its radius the
 	## column's width), or rising its `lift` and swelling from its point (RISING).
-	## POP: swells to its radius and back to nothing over its life (an opaque flash, which
-	## cannot fade). FLASH: faces the camera as FACING does, at its radius at once, shrinking to
+	## POP: swells to its radius and back to nothing over its life, `lift` times as tall (an opaque
+	## flash, which cannot fade). FLASH: faces the camera as FACING does, at its radius at once, shrinking to
 	## nothing over its life (a muzzle flash, which shows on the frame it is fired). SWELL: faces
 	## the camera, growing to its radius (a ring flash). BURST: faces the camera, flying out past
 	## its radius and gone by the end (sparks). GLOW: on the ground at its radius, its colour
@@ -425,7 +428,7 @@ class Timed:
 					origin = at[i] + Vector3.UP * (SKY - length)
 				Mode.POP:
 					var pop := r * sin(PI * pow(k, POP_EASE))
-					basis = Basis.from_scale(Vector3(pop, pop * height, pop))
+					basis = Basis.from_scale(Vector3(pop, pop * height * lift[i], pop))
 				Mode.RISING:
 					var grow := r * (0.6 + 0.8 * k)
 					basis = Basis.from_scale(Vector3(grow, grow, grow))
@@ -844,8 +847,9 @@ static var SCORCH := Surf.make(MaterialKit.Layer.ROCK, Color("2c2838"), 1.0, Sur
 static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
 ## The strike's crosshair: an unlit glow the instance colour tints, pulsing.
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
-## The strike's fireball: an opaque unlit dome the instance colour tints, popping.
-static var FIREBALL := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT, true, false)
+## The fireball (a blast's, the strike's): an opaque unlit burst the instance colour tints, popping,
+## on the kit's flat layer so no texture bands show across it.
+static var FIREBALL := Surf.make(MaterialKit.Layer.FLAT, Color.WHITE, 1.0, Surf.UNLIT, true, false)
 ## A debris chunk: lit plate the instance colour tints.
 static var CHUNK := Surf.make(MaterialKit.Layer.PLATE, Color.WHITE, 1.0, Surf.LIT, false, false)
 ## The missile's: its hull, nose, fins and flame; the bomb's casing and fins.
@@ -1139,10 +1143,17 @@ func setup(walls: int, area: AABB) -> void:
 		_both_faces(level_ring, a_in, b_in, b_out)
 	_ground_rings = Timed.new(_multimesh(level_ring.to_mesh(), MAX_GROUND_RINGS, area, false), MAX_GROUND_RINGS,
 		Timed.Mode.RIPPLE)
-	# A fireball (a strike's, a blast's): a dome of unit radius, popping.
+	# A fireball (a strike's, a blast's): a comic burst of unit radius, popping: a low dome with
+	# blunt lobes of two reaches round it and one on top, in an ink shell.
 	var fireball := LowPolyMesh.new()
-	fireball.dome(1.0, 1.0, 16, 4, Vector3.ZERO, FIREBALL)
-	_fireballs = Timed.new(_multimesh(fireball.to_mesh(), MAX_ABILITY_EFFECTS * 2, area, false),
+	fireball.dome(0.82, 0.8, 14, 3, Vector3.ZERO, FIREBALL)
+	for k: int in BURST_LOBES:
+		var lean := 30.0 if k % 2 == 0 else 58.0
+		var out := Vector3(sin(deg_to_rad(lean)) * cos(TAU * k / BURST_LOBES), cos(deg_to_rad(lean)),
+			sin(deg_to_rad(lean)) * sin(TAU * k / BURST_LOBES))
+		fireball.cone(0.3, 0.42 if k % 2 == 0 else 0.3, 6, out * 0.62, FIREBALL, Parts.facing(out))
+	fireball.cone(0.3, 0.38, 6, Vector3(0, 0.7, 0), FIREBALL)
+	_fireballs = Timed.new(_multimesh(_inked(fireball.to_mesh(), BURST_INK), MAX_ABILITY_EFFECTS * 2, area, false),
 		MAX_ABILITY_EFFECTS * 2, Timed.Mode.POP)
 	# A muzzle flash: an eight-pointed star of unit radius, flat, its face up (FLASH turns it to the
 	# camera).
@@ -1277,11 +1288,11 @@ func land(weapon: Weapons.Weapon, at: Vector3, size: float, now: float) -> void:
 			ring_flash(at, r * 0.9, c.lerp(Color.WHITE, 0.4), now)
 			sparks(at, r, c.lerp(Color.WHITE, 0.5), now)
 		Weapons.Impact.BLAST_S:
-			blast(at, r, 0, now)
+			blast(at, r, 0, now, false, weapon.blast, weapon.blast_height, weapon.debris)
 		Weapons.Impact.BLAST_M:
-			blast(at, r, 1, now)
+			blast(at, r, 1, now, false, weapon.blast, weapon.blast_height, weapon.debris)
 		Weapons.Impact.BLAST_L:
-			blast(at, r, 2, now)
+			blast(at, r, 2, now, false, weapon.blast, weapon.blast_height, weapon.debris)
 		Weapons.Impact.AIR_BURST:
 			air_burst(at, r, c, now)
 		Weapons.Impact.SPLASH:
@@ -1305,15 +1316,22 @@ func land(weapon: Weapons.Weapon, at: Vector3, size: float, now: float) -> void:
 ## domes, so the orange starts inside the white and shows as it goes), an orange ring on the ground
 ## and sparks; from medium smoke; a big one a second ring, debris and a scorch (any one when
 ## `scorched`: a mine's, a wreck's).
-func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = false) -> void:
+##
+## The weapon's own blast (land(), its record's): `tint` the fireball it cools to, its rings' and
+## its chunks' colour; `tall` how tall the fireballs stand for their width; `chunks` debris thrown
+## in its tint and gunmetal (a big blast's four are dark hull and gunmetal).
+func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = false,
+		tint: Color = Weapons.BLAST_RIM, tall: float = 1.0, chunks: int = 0) -> void:
 	var ground := Vector3(at.x, 0.0, at.z)
 	var seconds: float = BLAST_SECONDS[size]
 	var ball := blast_ball(radius, size)
 	flash(at, ball * 1.6, Weapons.BLAST_CORE, now)
-	_fireballs.add(at, ball, now, seconds, Weapons.BLAST_CORE)
-	_fireballs.add(at, ball * 0.85, now + seconds * 0.45, seconds * 0.8, Weapons.BLAST_RIM)
-	impact(ground, radius * 1.1, Weapons.BLAST_RIM, now, seconds * 1.3)
-	sparks(at, radius * 0.9, Weapons.BLAST_CORE, now)
+	_fireballs.add(at, ball, now, seconds, Weapons.BLAST_CORE, tall)
+	_fireballs.add(at, ball * 0.85, now + seconds * 0.45, seconds * 0.8, tint, tall)
+	impact(ground, radius * 1.1, tint, now, seconds * 1.3)
+	sparks(at, radius * 0.9, Weapons.BLAST_CORE.lerp(tint, 0.3), now)
+	if chunks > 0:
+		debris(at, chunks, radius * 0.7, 0.08 + 0.02 * size, now, tint, MaterialKit.GUNMETAL)
 	if size >= 2 or scorched:
 		scorch(ground, radius * 0.45, now)
 	if size >= 1:
@@ -1321,7 +1339,7 @@ func blast(at: Vector3, radius: float, size: int, now: float, scorched: bool = f
 			puff(ground + Parts.around(radius * 0.3, 120.0 * k + 30.0 * size, 0.2), radius * 0.3, Weapons.SMOKE,
 				now + 0.08 + 0.05 * k, 1.2 + 0.3 * size, 0.8)
 	if size >= 2:
-		impact(ground + Vector3.UP * 0.1, radius * 1.6, Weapons.BLAST_RIM.lerp(Weapons.BLAST_CORE, 0.4), now + 0.05,
+		impact(ground + Vector3.UP * 0.1, radius * 1.6, tint.lerp(Weapons.BLAST_CORE, 0.4), now + 0.05,
 			seconds * 1.5)
 		debris(ground + Vector3.UP * 0.2, 4, radius, 0.12, now, MaterialKit.HULL_DARK, MaterialKit.GUNMETAL)
 
@@ -1336,7 +1354,7 @@ static func blast_ball(radius: float, size: int) -> float:
 func air_burst(at: Vector3, radius: float, color: Color, now: float) -> void:
 	flash(at, radius, color.lerp(Color.WHITE, 0.4), now)
 	_flashes.add(at, radius * 0.7, now + FLASH_SECONDS, FLASH_SECONDS, color)
-	_fireballs.add(at, radius * 0.35, now, 0.22, color.lerp(Color.WHITE, 0.5))
+	_fireballs.add(at, radius * 0.35, now, 0.22, color.lerp(Color.WHITE, 0.5), 1.0)
 	sparks(at, radius, color, now)
 	for k: int in 4:
 		puff(at + Parts.around(radius * 0.3, 90.0 * k, 0.05 * k), radius * 0.5, Weapons.DARK_SMOKE,
@@ -1614,8 +1632,8 @@ func strike_landed(at: Vector3, radius: float, top: float, now: float, seconds: 
 	var ground := Vector3(at.x, 0.0, at.z)
 	var roof := Vector3(at.x, top, at.z)
 	_beams.add(Vector3(at.x, SKY, at.z), roof, now, STRIKE_FLASH_SECONDS, radius * STRIKE_FLASH_WIDTH, 2.0, core)
-	_fireballs.add(roof, radius * FIREBALL_SHARE, now, seconds * 0.75, core)
-	_fireballs.add(roof, radius * FIREBALL_SHARE * 0.85, now + seconds * 0.3, seconds * 0.9, blast_color)
+	_fireballs.add(roof, radius * FIREBALL_SHARE, now, seconds * 0.75, core, 1.0)
+	_fireballs.add(roof, radius * FIREBALL_SHARE * 0.85, now + seconds * 0.3, seconds * 0.9, blast_color, 1.0)
 	blast(roof, radius, 2, now, true)
 	impact(ground, radius * 1.6, blast_color, now, seconds)
 	impact(ground + Vector3.UP * 0.1, radius * 0.9, blast_color.lerp(core, 0.5), now, seconds * 0.7)
@@ -2059,6 +2077,30 @@ static func _with_shader(mesh: ArrayMesh, code: String, parameters: Dictionary) 
 	for surface: int in mesh.get_surface_count():
 		if mesh.surface_get_material(surface) == MaterialKit.toon():
 			mesh.surface_set_material(surface, material)
+	return mesh
+
+
+## `mesh` with an ink shell of its own: its first surface's triangles again, `out` larger about the
+## mesh's origin and wound the other way, on an unshaded ink material that ignores the instance
+## colour, so the back faces show round it as an outline (the inverted hull, as the models' ink).
+static func _inked(mesh: ArrayMesh, out: float) -> ArrayMesh:
+	var source := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX] if source[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var shell := PackedVector3Array()
+	var count := indices.size() if not indices.is_empty() else vertices.size()
+	for i: int in range(0, count, 3):
+		for corner: int in [0, 2, 1]:
+			var at := vertices[indices[i + corner] if not indices.is_empty() else i + corner]
+			shell.append(at * (1.0 + out) + Vector3.DOWN * (out * 0.5))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = shell
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = MaterialKit.INK
+	mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
 	return mesh
 
 

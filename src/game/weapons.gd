@@ -67,7 +67,7 @@ const DEFAULT := {
 	"kind": Kind.NONE, "color": Color.WHITE, "width": 0.1, "length": 0.4, "speed": 22.0, "arc": 0.0,
 	"burst": 1, "burst_gap": 0.07, "trail": Trail.NONE, "flash": 0.0, "flash_shape": Flash.STAR,
 	"sockets": [], "impact": Impact.NONE, "impact_size": 0.3, "light": 0.0, "recoil": 0.0,
-	"death": Death.NONE, "hold": 0.0,
+	"death": Death.NONE, "hold": 0.0, "blast": BLAST_RIM, "blast_height": 1.0, "debris": 0,
 }
 const TABLE := {
 	# The defences.
@@ -76,7 +76,7 @@ const TABLE := {
 		"recoil": 0.18},
 	"missile_battery": {"kind": Kind.MISSILE, "color": FLAME_ORANGE, "width": 1.8, "speed": 9.0, "arc": 0.25,
 		"trail": Trail.SMOKE, "flash": 0.18, "sockets": MISSILE_TUBES, "impact": Impact.BLAST_M,
-		"impact_size": 1.0, "light": 0.9, "recoil": 0.1},
+		"impact_size": 1.0, "light": 0.9, "recoil": 0.1, "blast_height": 1.25, "debris": 2},
 	"plasma_mortar": {"kind": Kind.PLASMA, "color": PLASMA_VIOLET, "width": 0.4, "length": 0.5, "arc": 0.35,
 		"trail": Trail.GLOW, "flash": 0.35, "flash_shape": Flash.RING, "sockets": ONE, "impact": Impact.SPLASH,
 		"impact_size": 0.8, "light": 1.2, "recoil": 0.25},
@@ -102,17 +102,17 @@ const TABLE := {
 	"shield_generator": {"kind": Kind.SHIELD, "color": MaterialKit.ENERGY},
 	# The traps.
 	"proximity_mine": {"kind": Kind.MINE, "color": MaterialKit.HAZARD, "impact": Impact.BLAST_M, "impact_size": 1.0,
-		"light": 1.2},
+		"light": 1.2, "blast": MaterialKit.HAZARD, "blast_height": 0.7},
 	"flak_mine": {"kind": Kind.FLAK_MINE, "color": FLAK_YELLOW, "width": 0.2, "length": 0.4, "speed": 16.0,
 		"trail": Trail.SMOKE, "impact": Impact.AIR_BURST, "impact_size": 0.7, "light": 0.8},
 	"mega_mine": {"kind": Kind.MEGA_MINE, "color": MaterialKit.HAZARD, "impact": Impact.BLAST_L, "impact_size": 1.8,
-		"light": 2.2},
+		"light": 2.2, "blast": MaterialKit.HAZARD, "blast_height": 0.75},
 	"grav_trap": {"kind": Kind.GRAV_TRAP, "color": MaterialKit.ANTIMATTER, "impact_size": 1.0, "light": 0.8},
 	# The units.
 	"ranger": {"kind": Kind.BOLT, "color": MaterialKit.ENERGY, "width": 0.09, "length": 0.45, "speed": 30.0,
 		"flash": 0.14, "sockets": ONE, "impact": Impact.SPARKS, "impact_size": 0.2, "light": 0.25},
 	"breacher": {"kind": Kind.CHARGE, "color": MaterialKit.HAZARD, "impact": Impact.BLAST_M, "impact_size": 1.0,
-		"light": 1.2},
+		"light": 1.2, "blast": MaterialKit.HAZARD, "blast_height": 0.85},
 	"jet_trooper": {"kind": Kind.BOLT, "color": MaterialKit.ENERGY, "width": 0.08, "length": 0.3, "speed": 30.0,
 		"burst": 2, "burst_gap": 0.08, "flash": 0.1, "sockets": ONE, "impact": Impact.SPARKS, "impact_size": 0.2,
 		"light": 0.2, "death": Death.BLAST},
@@ -131,12 +131,13 @@ const TABLE := {
 		"death": Death.WRECK},
 	"titan": {"kind": Kind.SHELL, "color": MaterialKit.ARMY, "width": 0.26, "length": 0.5, "speed": 18.0,
 		"arc": 0.1, "flash": 0.45, "sockets": TWIN, "impact": Impact.BLAST_L, "impact_size": 1.5, "light": 1.3,
-		"death": Death.WRECK},
+		"death": Death.WRECK, "blast": Color("ff5a1f"), "debris": 2},
 	"gunship": {"kind": Kind.TRACER, "color": FLAK_YELLOW, "width": 0.1, "length": 0.35, "speed": 30.0,
 		"burst": 3, "burst_gap": 0.07, "flash": 0.12, "sockets": TWIN, "impact": Impact.BLAST_S, "impact_size": 0.5,
-		"light": 0.5, "death": Death.CRASH},
+		"light": 0.5, "death": Death.CRASH, "blast": Color("ffae3d"), "blast_height": 0.8},
 	"bomber": {"kind": Kind.BOMB, "color": MaterialKit.ARMY, "width": 1.5, "sockets": ["bay"],
-		"impact": Impact.BLAST_L, "impact_size": 1.5, "light": 1.5, "death": Death.CRASH},
+		"impact": Impact.BLAST_L, "impact_size": 1.5, "light": 1.5, "death": Death.CRASH, "blast_height": 1.3,
+		"debris": 3},
 }
 
 
@@ -172,6 +173,12 @@ class Weapon:
 	var death: Death = Death.NONE
 	## A beam's hold (seconds of battle).
 	var hold := 0.0
+	## A blast's own look (BattleEffects.blast): the fireball it cools to, its rings' and chunks'
+	## colour; how tall its fireballs stand for their width; chunks it throws in that colour (0 none
+	## beyond a big blast's own).
+	var blast := BLAST_RIM
+	var blast_height := 1.0
+	var debris := 0
 
 
 static var _cache: Dictionary[String, Weapon] = {}
@@ -204,6 +211,9 @@ static func of(type: String) -> Weapon:
 	weapon.recoil = fields["recoil"]
 	weapon.death = fields["death"]
 	weapon.hold = fields["hold"]
+	weapon.blast = fields["blast"]
+	weapon.blast_height = fields["blast_height"]
+	weapon.debris = fields["debris"]
 	_cache[type] = weapon
 	return weapon
 
