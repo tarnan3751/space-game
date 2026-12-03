@@ -756,11 +756,14 @@ even proportions with no neck, no joints, no taper and no hands or feet.
   `ENERGY` chest lamp on it (the one emissive element); orange half-dome shoulder pads over the
   arm joints; tapered limbs, two segments each: a puffy sleeve (0.052 at the shoulder), a forearm
   flaring into a cuff (0.048) over the glove, a thick thigh (0.07 to 0.06) and a shin swelling to
-  a calf (0.06) and in to the boot; `HULL_MID` joint orbs at the elbows and orange kneepads (orbs)
-  over the knees; big orange mitts (0.064); chunky `HULL_MID` boots, a round shaft on a `HULL_DARK`
-  sole band 0.02 tall and a domed toe cap (0.068); a `HULL_MID` backpack with a gunmetal tank
+  a calf (0.06) and in to the boot; hull-mid joint orbs at the elbows and orange kneepads (orbs)
+  over the knees; big orange mitts (0.064); chunky army-orange boots, one clear shape, a round
+  shaft (0.072) on a `HULL_DARK` sole band 0.02 tall and a light cream domed toe cap (0.074), so
+  the figure has feet at camera size 24; a `HULL_MID` backpack with a gunmetal tank
   lying across its top, capped orange at both ends, so the figure reads from behind. The suit is
-  `HULL_LIGHT`. Its small orange parts (the chest plate, the shoulder pads, the stripe, the
+  `HULL_LIGHT`: its masses (the helmet's orb, the torso) on the hull layer, its limbs, elbows and
+  toe caps on the flat layer (`Figures.SUIT_FLAT`, `JOINT_FLAT`), since the hull layer's halftone
+  and seams on parts a few pixels wide read as dirt on the lower legs. Its small orange parts (the chest plate, the shoulder pads, the stripe, the
   gloves, the kneepads, the tank's caps), all under 0.2 across, are the army orange on the flat
   layer (`Figures.ARMY_SMALL`), since the plate layer's panel seams cut a part that size into
   quarters (at one repeat a seam crossed it through the middle, at three a cross did);

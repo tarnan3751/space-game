@@ -67,6 +67,11 @@ static var ARMY_PLATE := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 1.
 static var ARMY_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.LIT, true)
 static var VISOR := Surf.make(MaterialKit.Layer.GLASS, VISOR_TINT, 1.0, Surf.GLOSSY, true)
 static var VISOR_GLINT := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.ENERGY, 1.0, Surf.GLOSSY, true, false)
+## The colonist's limbs and boots on the flat layer: cream sleeves and legs, hull-mid elbows and
+## toe caps, a few pixels wide at the play camera, where the hull layer's halftone and seams read as
+## dirt; the masses (the helmet, the torso, the backpack) keep the hull layer.
+static var SUIT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_LIGHT, 1.0, Surf.LIT, true)
+static var JOINT_FLAT := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.HULL_MID, 1.0, Surf.LIT, true)
 static var LAMP_SMALL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
 static var BULB := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT, true, false)
 
@@ -546,14 +551,14 @@ static func _suit_torso(m: LowPolyMesh, xf: Transform3D, b: Body, look: Look) ->
 ## The upper arm from the shoulder joint `xf`: a puffy tapered sleeve, its top under the shoulder
 ## pad.
 static func _suit_upper_arm(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	_limb(m, xf, b.upper_arm, 0.052 * b.k, 0.046 * b.k, Parts.HULL_LIGHT_ROUND, 12)
+	_limb(m, xf, b.upper_arm, 0.052 * b.k, 0.046 * b.k, SUIT_FLAT, 12)
 
 
 ## The forearm from the elbow joint `xf`: the elbow's joint orb and a sleeve flaring into a cuff
 ## over the glove.
 static func _suit_forearm(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	m.orb(0.05 * b.k, 8, 3, xf.origin, Parts.HULL_MID_ROUND)
-	_limb(m, xf, b.forearm, 0.044 * b.k, 0.048 * b.k, Parts.HULL_LIGHT_ROUND, 12)
+	m.orb(0.05 * b.k, 8, 3, xf.origin, JOINT_FLAT)
+	_limb(m, xf, b.forearm, 0.044 * b.k, 0.048 * b.k, SUIT_FLAT, 12)
 
 
 ## The glove from the wrist joint `xf`: a chunky rounded orange mitt, fatter than the cuff.
@@ -566,8 +571,8 @@ static func _glove(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 
 ## The thigh from the hip joint `xf`: a rounded hip and a puffy tapered leg.
 static func _suit_thigh(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
-	m.orb(0.066 * b.k, 8, 3, xf.origin, Parts.HULL_LIGHT_ROUND)
-	_limb(m, xf, b.thigh, 0.07 * b.k, 0.06 * b.k, Parts.HULL_LIGHT_ROUND, 12)
+	m.orb(0.066 * b.k, 8, 3, xf.origin, SUIT_FLAT)
+	_limb(m, xf, b.thigh, 0.07 * b.k, 0.06 * b.k, SUIT_FLAT, 12)
 
 
 ## The shin from the knee joint `xf`: an orange kneepad over the knee and a leg swelling to a calf
@@ -576,19 +581,20 @@ static func _suit_shin(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 	m.orb(0.064 * b.k, 8, 3, xf.origin, ARMY_SMALL)
 	_hang(m, xf, PackedVector2Array([
 		Vector2(0.054 * b.k, 0), Vector2(0.06 * b.k, b.shin * 0.4), Vector2(0.048 * b.k, b.shin),
-	]), 12, Parts.HULL_LIGHT_ROUND)
+	]), 12, SUIT_FLAT)
 
 
-## The boot on the ankle joint `xf`: a chunky round shaft to the ground on a dark sole band, and a
-## domed toe cap in front of it.
+## The boot on the ankle joint `xf`: one chunky army-orange shape, a round shaft to the ground on a
+## dark sole band, and a light domed toe cap in front of it, a size up from the ankle, so the
+## figure has feet at the play camera.
 static func _boot(m: LowPolyMesh, xf: Transform3D, b: Body) -> void:
 	var k := b.k
 	var sole := -b.ankle + 0.02 * k
-	m.lathe(PackedVector2Array([Vector2(0.062 * k, -b.ankle), Vector2(0.066 * k, sole)]), 10, xf.origin,
+	m.lathe(PackedVector2Array([Vector2(0.068 * k, -b.ankle), Vector2(0.072 * k, sole)]), 10, xf.origin,
 		Parts.HULL_DARK_ROUND, _rot(xf))
-	m.lathe(PackedVector2Array([Vector2(0.066 * k, sole), Vector2(0.056 * k, 0.012 * k), Vector2(0, 0.012 * k)]), 10,
-		xf.origin, Parts.HULL_MID_ROUND, _rot(xf))
-	m.dome(0.068 * k, 0.058 * k, 10, 2, xf * Vector3(0, -b.ankle, 0.043 * k), Parts.HULL_MID_ROUND, _rot(xf))
+	m.lathe(PackedVector2Array([Vector2(0.072 * k, sole), Vector2(0.06 * k, 0.012 * k), Vector2(0, 0.012 * k)]), 10,
+		xf.origin, ARMY_SMALL, _rot(xf))
+	m.dome(0.074 * k, 0.062 * k, 10, 2, xf * Vector3(0, -b.ankle, 0.047 * k), SUIT_FLAT, _rot(xf))
 
 
 # --- The automaton's segments ------------------------------------------------------
