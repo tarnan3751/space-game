@@ -32,13 +32,25 @@ static var VIOLET_INFLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMA
 ## The vortex's swirl: thin violet strips, too thin for an outline, streaming inward.
 static var SWIRL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, 0.4, Surf.UNLIT | Surf.FLOW,
 	true, false, 0.3)
-static var YELLOW_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.PULSE, true)
+static var YELLOW_BLINK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.BLINK, true)
+## Below the Chrome tier each small trap has a body colour of its own, so the three tell apart at
+## the play camera: the proximity mine's red cap, the gravity trap's pale lavender casing round its well glowing saturated violet, the flak mine's
+## cream pod with its orange-tipped tubes.
+static var MINE_RED := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 2.0, Surf.LIT, true)
+static var GRAV_LILAC := Surf.make(MaterialKit.Layer.PLATE, Color("d8ccff"), 2.0, Surf.LIT, true)
+## Its well glowing saturated violet down to the throat, streaming inward.
+static var GRAV_INFLOW := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 0.4, Surf.UNLIT | Surf.FLOW, true, true, 0.3)
+static var FLAK_CREAM := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT, 2.0, Surf.LIT, true)
+static var ORANGE_PULSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ARMY, 1.0, Surf.UNLIT | Surf.PULSE, true)
 ## The flak mine's sensor lens, flashing.
 static var LENS := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.CORE_GLASS, 1.0, Surf.GLOSSY | Surf.BLINK, true)
-## The mega mine's seams: a dim red glow, too thin for an outline, swelling faintly.
-static var SEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE.darkened(0.45), 1.0,
-	Surf.UNLIT | Surf.PULSE, true, false)
-## The dark throat of the gravity trap's vortex.
+## The mega mine's red dome to L2, and its seams glowing hazard yellow on it, too thin for an
+## outline, swelling faintly.
+static var BOMB := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.DEFENCE, 1.0, Surf.LIT, true)
+static var SEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
+## The dark throat of the gravity trap's vortex, and its swirl strips dark over the glowing well to
+## L2, streaming inward.
+static var DARK_SWIRL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.INK, 0.4, Surf.UNLIT | Surf.FLOW, true, false, 0.3)
 static var VOID := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.INK, 1.0, Surf.LIT, true)
 static var GOLD_ROUND := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY, true)
 
@@ -83,9 +95,9 @@ const LAMP := 0.1
 const CAMERA_SIDE: Array[float] = [5.0, 45.0, 85.0]
 
 
-## A low domed disc on a hazard rim, spikes round its crown and a red warning light. More
-## spikes at 2, a second light in a ring at 3, the ring gold from the Gold tier. The lights
-## blink in turn.
+## A low domed disc on a hazard rim, its cap defence red, fat spikes round its crown and a yellow
+## warning light on its top. A spike more at 2 and 3, a second light in a ring at 3, the ring gold
+## from the Gold tier. The lights blink in turn.
 static func build_proximity_mine(p: Parts, level: int) -> void:
 	var m := p.body
 	var base := Vector3(0, Parts.PAD_HEIGHT, 0)
@@ -96,15 +108,14 @@ static func build_proximity_mine(p: Parts, level: int) -> void:
 	m.ring(0.26, 0.34, RIM, 16, base, HAZARD_FINE)
 	m.lathe(PackedVector2Array([
 		Vector2(0.29, 0), Vector2(0.29, 0.09), Vector2(0.24, 0.14), Vector2(0.1, 0.17), Vector2(0, 0.175),
-	]), 16, base, CASING)
-	var spikes: Array[int] = [3, 5, 6]
-	var count := spikes[level - 1]
+	]), 16, base, MINE_RED)
+	var count := 3 + level
 	for i: int in count:
 		var degrees := 90.0 + 360.0 * i / count
 		var out := Parts.around(1.0, degrees, 0.0)
-		m.cone(0.035, 0.13, 8, Parts.around(0.18, degrees, 0.0) + base + Vector3(0, 0.14, 0),
+		m.cone(0.06, 0.17, 8, Parts.around(0.18, degrees, 0.0) + base + Vector3(0, 0.13, 0),
 			CASING_MID, Parts.facing(out * 0.4 + Vector3.UP))
-	m.dome(LAMP, 0.08, 16, 3, base + Vector3(0, 0.162, 0), RED_BLINK)
+	m.dome(LAMP, 0.08, 16, 3, base + Vector3(0, 0.162, 0), YELLOW_BLINK)
 	if level >= 3:
 		m.ring(LAMP, LAMP + 0.03, 0.03, 16, base + Vector3(0, 0.152, 0), GOLD_ROUND if p.tier >= Parts.Tier.GOLD else CASING_MID)
 		m.dome(0.04, 0.04, 16, 3, Parts.around(0.31, 45, 0.07) + base, RED_BLINK.phased(0.5))
@@ -177,11 +188,10 @@ static func _grown_proximity_mine(p: Parts, level: int) -> void:
 		m.ring(radius + 0.1, radius + 0.16, 0.035, 24, base + Vector3(0, height * 0.6, 0), HOVER_GLOW)
 
 
-## A ring emitter round a dark funnel with a violet vortex at its bottom, on a hazard rim, coils on
-## its rim, a red warning lamp on the coil towards the camera. A
+## A pale lavender ring emitter round a funnel glowing saturated violet down to a dark throat, the vortex streaming
+## in, on a hazard rim, coils on its rim, a red warning lamp on the coil towards the camera. A
 ## second ring hovering over it at 2, gold from the Gold tier. The emitter's lip and the hovering
-## ring pulse; the
-## vortex's glow streams inward down the funnel.
+## ring pulse; the vortex's glow streams inward down the funnel.
 static func build_grav_trap(p: Parts, level: int) -> void:
 	var m := p.body
 	var base := Vector3(0, Parts.PAD_HEIGHT, 0)
@@ -191,15 +201,15 @@ static func build_grav_trap(p: Parts, level: int) -> void:
 		return
 	m.lathe(PackedVector2Array([
 		Vector2(0.32, 0), Vector2(0.34, 0.05), Vector2(0.32, 0.11), Vector2(0.26, 0.135),
-	]), 16, base, CASING_MID)
+	]), 16, base, GRAV_LILAC)
 	m.lathe(PackedVector2Array([Vector2(0.26, 0.135), Vector2(0.2, 0.12)]), 16, base, VIOLET_PULSE)
-	m.lathe(PackedVector2Array([Vector2(0.2, 0.12), Vector2(0.1, 0.055)]), 16, base, VOID)
-	m.lathe(PackedVector2Array([Vector2(0.1, 0.055), Vector2(0.04, 0.03), Vector2(0, 0.03)]), 16, base,
-		VIOLET_INFLOW)
+	# The well glows down to its dark throat, twice as wide as the throat.
+	m.lathe(PackedVector2Array([Vector2(0.2, 0.12), Vector2(0.1, 0.055)]), 16, base, GRAV_INFLOW)
+	m.lathe(PackedVector2Array([Vector2(0.1, 0.055), Vector2(0.04, 0.03), Vector2(0, 0.03)]), 16, base, VOID)
 	for i: int in 3:
 		var degrees := 120.0 * i
 		m.strut(Parts.around(0.19, degrees, 0.118) + base, Parts.around(0.1, degrees + 70.0, 0.058) + base,
-			0.025, SWIRL)
+			0.025, DARK_SWIRL)
 	# The hazard rim: its outer wall and top only, as the casing fills it, to keep the trap in budget.
 	m.lathe(PackedVector2Array([Vector2(0.38, 0), Vector2(0.38, RIM), Vector2(0.32, RIM)]), 12, base, HAZARD_FINE)
 	for i: int in 3:
@@ -276,8 +286,9 @@ static func _grown_grav_trap(p: Parts, level: int) -> void:
 			s.cone(0.03, 0.1, 8, Parts.around(0.53, 45.0 + 90.0 * i, 0.04), HOVER_GLOW if crown else HOVER_CRYSTAL)
 
 
-## A squat pod banded in hazard stripes with upward barrels round a sensor lens, their bores
-## glowing. A barrel more at each level. The bores pulse in turn and the lens flashes.
+## A squat cream pod banded in hazard stripes, fat gunmetal tubes standing up out of it taller
+## than the pod is wide round a sensor lens, their mouths glowing orange. Three tubes at L1, a tube
+## more at each level. The mouths pulse in turn and the lens flashes.
 static func build_flak_mine(p: Parts, level: int) -> void:
 	var m := p.body
 	var base := Vector3(0, Parts.PAD_HEIGHT, 0)
@@ -285,14 +296,14 @@ static func build_flak_mine(p: Parts, level: int) -> void:
 	if level >= 4:
 		_grown_flak_mine(p, level)
 		return
-	Parts.tank(m, 0.26, 0.2, base, CASING, 0.05)
+	Parts.tank(m, 0.26, 0.2, base, FLAK_CREAM, 0.05)
 	m.ring(0.25, 0.29, RIM, 16, base + Vector3(0, 0.05, 0), HAZARD_FINE)
 	var top := base + Vector3(0, 0.2, 0)
-	var barrels := level + 1
+	var barrels := level + 2
 	for i: int in barrels:
-		var spot := Parts.around(0.15, 135.0 + 360.0 * i / barrels, 0.0) + top
-		m.prism(0.05, 0.05, 0.16, 12, spot, CASING_MID)
-		m.disc(0.032, 12, spot + Vector3(0, 0.161, 0), YELLOW_PULSE.phased(float(i) / barrels))
+		var spot := Parts.around(0.18, 135.0 + 360.0 * i / barrels, 0.0) + top
+		m.prism(0.075, 0.07, 0.4, 12, spot, CASING)
+		m.disc(0.05, 12, spot + Vector3(0, 0.401, 0), ORANGE_PULSE.phased(float(i) / barrels))
 	m.dome(LAMP, 0.09, 16, 3, top, LENS)
 	if level >= 3:
 		m.ring(LAMP, LAMP + 0.03, 0.025, 16, top, GOLD_ROUND if p.tier >= Parts.Tier.GOLD else CASING_MID)
@@ -341,9 +352,10 @@ static func _grown_flak_mine(p: Parts, level: int) -> void:
 		m.dome(0.095, 0.09, 16, 3, sensor, LENS)
 
 
-## A big armoured dome on a hazard band, warning lights round its foot and a fuse cap on its
-## crown. A thicker dome and more lights at 2. The lights chase round the band, glowing seams run
-## up the dome between them, swelling faintly, and the fuse light pulses.
+## A big bomb dome in defence red on a hazard band, big warning lights round its foot and a fuse
+## cap on its crown under a big red fuse light. A thicker dome and more lights at 2. The lights
+## chase round the band, hazard-yellow seams run up the dome between them, swelling faintly, and
+## the fuse light pulses.
 static func build_mega_mine(p: Parts, level: int) -> void:
 	var m := p.body
 	var base := Vector3(0, Parts.PAD_HEIGHT, 0)
@@ -354,7 +366,7 @@ static func build_mega_mine(p: Parts, level: int) -> void:
 	m.ring(0.6, 0.72, 0.12, 24, base, HAZARD_FINE)
 	var radius := 0.62 if level < 2 else 0.68
 	var height := 0.42 if level < 2 else 0.54
-	m.dome(radius, height, 24, 6, base + Vector3(0, 0.06, 0), CASING)
+	m.dome(radius, height, 24, 6, base + Vector3(0, 0.06, 0), BOMB)
 	if level >= 2:
 		# A step proud of the hazard band's wall.
 		m.ring(radius - 0.02, radius + 0.05, 0.05, 24, base + Vector3(0, 0.1, 0),
@@ -362,15 +374,15 @@ static func build_mega_mine(p: Parts, level: int) -> void:
 	var lights := 4 if level < 2 else 6
 	for i: int in lights:
 		var degrees := 45.0 + 360.0 * i / lights
-		m.dome(0.06, 0.06, 16, 3, Parts.around(0.67, degrees, 0.12) + base, RED_BLINK.phased(float(i) / lights))
+		m.dome(0.09, 0.08, 16, 3, Parts.around(0.68, degrees, 0.12) + base, RED_BLINK.phased(float(i) / lights))
 		Parts.dome_seam(m, radius, height, base + Vector3(0, 0.06, 0), degrees + 180.0 / lights,
 			SEAM.phased(float(i) / lights))
 	var crown := base + Vector3(0, 0.06 + height - 0.02, 0)
-	m.prism(0.13, 0.11, 0.08, 16, crown, CASING_MID)
-	m.dome(LAMP, 0.08, 16, 3, crown + Vector3(0, 0.08, 0), RED_PULSE)
+	m.prism(0.2, 0.17, 0.08, 16, crown, CASING_MID)
+	m.dome(0.16, 0.13, 16, 3, crown + Vector3(0, 0.08, 0), RED_PULSE)
 	for i: int in 3:
 		var degrees := 90.0 + 120.0 * i
-		var foot := Parts.around(0.1, degrees, 0.06) + crown
+		var foot := Parts.around(0.17, degrees, 0.06) + crown
 		m.cone(0.025, 0.14, 8, foot, CASING_MID, Parts.facing(Parts.around(0.5, degrees, 1.0)))
 
 
