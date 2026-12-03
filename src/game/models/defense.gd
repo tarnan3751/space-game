@@ -136,9 +136,6 @@ static var CHROME_RIBBED := Surf.make(MaterialKit.Layer.PIPE, Parts.CHROME_TINT,
 static var OBSIDIAN_RIBBED := Surf.make(MaterialKit.Layer.PIPE, Parts.OBSIDIAN_TINT, 2.0, Surf.GLOSSY, true)
 ## The ion beam's lens from L3: cyan crystal glowing unlit, swelling.
 static var ION_LENS := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ENERGY, 2.0, Surf.UNLIT | Surf.PULSE, true)
-## The orbital cannon's spire lens from the Obsidian tier: the light violet of the Crown's cores,
-## swelling, so it stays the brightest thing on the spire.
-static var LENS_VIOLET := _glow(CORE_LIGHT, Surf.PULSE)
 
 ## The horizontal direction towards the camera (IsoCamera's yaw): vein panels go on the faces
 ## turned to it.
@@ -317,21 +314,18 @@ const ION_FOCUS_OFF := 1.0
 const ORBITAL_PLINTHS := [0.32, 0.46, 0.5]
 const ORBITAL_LENGTHS := [2.0, 2.2, 2.35]
 const ORBITAL_PITCHES := [35.0, 31.0, 28.0]
-## From L3 the accelerator rings' places up the barrel, and from L4 the uplink ring's between the
-## second and the third, as shares of the barrel between its first coil's place and its muzzle.
-const ORBITAL_BANDS := [0.08, 0.42, 0.84]
-const ORBITAL_RING_AT := 0.63
+## From L3 the two accelerator rings' places up the barrel, as shares of the barrel between its
+## first coil's place and its muzzle.
+const ORBITAL_BANDS := [0.2, 0.68]
 ## The fire-control spire on the left corner: its tower's steps from the foot up, each [width,
 ## height], its lens's height over the foot, how far behind the gun's axis it stands on the
-## bunker, the halo's radius round the lens and its vanes' reach out from it (small enough that the
-## spire turning with the gun stays within the footprint), and from L4 the targeting beam's length
-## up from the lens.
+## bunker, and the halo's radius round the lens and its vanes' reach out from it (small enough that
+## the spire turning with the gun stays within the footprint).
 const ORBITAL_STEPS := [Vector2(0.34, 0.8), Vector2(0.27, 0.7), Vector2(0.2, 0.5)]
 const ORBITAL_SPIRE := 2.2
 const ORBITAL_SPIRE_AT := 1.15
 const ORBITAL_HALO := 0.45
 const ORBITAL_VANE := 0.2
-const ORBITAL_BEAM := 1.3
 ## The way the spire's lens faces: towards the camera, tilted up to meet its 35-degree look down.
 const TOWARD_LENS := Vector3(0.5792, 0.5736, 0.5792)
 
@@ -1733,15 +1727,15 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 ## top one glowing, a big glowing targeting lens in a gold rim, in a chunky housing on top facing
 ## the camera (as built), and a halo of three short pointed red vanes round the lens, turning
 ## slowly at the Crown. From L3 the barrel grows longer each level and stands steeper, so it climbs
-## higher within the footprint, one clean mass with three bold accelerator rings in place of the
-## coils. L3 (Chrome): chrome plinth, bunker, breech and barrel, the rings chrome banded in cyan,
-## the pad's cells ribbed chrome. L4 (Obsidian): a taller plinth with glowing violet vein panels on
-## its faces the camera sees, the bunker, breech, barrel and cells obsidian, veins round the
-## plinth's top and the bunker, crystal inlays on the plinth's corners, the rings banded and the
-## bunker's lamps and the cells' caps violet, the spire's lens and lip violet, a violet targeting
-## beam rising from the lens, and an uplink ring hovering round the barrel, turning about it. L5
-## (Crown): gold filigree round the plinth and on the rings' collars, the antimatter core glowing
-## light violet in the breech, and a gold crown round the muzzle.
+## higher within the footprint, one clean mass with two bold accelerator rings tight round it in
+## place of the coils. The weapon glows cyan at every tier (the coils and rings, the spire's lens and
+## lip, the bunker's lamps and the cells' caps); the tiers change its housing, and the Crown shows
+## itself by scale, veins and gold, not by parts: L1's parts list to the top. L3 (Chrome): chrome
+## plinth, bunker, breech and barrel, the rings chrome banded in cyan, the pad's cells ribbed chrome.
+## L4 (Obsidian): a taller plinth with glowing violet vein panels on its faces the camera sees, the
+## bunker, breech, barrel and cells obsidian, veins round the plinth's top and the bunker, crystal
+## inlays on the plinth's corners. L5 (Crown): gold filigree round the plinth and on the rings'
+## collars, the antimatter core glowing light violet in the breech, and one heavy gold muzzle collar.
 static func build_orbital_cannon(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.32 if level < 3 else float(ORBITAL_PLINTHS[level - 3])
@@ -1779,7 +1773,8 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	]), 24, barrel, _by_tier(p.tier, Parts.GUNMETAL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND), aim)
 	gun.lathe(PackedVector2Array([
 		Vector2(0.3, 0), Vector2(0.42, 0.06), Vector2(0.42, 0.34), Vector2(0.26, 0.38), Vector2(0.22, 0.3),
-	]), 24, _at(barrel, Vector3(0, length, 0), aim), _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND), aim)
+	]), 24, _at(barrel, Vector3(0, length, 0), aim), Parts.GOLD_ROUND if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, SHELL,
+		Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND), aim)
 	gun.disc(0.22, 20, _at(barrel, Vector3(0, length + 0.3, 0), aim), BORE_ION, aim)
 	gun.socket("muzzle", _at(barrel, Vector3(0, length + 0.38, 0), aim), LowPolyMesh.turn(Vector3.UP, aim))
 	# In battle the gun pitches about its trunnion by its target's range, in place of its slow swing.
@@ -1797,22 +1792,24 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 			Parts.torus(gun, 0.315, 0.04, 24, 6, _at(barrel, Vector3(0, at, 0), aim), ION_PULSE.phased(Parts.chase(i, coils)),
 				aim)
 	else:
+		# Each ring a broad collar in the tier's plate (gold filigree at the Crown) tight round the
+		# barrel, a fat cyan band glowing round its middle.
 		var collar := Parts.FILIGREE if p.tier >= Parts.Tier.CROWN else _by_tier(p.tier, Parts.CHROME_ROUND, Parts.CHROME_ROUND,
 			Parts.OBSIDIAN_ROUND)
-		var band := Parts.CORE_GLOW if p.tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP
 		for k: int in ORBITAL_BANDS.size():
 			var at := _at(barrel, Vector3(0, 0.5 + (length - 0.7) * float(ORBITAL_BANDS[k]), 0), aim)
-			gun.tube(0.29, 0.4, 0.14, 24, at, collar, aim)
-			Parts.torus(gun, 0.4, 0.05, 24, 10, _at(at, Vector3(0, 0.02, 0), aim), band.phased(Parts.chase(k, 3)), aim)
+			gun.tube(0.29, 0.36, 0.26, 24, at, collar, aim)
+			Parts.torus(gun, 0.33, 0.065, 24, 10, _at(at, Vector3(0, 0.065, 0), aim), Parts.CYAN_STRIP.phased(Parts.chase(k, 2)),
+				aim)
 	if level >= 2:
 		Parts.torus(m, 1.0, 0.04, 24, 6, Vector3(0, deck - 0.04, 0), GOLD if p.tier >= Parts.Tier.GOLD else SHELL_MID)
 	# The fire-control spire: a stepped tower, chrome from the Chrome tier up, a bright mark on the
 	# dark Obsidian and Crown bunkers, a trim lip at each step and a glowing one at its top; its lens
-	# and lip glow cyan, violet from the Obsidian tier. It stands on the bunker behind the breech and
+	# and lip glow cyan at every tier. It stands on the bunker behind the breech and
 	# rides the mount (its own part, built about its foot), so it turns with the gun.
 	var foot := Parts.around(ORBITAL_SPIRE_AT, 135.0, top + 0.24)
 	var tower := p.riding(mount, foot, Motion.swing(Vector3.UP, 0.0, 1.0))
-	var lens_glow := _by_tier(p.tier, ION_PULSE, Parts.CYAN_STRIP, LENS_VIOLET)
+	var lens_glow := ION_PULSE if p.tier < Parts.Tier.CHROME else Parts.CYAN_STRIP
 	var trim := GOLD if p.tier >= Parts.Tier.GOLD else Parts.GUNMETAL
 	var rise := 0.0
 	for k: int in ORBITAL_STEPS.size():
@@ -1843,12 +1840,9 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 		var degrees := 120.0 * k + 30.0
 		_vane(halo, halo_at + Parts.around(ORBITAL_HALO, degrees, 0.0),
 			halo_at + Parts.around(ORBITAL_HALO + ORBITAL_VANE, degrees + 28.0, 0.2), 0.26, 0.1, ARMOUR)
-	if level >= 4:
-		tower.prism(0.07, 0.03, ORBITAL_BEAM, 12, lens + TOWARD_LENS * 0.07, Parts.CORE_GLOW)
 	# Lights round the bunker's lower tier blink in a chase.
 	for k: int in 8:
-		m.orb(0.07, 8, 3, Parts.around(1.2, 22.5 + 45.0 * k, bunker + 0.01),
-			(CORE_BLINK if p.tier >= Parts.Tier.OBSIDIAN else ION_BLINK).phased(Parts.chase(k, 8)))
+		m.orb(0.07, 8, 3, Parts.around(1.2, 22.5 + 45.0 * k, bunker + 0.01), ION_BLINK.phased(Parts.chase(k, 8)))
 	for degrees: float in [45.0, 315.0]:
 		m.box_chamfered(Vector3(0.5, 0.18, 0.04), 0.01, Parts.around(1.3, degrees, top + 0.05), VENT,
 			Vector3(0, 90.0 - degrees, 0))
@@ -1862,8 +1856,7 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 		else:
 			# From L3 the cells take the tier's ribbed plate and glow.
 			Parts.drum(m, 0.17, 0.4, 0.03, 16, cell, _by_tier(p.tier, RIBBED, CHROME_RIBBED, OBSIDIAN_RIBBED))
-			Parts.drum(m, 0.102, 0.06, 0.02, 16, cell + Vector3(0, 0.4, 0),
-				(Parts.CORE_GLOW if p.tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP).phased(k / 4.0))
+			Parts.drum(m, 0.102, 0.06, 0.02, 16, cell + Vector3(0, 0.4, 0), Parts.CYAN_STRIP.phased(k / 4.0))
 	if level < 4:
 		return
 	_plinth_panels(m, 1.78, plinth)
@@ -1875,19 +1868,15 @@ static func build_orbital_cannon(p: Parts, level: int) -> void:
 	for degrees: float in [-22.5, 22.5, 67.5, 112.5]:
 		m.prism(0.11, 0.11, 0.06, 4, Parts.around(1.58, degrees, top), INLAY.phased(fposmod(degrees, 90.0) / 90.0),
 			Vector3(90, 90.0 - degrees, 0))
-	# The uplink ring hovers between the second and the third accelerator ring, built into the gun
-	# (the mount, the gun and the spire take the parts' budget).
-	_ion_focus(gun, 0.62, 0.78, aim, p.tier, _at(barrel, Vector3(0, 0.5 + (length - 0.7) * ORBITAL_RING_AT, 0), aim))
 	if level < 5:
 		return
 	_plinth_filigree(m, 1.78)
 	# The antimatter core: light violet in a gold rim on the breech block's back, where the camera
-	# sees it; a gold crown round the muzzle.
+	# sees it. The muzzle's bell is gold (built above).
 	var back := LowPolyMesh.turn(Vector3(0, 0, -1), aim)
 	var window := LowPolyMesh.turn(Vector3(0, 0.03, -0.48), aim)
 	gun.prism(0.3, 0.3, 0.04, 20, window, BRIGHT_CORE, Parts.facing(back))
 	gun.tube(0.3, 0.36, 0.05, 20, window, Parts.GOLD_ROUND, Parts.facing(back))
-	_ion_crown(gun, _at(barrel, Vector3(0, length + 0.32, 0), aim), 0.45, 8, 0.26, aim)
 
 
 # --- Shared parts --------------------------------------------------------------------
@@ -2038,7 +2027,7 @@ static func _ion_focus(s: LowPolyMesh, inner: float, outer: float, rot: Vector3,
 
 
 ## A gold crown like _crown, turned by `rot`: its band round the turned +Y through `pos`, its
-## spikes along it. The ion beam's round its lens, the orbital cannon's round its muzzle.
+## spikes along it: the ion beam's round its lens.
 static func _ion_crown(m: LowPolyMesh, pos: Vector3, radius: float, points: int, spike: float, rot: Vector3) -> void:
 	m.ring(radius - 0.035, radius, 0.06, 16, pos, Parts.GOLD_ROUND, rot)
 	for k: int in points:
