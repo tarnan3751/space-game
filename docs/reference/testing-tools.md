@@ -90,7 +90,9 @@ again; the landing script runs it after the series is applied.
 A scripted driver that boots the real scene on an isolated save, runs a scenario that acts
 through `PlacementController`, the input signals and `BaseState`, and writes a log and
 screenshots. `tools/harness/run.sh <scenario>` runs headless (logic checks);
-`--rendered` opens a window and saves screenshots. `run.sh` passes `--no-cheats` beside
+`--rendered` saves screenshots, with its window minimised, every frame drawn by the driver all the
+same, and on macOS the keyboard handed back to the app the person was using (`--show` keeps the
+window open and on top, `--keep-focus` lets Godot keep the keyboard; `tools/harness/README.md`). `run.sh` passes `--no-cheats` beside
 `--save-path`, so a debug build's dev cheats (`core-economy.md`, `apply_dev_cheats`) stay off
 and every scenario runs on the real numbers; `scenarios/dev_cheats.gd` applies them itself and
 checks them. `tools/harness/README.md` documents the driver, the clock, the isolation and how to

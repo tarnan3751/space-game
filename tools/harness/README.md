@@ -22,6 +22,8 @@ between `src/core`, `src/game` and the scene.
 ```
 tools/harness/run.sh place_and_build                 # headless: logic checks only
 tools/harness/run.sh place_and_build --rendered      # a window; screenshots are saved
+tools/harness/run.sh place_and_build --rendered --show # the window open and on top, not minimised
+tools/harness/run.sh place_and_build --rendered --keep-focus  # Godot keeps the keyboard it takes
 tools/harness/run.sh sounds --rendered --audible      # a rendered run that plays its sounds
 tools/harness/run.sh place_and_build --out <dir>     # output elsewhere
 tools/harness/run.sh place_and_build --timeout 60    # fail if still running after 60 s
@@ -41,23 +43,53 @@ reaches the speakers while agents test (the harness observes plays through `main
 `--audible` to a rendered run to hear it. **Rendered** (`--rendered`) opens the game window at the
 project's 1280x720 and saves each screenshot from the window's viewport texture.
 
-Godot stops drawing a window that is fully covered, and a window that is not drawn leaves every
-later screenshot repeating its last frame, so `run.sh` guards rendered runs three ways:
+A rendered run goes on while the person at the machine works in other apps, so its window keeps
+out of the way and it gives the keyboard back:
 
-- The window is kept on top (`--always-on-top`), so the terminal that launched it does not
-  cover it.
+- **The window is minimised** as the driver starts (`--hide-window`, which `run.sh` passes): it
+  shows for a fraction of a second as Godot opens it, then folds into the Dock. `--show` keeps it
+  open and on top (`--always-on-top`) instead, for watching a run.
+- **Every frame is drawn, seen or not.** Godot's main loop stops drawing a window that cannot be
+  seen (minimised, covered, or on another Space) and sleeps between frames instead, which would
+  leave the viewport texture, and every screenshot after it, on the last frame drawn. The driver
+  turns that sleep off (`OS.low_processor_usage_mode_sleep_usec`) and adds a node, `Drawer`, that
+  processes last in each frame and forces a draw (`RenderingServer.force_draw(false, delta)`) on
+  every frame after one the main loop left undrawn; a frame the main loop draws is never drawn
+  twice. A hidden run therefore draws every frame at about a shown run's rate, and gives the same
+  shots, strips and verdicts. Motion in a strip advances by the real clock either way: the
+  shaders' animation reads `anim_time` (`main.gd`), not the engine's `TIME`, and the forced draw
+  passes the frame's delta, so `TIME` would advance too.
+- **The keyboard goes back.** On macOS Godot makes itself the frontmost app at launch and again
+  during a run. `run.sh` samples the frontmost app every 0.1 s (`lsappinfo`, which needs no
+  permission) and, whenever it is the run's Godot (by pid), activates the app that was frontmost
+  before: the one at the run's start, or one the person brought to the front since. Apps are
+  told apart by pid and activated by pid (`NSRunningApplication` through `osascript`'s
+  Objective-C bridge, which sends no Apple Events and needs no permission), so an app the person
+  quit during the run is not relaunched. Only an app with windows (`ApplicationType`
+  Foreground, not the menu bar or a system agent) is one to return to, and never a Godot: not
+  this run's, nor the coordinator's or another lane's. Godot holds the focus for a sample at
+  most, and the person's app is frontmost at the end. `--keep-focus` lets Godot keep it, for a person who wants to use the window. Elsewhere
+  the watcher does nothing.
 - Rendered runs take turns on a machine: `run.sh` holds the lock directory
   `${TMPDIR:-/tmp}/space-game-harness-rendered.lock` (made with `mkdir`, which is atomic) for
   the run and removes it on exit, a failure or an interrupt. Another rendered run prints that
   it is waiting and polls every two seconds for up to twenty minutes, then fails; a lock older
   than fifteen minutes was left by a run that died and is taken over. A lane just runs `run.sh`
   and waits. Headless runs take no lock.
-- A rendered run fails when any screenshot is byte-identical to any earlier one, so a window
-  that stops drawing part-way is caught too. A shot meant to show that nothing changed is taken
-  with `screenshot(name, true)`: the log line ends in `(may repeat)` and `run.sh` exempts it.
+- A rendered run fails when any screenshot is byte-identical to any earlier one, so frames that
+  stop being drawn part-way are caught. A shot meant to show that nothing changed is taken with
+  `screenshot(name, true)`: the log line ends in `(may repeat)` and `run.sh` exempts it.
+- A rendered run fails when a screenshot, or any frame of a strip, is one colour all over at
+  each point of a 32x18 grid (the driver's `BLANK_PROBES`): a black or blank frame, one never
+  drawn.
+
+What still wants the window shown: watching or using the game (`--show --keep-focus`), and reading
+a frame's cost. A hidden run's frames are drawn by the driver inside the frame's processing and
+never presented to the screen (no buffer swap), so the frame times `profile` and `battle_view`
+measure are best read from a `--show` run; their counts (draw calls, primitives) are the same.
 
 A run exits 0 only when every `check()` passed, Godot logged no `SCRIPT ERROR`, and no rendered
-screenshot repeats an earlier one unless it may. The last lines of `log.txt` are `HARNESS PASS:
+screenshot repeats an earlier one unless it may or is blank. The last lines of `log.txt` are `HARNESS PASS:
 <scenario>` or `HARNESS FAIL: <scenario>, N failed check(s)` followed by each failed check. A
 scenario that does not parse ends the run at once with `HARNESS FAIL: <scenario>, script failed
 to load` and exit code 1. A watchdog ends a scenario still running 300 seconds after it started
@@ -128,7 +160,11 @@ Helpers on `HarnessScenario`:
 - `await frames(n)` — waits `n` frames, so the views and the HUD catch up with a state change
   before a screenshot or a check of a view.
 - `await screenshot(name, may_repeat = false)` — saves `NN-name.png` in a rendered run, logs a
-  skip headless. `may_repeat` exempts the shot from the guard against repeated frames.
+  skip headless. `may_repeat` exempts the shot from the guard against repeated frames. It returns
+  two frames after the capture: reading the texture back and encoding the PNG make that frame
+  long (a fifth of a second or more), and a timer awaited in the frame whose delta carries it
+  would count the capture's time as its own and fire early (a check of a sound `Audio` scheduled
+  by the real clock then ran before the sound played).
 - `await strip(name, count, step_ms, crop = false)` — a frame strip: `count` frames of the window about
   `step_ms` of real time apart, each downscaled to 640x360 and laid out in reading order four to
   a row, saved as one `NN-name.png` numbered with the screenshots. A frame is taken on the first
@@ -139,7 +175,8 @@ Helpers on `HarnessScenario`:
   strip may repeat; the composed PNG is one shot to the guard against repeated frames, like a
   screenshot. `crop` takes the centre half of the window each way instead of the whole (the log
   line says "centre half"), twice the pixels on a close subject. A count under 1 fails a check
-  and saves nothing. Headless runs log and skip it.
+  and saves nothing, a frame one colour all over fails one, and like a screenshot it returns two
+  frames after the last capture. Headless runs log and skip it.
 - `fix_clock(time)`, `release_clock()` — holds the animation clock (`Motion.clock()`, and through
   `main.gd` the shaders' `anim_time`) at `time` seconds from the next frame on, so every moving
   part and surface effect stands at that moment, the same in every run and on every tree: two
@@ -843,7 +880,8 @@ reads. The log ends with a table, one row a sample, and a note on the nested sys
 holds every `fx_*`) and `walls_mask`, so the columns are not summed; `building_views` is apart;
 `audio` (every `Audio.play`) is counted again inside whatever played it.
 Each rendered sample checks that the window drew at least 99% of its frames (`frame_post_draw`
-fired between one process and the next), so a window that stops drawing fails the run, and the
+fired between one process and the next; in a hidden run the driver's forced draws count, as they
+draw the frame), so frames that stop being drawn fail the run, and the
 effect lists' member names it reads through `get()` are checked to resolve. Headless it skips the
 samples and checks the wiring. It checks no cost against a ceiling: the numbers are read.
 
