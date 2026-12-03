@@ -365,8 +365,8 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   It re-jags every `ARC_JAG` (0.06 s): each arc rolls a quarter turn about its line, four poses of
   one mesh, so its kinks flicker; the buffer is handed over once a step while any arc lives.
 - **Muzzle flashes**: an unlit eight-pointed star facing the camera at its size on the frame it is
-  fired, shrinking away over `FLASH_SECONDS` (0.1 s); **ring flashes** (64): a flat unlit ring
-  facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defence).
+  fired, shrinking away over `FLASH_SECONDS` (0.1 s); **ring flashes** (64): a flat unlit ring of 40
+  sides facing the camera, swelling over `RING_SECONDS` (a lens, a coil, a chamber, a waking defence).
 - **Sparks** (96): ten rays facing the camera, flying out past their radius and gone by
   `SPARK_SECONDS`. **Debris** (192): lit chamfered chunks thrown on arcs under `DEBRIS_GRAVITY`,
   settling where they reach the ground and shrinking away over the last quarter of
@@ -393,7 +393,7 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   ground fading from the middle out by its vertex colours, its colour fading over its life; there
   is no light node.
 - **Stun crackles** (64): three jittering zigzag arcs round a stunned unit for its stun.
-- **Impacts** (256): hologram discs that grow and fade by their custom data's w (`holo.gdshader`).
+- **Impacts** (256): hologram discs of 40 sides that grow and fade by their custom data's w (`holo.gdshader`).
   **Scorch marks** (64): soft decals on the ground in five irregular lobes, a deep violet-brown
   (`SCORCH_TINT`) at `SCORCH_ALPHA` (0.55) in the middle fading to nothing at the rim, never a hard
   dark shape, each from its start for `SCORCH_SECONDS` (12 s), shrinking away over the last quarter
@@ -590,7 +590,11 @@ widest zoom (camera size 44), the battle paused once the whole scripted army (th
 and the abilities bar over it since the performance pass folded the idle parts and the UI pass cut
 the HUD's own draws (974 without and about 1,046 with the HUD before them; 1,040 before the weapons
 pass: the bolts' sheath, the effect lists live at that moment and one MultiMesh for the shields),
-1.92 million primitives and about 2.1 to 2.4 ms of render CPU a frame, 110 to 120 fps on a loaded
+1.92 million primitives and about 2.1 to 2.4 ms of render CPU a frame (after the effects' second
+pass, 2026-12-04: 569 draw calls and 1.89 million primitives, 90% of the ceiling, where main just
+before it measured 568 and 1.87 million; the effects live at the paused moment vary from run to
+run by about ten thousand primitives, about the pass's own cost: the bolts' and beams' cores,
+the comic fireballs' lobes and ink shell, the 40-sided rings and the three-lobed smoke), 110 to 120 fps on a loaded
 machine (the same as before the pass, measured alternately), against the maxed base's ceilings
 (`art-style.md`, **Cost**: 1,600, 2.1 million, 6 ms). The units in their near versions would have
 been 2.40 million primitives (2.12 million without their shadows). The sim's step averages about
@@ -599,7 +603,8 @@ budget of cells spent (`battle.md`, **Determinism and performance**): 1.24 to 1.
 `battle` scenario (the faster of two runs per tick); this scenario's single run, measured at 2.6
 to 4.8 ms before the budget in cells, has not been measured again. The frame's process time at its slowest is about 10 ms.
 Each unit type is three draws (its body, its outline and the body's shadow), each effect kind one
-while it has anything to draw (the bolts two, core and sheath; at most about a dozen more than
+while it has anything to draw (the bolts, the beams, the strike's bolt and the EMP pulses two, core
+and sheath; the fireballs two, burst and ink shell; the shields two, dome and edge ring; at most about a dozen more than
 before the weapons pass with every kind live at once), a sprung trap its own view's draws while it
 shows;
 the buildings cost what they cost in the base, less the traps and the walls' own views.

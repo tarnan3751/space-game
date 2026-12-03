@@ -1080,8 +1080,8 @@ func setup(walls: int, area: AABB) -> void:
 	_debris = Debris.new(_multimesh(chunk.to_mesh(), MAX_DEBRIS, area, false), MAX_DEBRIS)
 
 	var disc := LowPolyMesh.new()
-	disc.ring(0.32, 0.5, 0.05, 20, Vector3.ZERO, IMPACT)
-	disc.disc(0.32, 20, Vector3(0, 0.01, 0), IMPACT)
+	disc.ring(0.32, 0.5, 0.05, 40, Vector3.ZERO, IMPACT)
+	disc.disc(0.32, 40, Vector3(0, 0.01, 0), IMPACT)
 	_impacts = _multimesh(disc.to_mesh(), MAX_IMPACTS, area, false)
 	_impact_buffer = Instances.new(MAX_IMPACTS)
 	_impact_at.resize(MAX_IMPACTS)
@@ -1206,11 +1206,11 @@ func setup(walls: int, area: AABB) -> void:
 	_flashes.facing = view
 	# A ring flash: a flat ring of unit radius, its face up, swelling towards the camera.
 	var ring := LowPolyMesh.new()
-	for k: int in 24:
-		var a_in := Parts.around(0.78, 15.0 * k, 0.0)
-		var b_in := Parts.around(0.78, 15.0 * (k + 1), 0.0)
-		var a_out := Parts.around(1.0, 15.0 * k, 0.0)
-		var b_out := Parts.around(1.0, 15.0 * (k + 1), 0.0)
+	for k: int in 40:
+		var a_in := Parts.around(0.78, 9.0 * k, 0.0)
+		var b_in := Parts.around(0.78, 9.0 * (k + 1), 0.0)
+		var a_out := Parts.around(1.0, 9.0 * k, 0.0)
+		var b_out := Parts.around(1.0, 9.0 * (k + 1), 0.0)
 		_both_faces(ring, a_in, b_out, a_out)
 		_both_faces(ring, a_in, b_in, b_out)
 	_rings = Timed.new(_multimesh(ring.to_mesh(), MAX_RINGS, area, false), MAX_RINGS, Timed.Mode.SWELL)
