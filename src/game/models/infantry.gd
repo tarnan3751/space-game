@@ -411,26 +411,28 @@ static func _girdle(m: LowPolyMesh, xf: Transform3D, top: float, k: float, tier:
 	]), 12, xf.origin, UnitModels.hull(tier, true), UnitModels.euler(xf))
 
 
-## A broad shoulder plate of the tier piece (_plate) over the shoulder joint `shoulder` on side
-## `side`, tilted out, a strip along its outer edge: hull mid at Base, orange above, so the brawler
-## keeps its orange on the dark tiers.
+## A broad shoulder plate over the shoulder joint `shoulder` on side `side`, tilted out, a strip
+## along its outer edge in orange. The plate is the tier's trim from Gold (the tier piece, _plate)
+## and hull mid at Base, where an orange plate ran into the orange fists and thigh plates and the
+## brawler read as one orange lump; the orange edge keeps its orange at every tier.
 static func _shoulder_plate(m: LowPolyMesh, waist: Transform3D, shoulder: Vector3, k: float, side: float,
 		tier: int) -> void:
 	var xf := Transform3D(waist.basis * Basis.from_euler(Vector3(0, 0, deg_to_rad(-side * 24.0))),
 		shoulder + waist.basis * Vector3(side * 0.04, 0.035, 0) * k)
-	m.box_chamfered(Vector3(0.22, 0.06, 0.2) * k, 0.03 * k, xf.origin, _plate(tier), UnitModels.euler(xf))
-	m.box_chamfered(Vector3(0.03, 0.068, 0.202) * k, 0.012 * k, xf * (Vector3(side * 0.098, 0, 0) * k),
-		UnitModels.trim(tier) if tier == Parts.Tier.BASE else ORANGE_SMALL,
+	m.box_chamfered(Vector3(0.22, 0.06, 0.2) * k, 0.03 * k, xf.origin,
+		Figures.JOINT_FLAT if tier == Parts.Tier.BASE else _plate(tier), UnitModels.euler(xf))
+	m.box_chamfered(Vector3(0.03, 0.068, 0.202) * k, 0.012 * k, xf * (Vector3(side * 0.098, 0, 0) * k), ORANGE_SMALL,
 		UnitModels.euler(xf))
 
 
 ## A big fist on the wrist joint `xf`, over the automaton's hand: an army-orange mitt nearly twice
 ## its size at every tier, so the brawler reads as two big fists on the dark field, a knuckle band
-## of the tier's trim across it (gunmetal at Base, where the trim is hull mid).
+## of the tier's trim across it (cream at Base, where the trim is hull mid, so the fist shows its
+## knuckles).
 static func _fist(m: LowPolyMesh, xf: Transform3D, k: float, tier: int) -> void:
 	var down := UnitModels.euler(xf, Vector3(180, 0, 0))
 	m.lathe(PackedVector2Array([
 		Vector2(0.056 * k, -0.014 * k), Vector2(0.088 * k, 0.036 * k), Vector2(0.078 * k, 0.106 * k), Vector2(0, 0.122 * k),
 	]), 10, xf.origin, Figures.ARMY_SMALL, down)
 	m.lathe(PackedVector2Array([Vector2(0.091 * k, 0.058 * k), Vector2(0.089 * k, 0.086 * k)]), 10,
-		xf.origin, Parts.GUNMETAL if tier == Parts.Tier.BASE else UnitModels.trim(tier, true), down)
+		xf.origin, Figures.SUIT_FLAT if tier == Parts.Tier.BASE else UnitModels.trim(tier, true), down)
