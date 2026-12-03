@@ -15,7 +15,7 @@ extends RefCounted
 ## Rig.AIM, and carried 15 degrees across the body to its left; BattleUnits turns the ranger by as
 ## much while it aims) and how far along it the fore hand holds it from the grip.
 const STOCK_LENGTH := 0.1
-const BARREL_LENGTH := 0.26
+const BARREL_LENGTH := 0.32
 const LOW_READY := Vector3(0.2241, -0.5, 0.8365)
 const FORE_SPAN := 0.05
 
@@ -229,31 +229,33 @@ static func _torso_top(j: Figures.Joints, k: float) -> float:
 ## The blaster from the grip hand `grip` past the fore hand `fore` to its muzzle (BARREL_LENGTH from
 ## the grip): a comic blaster, not a scaled rifle. A fat gunmetal receiver between the hands, as
 ## wide as the gloves, a gunmetal stock behind the grip, a dark magazine under it, a chunky shroud
-## over the fore end (orange at Base, the tier's trim above: _shroud), so the gun is not all dark, a
-## short fat barrel (0.05) and a muzzle bell glowing in the tier's glow, its mouth the `muzzle`
+## over the fore end (cream at Base, against the orange gloves, the tier's trim above: _shroud) with
+## a band of the tier's glow round it, so the gun is not all dark and reads apart from the hands, a
+## short fat barrel (0.06) and a big muzzle bell glowing in the tier's glow, its mouth the `muzzle`
 ## socket.
 static func _rifle(m: LowPolyMesh, grip: Vector3, fore: Vector3, tier: int) -> void:
 	var along := (fore - grip).normalized()
 	var under := (Vector3.DOWN - along * along.dot(Vector3.DOWN)).normalized()
-	Parts.beam(m, grip - along * 0.03, fore + along * 0.03, 0.1, Parts.GUNMETAL, 0.025)
-	Parts.beam(m, grip - along * STOCK_LENGTH, grip - along * 0.025, 0.07, Parts.GUNMETAL, 0.02)
+	Parts.beam(m, grip - along * 0.03, fore + along * 0.03, 0.11, Parts.GUNMETAL, 0.025)
+	Parts.beam(m, grip - along * STOCK_LENGTH, grip - along * 0.025, 0.075, Parts.GUNMETAL, 0.02)
 	var mag := grip + along * 0.04
 	Parts.beam(m, mag, mag + under * 0.09, 0.05, Parts.HULL_DARK, 0.014)
-	var shroud := fore + along * 0.12
-	Parts.beam(m, fore + along * 0.02, shroud, 0.12, _shroud(tier), 0.03)
+	var shroud := fore + along * 0.17
+	Parts.beam(m, fore + along * 0.02, shroud, 0.14, _shroud(tier), 0.03)
+	Parts.beam(m, fore + along * 0.1, fore + along * 0.13, 0.148, UnitModels.glow(tier), 0.01)
 	var muzzle := grip + along * BARREL_LENGTH
-	var mouth := muzzle - along * 0.05
-	Parts.pipe(m, shroud, mouth, 0.05, Parts.GUNMETAL, 10, false)
-	m.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.078, 0.05), Vector2(0.0, 0.05)]), 10, mouth,
+	var mouth := muzzle - along * 0.06
+	Parts.pipe(m, shroud, mouth, 0.06, Parts.GUNMETAL, 10, false)
+	m.lathe(PackedVector2Array([Vector2(0.06, 0.0), Vector2(0.095, 0.06), Vector2(0.0, 0.06)]), 10, mouth,
 		UnitModels.glow(tier, Surf.PULSE), Parts.facing(along))
 	m.socket("muzzle", muzzle, along)
 
 
-## The paint of a weapon's light part (the ranger's shroud, the jet trooper's carbine's): orange at
-## Base, against the cream suit, and the tier's trim from Gold, so every weapon has one part that is
-## not dark and it carries the tier.
+## The paint of a weapon's light part (the ranger's shroud, the jet trooper's carbine's): cream at
+## Base on the flat layer, apart from the orange gloves holding it, and the tier's trim from Gold,
+## so every weapon has one part that is not dark and it carries the tier.
 static func _shroud(tier: int) -> Surf:
-	return ORANGE_SMALL if tier == Parts.Tier.BASE else UnitModels.trim(tier)
+	return Figures.SUIT_FLAT if tier == Parts.Tier.BASE else UnitModels.trim(tier)
 
 
 ## The ranger's pack on the waist `xf`'s back (the torso `top` high): a shell over the lower part
