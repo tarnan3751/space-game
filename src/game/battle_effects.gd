@@ -119,8 +119,13 @@ const DEBRIS_SECONDS := 2.2
 const DEBRIS_GRAVITY := 12.0
 ## How far short of the point it was aimed at a shot's impact lands at least (world units).
 const SURFACE := 0.35
-## How long a scorch mark lasts.
-const SCORCH_SECONDS := 20.0
+## How long a scorch mark lasts; its colour, a deep violet-brown, its alpha at its middle, falling
+## to nothing at its rim; its lobes and how far they reach in and out.
+const SCORCH_SECONDS := 12.0
+const SCORCH_TINT := Color("3a2440")
+const SCORCH_ALPHA := 0.55
+const SCORCH_LOBES := 5
+const SCORCH_LOBE_REACH := 0.2
 ## A vortex: its strands' turns along the beam, how fast they turn (radians a second: their bands
 ## scroll towards the well), its fade in and out, its sheath's pulse (a second) and how far it
 ## swells, and how often its ends emit: a ring tightening round the held unit (its life, its size
@@ -843,7 +848,6 @@ static var CORE := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLI
 static var BOLT_SHEATH := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var IMPACT := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.HOLO, true)
 static var ARC := Surf.make(MaterialKit.Layer.GLOW, Color("cfe9ff"), 1.0, Surf.UNLIT | Surf.JITTER | Surf.LIGHTNING)
-static var SCORCH := Surf.make(MaterialKit.Layer.ROCK, Color("2c2838"), 1.0, Surf.LIT, false, false)
 static var SHIELD := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
 ## The strike's crosshair: an unlit glow the instance colour tints, pulsing.
 static var MARKER := Surf.make(MaterialKit.Layer.GLOW, Color.WHITE, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
@@ -1062,9 +1066,7 @@ func setup(walls: int, area: AABB) -> void:
 	_arc_start.resize(MAX_ARCS)
 	_arc_width.resize(MAX_ARCS)
 
-	var scorch := LowPolyMesh.new()
-	scorch.disc(0.5, 12, Vector3.ZERO, SCORCH)
-	_scorches = Timed.new(_multimesh(scorch.to_mesh(), MAX_SCORCH, area, false), MAX_SCORCH, Timed.Mode.MARK)
+	_scorches = Timed.new(_multimesh(_scorch_mesh(), MAX_SCORCH, area, false), MAX_SCORCH, Timed.Mode.MARK)
 
 	var strip := BuildingModels.wall_rubble()
 	_wall_rubble = _multimesh(strip.body, maxi(walls, 1), area, true)
@@ -2115,6 +2117,46 @@ func _noise(salt: int) -> float:
 	_scatter += 1
 	var x := sin(float(_scatter * 31 + salt * 977) * 12.9898) * 43758.5453
 	return x - floorf(x)
+
+
+## The scorch mark's mesh: a soft decal on the ground, half a unit across, its rim in SCORCH_LOBES
+## irregular lobes, SCORCH_TINT at SCORCH_ALPHA in the middle fading to nothing at the rim by its
+## vertex colours, on an unshaded alpha-blended material; it shrinks away at the end of its life
+## (Timed's MARK).
+static func _scorch_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var sides := 30
+	var middle := Color(SCORCH_TINT, SCORCH_ALPHA)
+	var halfway := Color(SCORCH_TINT, SCORCH_ALPHA * 0.75)
+	var rim := Color(SCORCH_TINT, 0.0)
+	for k: int in sides:
+		var corners: Array[Vector3] = []
+		for side: int in [k, k + 1]:
+			var a := TAU * side / sides
+			var lobe := 1.0 + SCORCH_LOBE_REACH * sin(SCORCH_LOBES * a + 0.7 * sin(3.0 * a))
+			corners.append(Vector3(cos(a), 0.0, sin(a)) * 0.5 * lobe)
+		var inner_a := corners[0] * 0.55
+		var inner_b := corners[1] * 0.55
+		for corner: Array in [[Vector3.ZERO, middle], [inner_b, halfway], [inner_a, halfway],
+				[inner_a, halfway], [inner_b, halfway], [corners[1], rim],
+				[inner_a, halfway], [corners[1], rim], [corners[0], rim]]:
+			vertices.append(corner[0])
+			colors.append(corner[1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mesh.surface_set_material(0, material)
+	return mesh
 
 
 ## The glow decal's mesh: a unit-radius disc on the ground, white in the middle fading to nothing

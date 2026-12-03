@@ -372,8 +372,10 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   is no light node.
 - **Stun crackles** (64): three jittering zigzag arcs round a stunned unit for its stun.
 - **Impacts** (256): hologram discs that grow and fade by their custom data's w (`holo.gdshader`).
-  **Scorch marks** (64): dark discs, each from its start for `SCORCH_SECONDS` (20 s), shrinking
-  away over the last quarter (`Timed`'s MARK), so the field clears: left by big blasts (the
+  **Scorch marks** (64): soft decals on the ground in five irregular lobes, a deep violet-brown
+  (`SCORCH_TINT`) at `SCORCH_ALPHA` (0.55) in the middle fading to nothing at the rim, never a hard
+  dark shape, each from its start for `SCORCH_SECONDS` (12 s), shrinking away over the last quarter
+  (`Timed`'s MARK), so the field clears: left by big blasts (the
   bomber's bomb, the titan's and the orbital cannon's shells), mines, crashes and wrecks only.
 
 A projectile's impact lands short of the point it was aimed at (a unit's middle, a building's
