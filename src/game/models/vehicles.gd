@@ -317,7 +317,8 @@ static func _hatch(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 ## The titan: a giant biped walker, the loudest unit. Massive legs with orange plates, knee joints
 ## and big feet under a crewed bridge: a tier-hull hull with an orange rear block, two colonists seated
 ## on seats (UnitModels.seat_under) behind a wide glass windscreen and a dark dashboard, two huge
-## cannon arms glowing at their muzzles and an antenna mast with a blinking lamp. Its legs step on
+## cannon arms glowing at their muzzles and an antenna mast with a blinking lamp. The rear block's
+## cap is cream at Base (the trim there, hull mid, was the one dull plate) and the tier's trim above. Its legs step on
 ## the heavy channels and its cannons recoil in turn, as the siege walker's.
 static func build_titan(p: Parts) -> void:
 	var m := p.body
@@ -327,7 +328,8 @@ static func build_titan(p: Parts) -> void:
 		_titan_leg(m, UnitModels.pivot(Vector3(side * 0.42, 1.2, 0)), side, tier)
 	m.box_chamfered(Vector3(1.04, 0.42, 0.86), 0.09, Vector3(0, 1.3, 0), UnitModels.veined(tier))
 	m.box_chamfered(Vector3(1.04, 0.32, 0.36), 0.08, Vector3(0, 1.72, -0.25), ORANGE)
-	m.box_chamfered(Vector3(0.9, 0.05, 0.3), 0.02, Vector3(0, 2.04, -0.25), UnitModels.trim(tier))
+	m.box_chamfered(Vector3(0.9, 0.05, 0.3), 0.02, Vector3(0, 2.04, -0.25),
+		Parts.HULL_LIGHT if tier == Parts.Tier.BASE else UnitModels.trim(tier))
 	var seat := UnitModels.seat_under(1.72 + UnitModels.canopy_top(0.54, 34.0), 0.42)
 	for side: float in [1.0, -1.0]:
 		m.box_chamfered(Vector3(0.16, seat - 1.72, 0.16), 0.025, Vector3(side * 0.2, 1.72, 0.04), Parts.HULL_DARK)

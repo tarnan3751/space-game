@@ -27,7 +27,9 @@ const BRAWLER_SCALE := 1.08
 ## How high the jet trooper's lower sole hovers.
 const JET_HOVER := 0.5
 
-## The breacher's fuse lamp: blinking red, at every tier, since it says the pack is live.
+## The breacher's fuse lamp: blinking red, at every tier, since it says the pack is live. Its off
+## phase is BLINK's shared floor (0.35, effects.gdshaderinc), a dark red; brighter off phases wait on
+## that floor, not on the lamp's colour.
 static var FUSE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.DEFENCE, 1.0, Surf.UNLIT | Surf.BLINK, true, false)
 ## The breacher's hazard paint: a solid hazard yellow on the flat layer and one ink-black band
 ## across each painted part, so its secondary colour reads yellow at the battle zoom (the hazard
@@ -389,11 +391,12 @@ static func _nozzle(m: LowPolyMesh, xf: Transform3D, body: Vector4, exhaust: Str
 	Figures.stamp(m, [body])
 
 
-## A stub wing from `xf` out along its X to side `side`: a plate of the tier piece (_plate) swept
-## back 25 degrees and tipped up a little.
+## A stub wing from `xf` out along its X to side `side`: a narrow plate of the tier piece (_plate)
+## swept back 40 degrees and angled up 20, so the pair reads as swept wings from the camera, not one
+## plank across the shoulders.
 static func _stub_wing(m: LowPolyMesh, xf: Transform3D, side: float, tier: int) -> void:
-	m.box_chamfered(Vector3(0.24, 0.03, 0.1), 0.012, xf * Vector3(side * 0.1, 0, 0), _plate(tier),
-		UnitModels.euler(xf, Vector3(0, side * 25.0, side * 12.0)))
+	m.box_chamfered(Vector3(0.26, 0.03, 0.08), 0.012, xf * Vector3(side * 0.09, 0.02, -0.06), _plate(tier),
+		UnitModels.euler(xf, Vector3(0, side * 40.0, side * 20.0)))
 
 
 # --- The brawler's ------------------------------------------------------------------------

@@ -64,6 +64,12 @@ const VEIN_TINT := Color("c9a2ff")
 const VEIN_REPEAT := 0.4
 static var VEINS := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REPEAT, Surf.UNLIT)
 static var VEINS_ROUND := Surf.make(MaterialKit.Layer.VEINS, VEIN_TINT, VEIN_REPEAT, Surf.UNLIT, true)
+## Obsidian's and Crown's hull: the buildings' obsidian (Parts.OBSIDIAN) at OBSIDIAN_REPEAT, a
+## third of their repeat, so a unit's plate lies inside one facet: at the buildings' repeat the
+## facets' pale edge glints fell on a unit's small plates as stray light triangles, confetti.
+const OBSIDIAN_REPEAT := 0.3
+static var OBSIDIAN := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY)
+static var OBSIDIAN_ROUND := Surf.make(MaterialKit.Layer.OBSIDIAN, Parts.OBSIDIAN_TINT, OBSIDIAN_REPEAT, Surf.GLOSSY, true)
 ## Obsidian's trim: a violet light strip, the glow layer in the veins' violet, unlit and steady, as
 ## Chrome's cyan strip (Parts.CYAN_STRIP) is a light: chrome trim on obsidian read as grey.
 static var OBSIDIAN_TRIM := Surf.make(MaterialKit.Layer.GLOW, VEIN_TINT, 1.0, Surf.UNLIT, true)
@@ -163,7 +169,7 @@ static func build(type: String, tier: int, detail: float = 1.0) -> Parts:
 ## The main hull of `tier` (plates, chassis, fuselage, armour); `smooth` for the smooth version.
 static func hull(tier: int, smooth: bool = false) -> Surf:
 	if tier >= Parts.Tier.OBSIDIAN:
-		return Parts.OBSIDIAN_ROUND if smooth else Parts.OBSIDIAN
+		return OBSIDIAN_ROUND if smooth else OBSIDIAN
 	if tier == Parts.Tier.CHROME:
 		return Parts.CHROME_ROUND if smooth else Parts.CHROME
 	return Parts.HULL_LIGHT_ROUND if smooth else Parts.HULL_LIGHT
@@ -230,7 +236,7 @@ static func crew_look(tier: int) -> Figures.Look:
 			look.crest = OBSIDIAN_TRIM
 			look.pads = OBSIDIAN_TRIM
 		Parts.Tier.CROWN:
-			look.helmet = Parts.OBSIDIAN_ROUND
+			look.helmet = OBSIDIAN_ROUND
 			look.crest = Parts.GOLD_ROUND
 			look.pads = CROWN_TRIM_ROUND
 	return look
