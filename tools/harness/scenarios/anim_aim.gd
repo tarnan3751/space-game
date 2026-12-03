@@ -23,7 +23,7 @@ extends HarnessScenario
 ##
 ## Then per pitching defence (PITCHERS, at level 1 and the laser turret, flak cannon and ion beam at
 ## their top level too, and the flak cannon and ion beam at their top level against a Gunship,
-## "-pitch-gunship") "<type>-<level>-pitch" (PITCH_FRAMES at PITCH_STEP_MS, the orbital cannon's
+## "-pitch-gunship") "<type>-<level>-pitch" (PITCH_FRAMES at PITCH_STEP_MS, the two lobbing guns'
 ## at PITCH_SLOW_STEP_MS, camera PITCH_ZOOM, cropped): a unit deployed off to the screen's right
 ## coming at it, so the barrels lie across the screen as they tilt. Checks: the defence pitches
 ## (BuildingView.can_pitch), its barrels' elevation sweeps at least MIN_PITCH_SWEEP (or 0.9 of the
@@ -104,8 +104,9 @@ const PITCH_GUNSHIP: Array[String] = ["flak_cannon", "ion_beam"]
 const PITCH_SILO := Vector2i(-12, 10)
 const PITCH_FRAMES := 16
 const PITCH_STEP_MS := 300
-## The orbital cannon's tank takes longer to close.
+## The lobbing guns' units start at the edge of their reach and take longer to close.
 const PITCH_SLOW_STEP_MS := 1000
+const PITCH_SLOW: Array[String] = ["orbital_cannon", "plasma_mortar"]
 const PITCH_ZOOM := 9.0
 ## The least the barrels' elevation must sweep over a pitch strip (degrees), or 0.9 of the way
 ## from their built elevation to the elevation they want at its end, if that is less.
@@ -238,7 +239,7 @@ func _pitch(main: MainScript, type: String, level: int, unit: String = "") -> vo
 	var built := defence.elevation()
 	_place(view)
 	await _strip(main, "%s-%d-pitch%s" % [type, level, "" if unit == "" else "-" + unit], PITCH_FRAMES,
-		PITCH_SLOW_STEP_MS if type == "orbital_cannon" else PITCH_STEP_MS, true)
+		PITCH_SLOW_STEP_MS if PITCH_SLOW.has(type) else PITCH_STEP_MS, true)
 	var low := INF
 	var high := -INF
 	for elevation: float in _elevations:

@@ -982,7 +982,7 @@ strip. Each battle is surrendered and left before the next.
   is drawn at: the body's hold while set, else the clock); and `reveal` (8, 60 ms): a cloaked sentry as the unit comes within its range,
   checked to show every step of its fade in and end as itself. Before those, per pitching
   defence (at level 1, and the laser turret, flak cannon and ion beam at their top level too),
-  `<type>-<level>-pitch` (16, 300 ms; the orbital cannon's 1,000 ms; size 9, cropped): a unit
+  `<type>-<level>-pitch` (16, 300 ms; the two lobbing guns' 1,000 ms; size 9, cropped): a unit
   deployed off to the screen's right comes at it (a Bomber for the guns that shoot at the air, a
   Brawler for the laser turret, the cloaked sentry and the plasma mortar, a Hover Tank from far
   off for the orbital cannon; the two lobbing guns' from the edge of their reach, so the barrels
