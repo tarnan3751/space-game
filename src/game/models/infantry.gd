@@ -10,15 +10,14 @@ extends RefCounted
 ## its stripe and its shoulder pads (UnitModels.crew_look), the breacher's pauldrons, the jet
 ## trooper's wings and the brawler's shoulder plates (_plate); the suits keep the colonist's paint.
 
-## The ranger's rifle, held at low ready: how far it reaches behind the grip hand and past the
-## fore hand, the way it points (forward and 30 degrees down, raised level when it aims: Rig.AIM,
-## and carried 15 degrees across the body to its left, so the rifle shows beside the legs from the
-## front; BattleUnits turns the ranger by as much while it aims) and how far along it the fore hand
-## holds it from the grip.
+## The ranger's blaster, held across the chest: how far it reaches behind the grip hand and past
+## it to the muzzle, the way it points (forward and 30 degrees down, raised level when it aims:
+## Rig.AIM, and carried 15 degrees across the body to its left; BattleUnits turns the ranger by as
+## much while it aims) and how far along it the fore hand holds it from the grip.
 const STOCK_LENGTH := 0.1
-const BARREL_LENGTH := 0.15
+const BARREL_LENGTH := 0.26
 const LOW_READY := Vector3(0.2241, -0.5, 0.8365)
-const FORE_SPAN := 0.07
+const FORE_SPAN := 0.05
 
 ## The breacher's colonist scale (0.85 tall) and the brawler's automaton scale (about 1.0 tall to
 ## its antenna, crouched).
@@ -45,9 +44,10 @@ static var FLAME := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, S
 static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 
 
-## The ranger: the colonist with a short rifle held at low ready, a pack over its backpack and a
-## pistol in a holster on the right thigh, rigged (Figures.walk_rig): its legs walk, and its arms and rifle are one group on
-## Rig.AIM, raised to aim and kicked by each shot; the rifle's muzzle is its `muzzle` socket.
+## The ranger: the colonist with a fat comic blaster held across its chest, pointing forward and
+## down, and a pack over its backpack, rigged (Figures.walk_rig): its legs walk, and its arms and
+## the blaster are one group on Rig.AIM, raised to aim and kicked by each shot; the blaster's muzzle
+## is its `muzzle` socket.
 static func build_ranger(p: Parts) -> void:
 	var m := p.body
 	var pose := _low_ready()
@@ -59,8 +59,6 @@ static func build_ranger(p: Parts) -> void:
 	var grip := _hand(j, 1, 1.0)
 	m.rig = rigging.shoulders[1]
 	_rifle(m, grip, grip + LOW_READY.normalized() * FORE_SPAN, p.tier)
-	m.rig = rigging.hips[1]
-	_holster(m, j.hips[1], 1.0, -1.0, p.tier)
 	m.rig = Vector4.ZERO
 	_ranger_pack(m, j.waist, _torso_top(j, 1.0), p.tier)
 	m.ink = ink
@@ -148,14 +146,15 @@ static func build_brawler(p: Parts) -> void:
 
 # --- Poses ---------------------------------------------------------------------------
 
-## Low ready, on the neutral pose (Figures.neutral) the rig walks from: the right hand at the grip
-## in front of the belly, its forearm brought in, the left arm reaching down and forward to the fore
-## end, so the rifle points forward and down (LOW_READY).
+## The blaster's carry, on the neutral pose (Figures.neutral) the rig walks from: the right hand at
+## the grip in front of the chest, its elbow bent hard, the left forearm across the chest to the
+## fore end beside it, so the blaster lies against the cream torso, pointing forward and down
+## (LOW_READY), and breaks the figure's outline from the front and the back.
 static func _low_ready() -> Figures.Pose:
 	var pose := Figures.neutral()
-	pose.shoulder_swing = PackedFloat32Array([46.0, -10.0])
-	pose.shoulder_out = PackedFloat32Array([-26.0, -40.0])
-	pose.elbow = PackedFloat32Array([0.0, 70.0])
+	pose.shoulder_swing = PackedFloat32Array([58.0, 15.0])
+	pose.shoulder_out = PackedFloat32Array([-40.0, -40.0])
+	pose.elbow = PackedFloat32Array([20.0, 95.0])
 	return pose
 
 
@@ -209,7 +208,7 @@ static func _hand(j: Figures.Joints, s: int, k: float) -> Vector3:
 	return j.wrists[s] * Vector3(0, -0.042 * k, 0)
 
 
-## The paint of the gear the infantry wear over their suits (packs, holsters, plates): orange to
+## The paint of the packs the infantry wear over their suits: orange to
 ## Gold, so it stays bright, and the tier's hull from Chrome, so the tier shows on it.
 static func _gear(tier: int, smooth: bool = false) -> Surf:
 	if tier < Parts.Tier.CHROME:
@@ -225,31 +224,34 @@ static func _torso_top(j: Figures.Joints, k: float) -> float:
 
 # --- The ranger's ------------------------------------------------------------------------
 
-## The rifle from the grip hand `grip` to the fore hand `fore` and on: a gunmetal receiver
-## between the hands, a stock of the tier's trim behind the grip, a magazine under it, a thin
-## barrel past the fore hand and a glowing muzzle of the tier.
+## The blaster from the grip hand `grip` past the fore hand `fore` to its muzzle (BARREL_LENGTH from
+## the grip): a comic blaster, not a scaled rifle. A fat gunmetal receiver between the hands, as
+## wide as the gloves, a gunmetal stock behind the grip, a dark magazine under it, a chunky shroud
+## over the fore end (orange at Base, the tier's trim above: _shroud), so the gun is not all dark, a
+## short fat barrel (0.05) and a muzzle bell glowing in the tier's glow, its mouth the `muzzle`
+## socket.
 static func _rifle(m: LowPolyMesh, grip: Vector3, fore: Vector3, tier: int) -> void:
 	var along := (fore - grip).normalized()
 	var under := (Vector3.DOWN - along * along.dot(Vector3.DOWN)).normalized()
-	Parts.beam(m, grip - along * 0.02, fore + along * 0.03, 0.065, Parts.GUNMETAL, 0.018)
-	Parts.beam(m, grip - along * STOCK_LENGTH, grip - along * 0.015, 0.05, UnitModels.trim(tier), 0.014)
-	var mag := grip + along * 0.06
-	Parts.beam(m, mag, mag + under * 0.07, 0.036, Parts.HULL_DARK, 0.01)
-	Parts.beam(m, fore + along * 0.03, fore + along * 0.09, 0.075, Parts.GUNMETAL, 0.018)
-	var muzzle := fore + along * BARREL_LENGTH
-	Parts.pipe(m, fore + along * 0.09, muzzle, 0.03, Parts.GUNMETAL, 10)
-	m.orb(0.038, 8, 3, muzzle, UnitModels.glow(tier, Surf.PULSE, false))
+	Parts.beam(m, grip - along * 0.03, fore + along * 0.03, 0.1, Parts.GUNMETAL, 0.025)
+	Parts.beam(m, grip - along * STOCK_LENGTH, grip - along * 0.025, 0.07, Parts.GUNMETAL, 0.02)
+	var mag := grip + along * 0.04
+	Parts.beam(m, mag, mag + under * 0.09, 0.05, Parts.HULL_DARK, 0.014)
+	var shroud := fore + along * 0.12
+	Parts.beam(m, fore + along * 0.02, shroud, 0.12, _shroud(tier), 0.03)
+	var muzzle := grip + along * BARREL_LENGTH
+	var mouth := muzzle - along * 0.05
+	Parts.pipe(m, shroud, mouth, 0.05, Parts.GUNMETAL, 10, false)
+	m.lathe(PackedVector2Array([Vector2(0.05, 0.0), Vector2(0.078, 0.05), Vector2(0.0, 0.05)]), 10, mouth,
+		UnitModels.glow(tier, Surf.PULSE), Parts.facing(along))
 	m.socket("muzzle", muzzle, along)
 
 
-## A holster on the thigh from the hip joint `hip`, on its outside (`side`, -1 the right): a
-## chamfered pouch (orange to Gold, the tier's hull from Chrome) with a gunmetal pistol grip
-## standing out of its top.
-static func _holster(m: LowPolyMesh, hip: Transform3D, k: float, side: float, tier: int) -> void:
-	m.box_chamfered(Vector3(0.036, 0.1, 0.07) * k, 0.012 * k, hip * (Vector3(side * 0.066, -0.15, 0.0) * k), _gear(tier),
-		UnitModels.euler(hip))
-	m.box_chamfered(Vector3(0.026, 0.05, 0.034) * k, 0.008 * k, hip * (Vector3(side * 0.066, -0.06, -0.012) * k),
-		Parts.GUNMETAL, UnitModels.euler(hip, Vector3(-12, 0, 0)))
+## The paint of a weapon's light part (the ranger's shroud, the jet trooper's carbine's): orange at
+## Base, against the cream suit, and the tier's trim from Gold, so every weapon has one part that is
+## not dark and it carries the tier.
+static func _shroud(tier: int) -> Surf:
+	return ORANGE_SMALL if tier == Parts.Tier.BASE else UnitModels.trim(tier)
 
 
 ## The ranger's pack on the waist `xf`'s back (the torso `top` high): a shell over the lower part
@@ -339,17 +341,21 @@ static func _charge_pack(m: LowPolyMesh, xf: Transform3D, top: float, k: float) 
 
 # --- The jet trooper's ------------------------------------------------------------------------
 
-## The carbine in the hand on the wrist joint `wrist`, pointing along the hand: one-handed, two
-## thirds of the ranger's rifle, held over the glove: a fat gunmetal receiver, a short stock of the
-## tier's trim behind the hand, a fat barrel and a glowing muzzle of the tier, its `muzzle` socket.
+## The carbine in the hand on the wrist joint `wrist`, pointing along the hand: one-handed, the
+## ranger's blaster made shorter, held over the glove: a fat gunmetal receiver, a short gunmetal
+## stock behind the hand, a chunky shroud (_shroud), a fat barrel (0.045) and a muzzle bell in the
+## tier's glow, its mouth the `muzzle` socket.
 static func _carbine(m: LowPolyMesh, wrist: Transform3D, tier: int) -> void:
 	var along := -wrist.basis.y.normalized()
 	var grip := wrist * Vector3(0, -0.042, 0.05)
-	Parts.beam(m, grip - along * 0.04, grip + along * 0.08, 0.07, Parts.GUNMETAL, 0.018)
-	Parts.beam(m, grip - along * 0.1, grip - along * 0.035, 0.046, UnitModels.trim(tier), 0.012)
-	var muzzle := grip + along * 0.19
-	Parts.pipe(m, grip + along * 0.08, muzzle, 0.03, Parts.GUNMETAL, 10)
-	m.orb(0.036, 8, 3, muzzle, UnitModels.glow(tier, Surf.PULSE, false))
+	Parts.beam(m, grip - along * 0.04, grip + along * 0.06, 0.09, Parts.GUNMETAL, 0.022)
+	Parts.beam(m, grip - along * 0.1, grip - along * 0.035, 0.06, Parts.GUNMETAL, 0.016)
+	Parts.beam(m, grip + along * 0.05, grip + along * 0.13, 0.1, _shroud(tier), 0.025)
+	var muzzle := grip + along * 0.22
+	var mouth := muzzle - along * 0.04
+	Parts.pipe(m, grip + along * 0.13, mouth, 0.045, Parts.GUNMETAL, 10, false)
+	m.lathe(PackedVector2Array([Vector2(0.045, 0.0), Vector2(0.066, 0.04), Vector2(0.0, 0.04)]), 10, mouth,
+		UnitModels.glow(tier, Surf.PULSE), Parts.facing(along))
 	m.socket("muzzle", muzzle, along)
 
 
