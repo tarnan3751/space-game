@@ -19,6 +19,9 @@ static var ORANGE_FINE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 static var ORANGE_LEG := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 2.0)
 ## The dune runner's tyres: dark hull, smooth, so they read as rubber.
 static var TYRE := Parts.HULL_DARK_ROUND
+## The dune runner's headlamps: a warm white glow, unlit, at every tier, so they read as lamps and
+## not as more muzzles.
+static var HEADLAMP := Surf.make(MaterialKit.Layer.GLOW, Color("fff1c4"), 1.0, Surf.UNLIT, true)
 
 
 # --- The dune runner -------------------------------------------------------------------
@@ -30,8 +33,8 @@ const RUNNER_WHEEL := 0.15
 ## broad hub caps, its deck plates (UnitModels.deck) where the camera sees them: a long fender along
 ## each side over the wheels, beside the seat, and a rear deck round the engine block. An orange
 ## bonnet and roll cage, an engine block of the tier's panels with two glowing exhausts behind, a
-## colonist driver at the wheel behind the dash, and a pintle twin gun on the cage between two lamps
-## of the tier's glow. The wheels roll on Rig.WHEEL.
+## colonist driver at the wheel behind the dash, a pintle twin gun on the cage, and two warm white
+## headlamps on the bumper. The wheels roll on Rig.WHEEL.
 static func build_dune_runner(p: Parts) -> void:
 	var m := p.body
 	var tier := p.tier
@@ -41,6 +44,8 @@ static func build_dune_runner(p: Parts) -> void:
 	UnitModels.deck(m, Vector3(0.3, 0.012, 0.18), Vector3(0, 0.25, -0.29), tier)
 	m.box_chamfered(Vector3(0.34, 0.07, 0.2), 0.03, Vector3(0, 0.255, 0.27), ORANGE_FINE)
 	m.box_chamfered(Vector3(0.32, 0.06, 0.06), 0.025, Vector3(0, 0.12, 0.41), UnitModels.trim(tier))
+	for side: float in [1.0, -1.0]:
+		m.orb(0.035, 8, 3, Vector3(side * 0.11, 0.13, 0.445), HEADLAMP)
 	_engine_block(m, UnitModels.pivot(Vector3(0, 0.255, -0.3)), tier)
 	for z: float in [0.27, -0.27]:
 		for side: float in [1.0, -1.0]:
@@ -66,17 +71,17 @@ static func _engine_block(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 
 ## A wheel on the hub pivot `xf`, its axle along the pivot's +Y (outwards): a chunky dark tyre of
 ## `radius` and `width`, rounded at its shoulders and open on its inner face, which the hull hides,
-## a broad hub cap of the tier's trim on its outer face and an orange bar across the cap, so the
-## wheel shows it turning.
+## a broad flat hub cap of the tier's trim on its outer face and an orange bar across the cap, so
+## the wheel shows it turning.
 static func _wheel(m: LowPolyMesh, xf: Transform3D, radius: float, width: float, tier: int) -> void:
 	var half := width * 0.5
 	m.lathe(PackedVector2Array([
 		Vector2(radius * 0.9, -half), Vector2(radius, -half + width * 0.15),
 		Vector2(radius, half - width * 0.15), Vector2(radius * 0.9, half), Vector2(radius * 0.45, half),
 	]), 10, xf.origin, TYRE, UnitModels.euler(xf))
-	m.dome(radius * 0.7, width * 0.4, 10, 2, xf * Vector3(0, half - 0.004, 0), UnitModels.trim(tier, true),
+	m.dome(radius * 0.7, width * 0.14, 10, 2, xf * Vector3(0, half - 0.004, 0), UnitModels.trim(tier, true),
 		UnitModels.euler(xf))
-	m.box(Vector3(radius * 1.3, width * 0.32, radius * 0.26), xf * Vector3(0, half + width * 0.02, 0), ORANGE_FINE,
+	m.box(Vector3(radius * 1.3, width * 0.16, radius * 0.26), xf * Vector3(0, half + width * 0.02, 0), ORANGE_FINE,
 		UnitModels.euler(xf))
 
 
@@ -85,8 +90,8 @@ static func _steering_wheel(m: LowPolyMesh, centre: Vector3) -> void:
 	Parts.torus(m, 0.045, 0.012, 8, 3, centre + Vector3(0, -0.01, 0), Parts.GUNMETAL, Vector3(-62, 0, 0))
 
 
-## The roll cage: an orange hoop over the seat braced back to the tail, the pintle twin gun
-## (_twin_gun) on its top bar and a lamp of the tier's glow on the bar to either side of it.
+## The roll cage: an orange hoop over the seat braced back to the tail and the pintle twin gun
+## (_twin_gun) on its top bar.
 static func _roll_cage(m: LowPolyMesh, tier: int) -> void:
 	const R := 0.028
 	var top := 0.68
@@ -95,18 +100,22 @@ static func _roll_cage(m: LowPolyMesh, tier: int) -> void:
 	]), R, ORANGE_ROUND, 8)
 	for side: float in [1.0, -1.0]:
 		Parts.pipe(m, Vector3(side * 0.15, top, -0.15), Vector3(side * 0.15, 0.3, -0.36), R, ORANGE_ROUND, 8, false)
-		m.orb(0.032, 8, 3, Vector3(side * 0.11, top + 0.035, -0.135), UnitModels.glow(tier))
 	_twin_gun(m, UnitModels.pivot(Vector3(0, top + 0.02, -0.15)), tier)
 
 
 ## The pintle twin gun on the pivot `xf` (its receiver's foot on the cage's top bar), firing along
-## the pivot's +Z: a gunmetal receiver, two barrels side by side and their muzzles in the tier's
-## glow.
+## the pivot's +Z: a gunmetal receiver, an ammo drum of the tier's trim on its left, a gun shield
+## before it, cream at Base and the tier's trim above (the gun's light part, so it is not all dark),
+## two long barrels side by side through it and their muzzles in the tier's glow.
 static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	var rot := UnitModels.euler(xf)
-	m.box_chamfered(Vector3(0.11, 0.07, 0.1), 0.02, xf.origin, Parts.GUNMETAL, rot)
+	m.box_chamfered(Vector3(0.11, 0.07, 0.12), 0.02, xf.origin, Parts.GUNMETAL, rot)
+	Parts.drum(m, 0.05, 0.05, 0.012, 10, xf * Vector3(0.08, 0.035, -0.01), UnitModels.trim(tier, true),
+		UnitModels.euler(xf, Vector3(0, 0, -90)))
+	m.box_chamfered(Vector3(0.2, 0.1, 0.025), 0.01, xf * Vector3(0, 0.0, 0.09),
+		Parts.HULL_LIGHT if tier == Parts.Tier.BASE else UnitModels.trim(tier), rot)
 	for k: float in [1.0, -1.0]:
-		var to := xf * Vector3(k * 0.036, 0.04, 0.24)
+		var to := xf * Vector3(k * 0.036, 0.04, 0.34)
 		Parts.pipe(m, xf * Vector3(k * 0.036, 0.04, 0.04), to, 0.035, Parts.GUNMETAL, 8)
 		m.disc(0.024, 8, to + xf.basis * Vector3(0, 0, 0.002), UnitModels.glow(tier, Surf.PULSE, false),
 			UnitModels.euler(xf, Vector3(90, 0, 0)))
