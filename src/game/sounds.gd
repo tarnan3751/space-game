@@ -29,6 +29,7 @@ const CATEGORIES := {
 
 ## The notes the chimes and stings use (Hz).
 const C5 := 523.25
+const EB5 := 622.25
 const E5 := 659.26
 const G5 := 783.99
 const C6 := 1046.5
@@ -576,8 +577,8 @@ const TABLE := {
 		{"wave": "triangle", "hz": 1350, "at": 0.04, "a": 0.002, "d": 0.07, "db": -8}]},
 
 	# The battle's end (BattleHud, with the result's banner): a victory's bright major arpeggio, its
-	# chord held with a chorus and a sparkle over its tail; a defeat's slow minor fall over a soft
-	# sub.
+	# chord held with a chorus and a sparkle over its tail; a defeat its mirror, a minor arpeggio
+	# falling onto a low minor chord held over a soft sub, darkening as it fades.
 	"victory": {"category": "sting", "seconds": 1.85, "chorus": {"mix": 0.35},
 		"echo": {"ms": 140, "feedback": 0.25, "mix": 0.18}, "layers": [
 		{"wave": "triangle", "hz": C5, "a": 0.004, "d": 0.22},
@@ -597,16 +598,21 @@ const TABLE := {
 		{"wave": "triangle", "hz": G6 * 2.0, "at": 0.62, "a": 0.002, "d": 0.2, "db": -12},
 		{"wave": "triangle", "hz": C6 * 4.0, "at": 0.74, "a": 0.002, "d": 0.25, "db": -13},
 		{"wave": "triangle", "hz": G6 * 2.0, "at": 0.9, "a": 0.002, "d": 0.3, "db": -14}]},
-	"defeat": {"category": "sting", "seconds": 1.65, "chorus": {"mix": 0.3}, "layers": [
-		{"wave": "triangle", "hz": E5, "a": 0.03, "d": 0.2, "s": 0.6, "len": 0.28, "r": 0.1, "filter": {"type": "lp", "hz": 1800}},
-		{"wave": "triangle", "hz": C5, "at": 0.32, "a": 0.03, "d": 0.2, "s": 0.6, "len": 0.28, "r": 0.1,
-			"filter": {"type": "lp", "hz": 1600}},
-		{"wave": "triangle", "hz": [440.0, 330.0], "sweep": "lin", "glide": 0.8, "at": 0.64, "a": 0.03, "d": 0.3, "s": 0.6,
-			"len": 0.6, "r": 0.3, "vibrato": [5.0, 25.0], "filter": {"type": "lp", "hz": [1500, 600]}},
-		{"wave": "sine", "hz": [220.0, 165.0], "sweep": "lin", "glide": 0.8, "at": 0.64, "a": 0.03, "d": 0.3, "s": 0.6,
-			"len": 0.6, "r": 0.3, "db": -8},
-		{"wave": "sine", "hz": [110.0, 82.4], "sweep": "lin", "glide": 0.8, "at": 0.64, "a": 0.08, "d": 0.3, "s": 0.7,
-			"len": 0.6, "r": 0.3, "db": -10}]},
+	"defeat": {"category": "sting", "seconds": 1.9, "chorus": {"mix": 0.35},
+		"echo": {"ms": 140, "feedback": 0.25, "mix": 0.18}, "layers": [
+		{"wave": "triangle", "hz": C6, "a": 0.004, "d": 0.24},
+		{"wave": "triangle", "hz": G5, "at": 0.1, "a": 0.004, "d": 0.24},
+		{"wave": "triangle", "hz": EB5, "at": 0.2, "a": 0.004, "d": 0.24},
+		{"wave": "sine", "hz": C5, "at": 0.3, "a": 0.004, "d": 0.32, "fm": {"ratio": 2.0, "index": [0.6, 0.0]}},
+		{"wave": "triangle", "hz": 261.63, "at": 0.42, "a": 0.03, "d": 0.35, "s": 0.6, "len": 0.75, "r": 0.6,
+			"vibrato": [4.5, 10.0], "filter": {"type": "lp", "hz": [2400, 900]}},
+		{"wave": "triangle", "hz": 311.13, "at": 0.42, "a": 0.03, "d": 0.35, "s": 0.6, "len": 0.75, "r": 0.6,
+			"vibrato": [4.5, 10.0], "filter": {"type": "lp", "hz": [2400, 900]}, "db": -2},
+		{"wave": "triangle", "hz": 392.0, "at": 0.42, "a": 0.03, "d": 0.35, "s": 0.6, "len": 0.75, "r": 0.6,
+			"vibrato": [4.5, 10.0], "filter": {"type": "lp", "hz": [2400, 900]}, "db": -3},
+		{"wave": "sine", "hz": C5, "at": 0.42, "a": 0.03, "d": 0.35, "s": 0.5, "len": 0.75, "r": 0.5,
+			"vibrato": [4.5, 10.0], "db": -4},
+		{"wave": "sine", "hz": 130.81, "at": 0.42, "a": 0.05, "d": 0.35, "s": 0.6, "len": 0.75, "r": 0.6, "db": -5}]},
 
 	# Beds under a battle (BattleView): a low wind with gusts and a distant hum from setup to the
 	# return, and the aircraft's engines while any is up. The wind's gusts come at uneven times and

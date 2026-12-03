@@ -52,7 +52,9 @@ three hook lanes on it, each reviewed.
   what was hit, falls and collapses, deaths by class with their fireball, traps springing and blasting,
   shields up and down, the EMP, the gravity well, the strike's whine and landing, the swarm, deploys by
   class, the air units' hum, the attack HUD's stars, loot, timer warning, speed and End, the stings
-  redone (a C major arpeggio into a chorused chord with a sparkle; a slow A minor fall), a battle bed.
+  redone (a C major arpeggio into a chorused chord with a sparkle; a slow A minor fall, which the
+  owner's audition rejected, replaced by its mirror: a falling C minor arpeggio onto a held low chord),
+  a battle bed.
   Every dated sound goes through `BattleEffects.sound(key, at)`, scheduled in real seconds divided by
   the view's speed, and the ring is dropped when the battle ends, on a surrender and on Return, so
   nothing in flight sounds over the result or the base.
@@ -134,8 +136,8 @@ Recorded in `docs/project_overview.md` §3.1, in short:
 ## 6. Hearing it again
 
 The owner's sound board (every effect playable, grouped by where it plays, with flags to copy back):
-https://claude.ai/artifact/4PyEyvYCkHVz38DoRD4ZX6. The music audition page:
-https://claude.ai/artifact/Rr4MpdHBpSYUZnDRXiWk7b. In the game: `tools/harness/run.sh sounds --rendered
+https://claude.ai/artifact/8jPfsSXm9jbAbgQPZ94NZD. The music audition page:
+https://claude.ai/artifact/FC41w6G6axXT3E7PsuVB2b. In the game: `tools/harness/run.sh sounds --rendered
 --audible` or `sounds_battle --rendered --audible`, for a person listening only. Regenerate after a
 recipe change with `$GODOT --headless --path . -s res://tools/gen_sounds.gd`, which prints a row per key
 (seconds, peak, loudness, `ok` or the check it failed).
