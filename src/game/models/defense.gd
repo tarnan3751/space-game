@@ -46,6 +46,10 @@ static var GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0,
 ## swelling.
 static var CORE := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ANTIMATTER.darkened(0.55), 1.0,
 	Surf.GLOSSY | Surf.PULSE | Surf.BOB, true)
+## Its rim glowing bright lilac round it, floating with it; its pull column, a lilac hologram.
+static var WELL_RIM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.35), 1.0, Surf.UNLIT | Surf.BOB, true)
+static var WELL_BAND := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.2), 1.0, Surf.UNLIT, true, false)
+static var PULL := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER.lightened(0.3), 1.0, Surf.HOLO | Surf.PULSE, true)
 static var LASER := _glow(MaterialKit.DEFENCE)
 static var PLASMA := _glow(MaterialKit.ANTIMATTER)
 static var ION := _glow(MaterialKit.ENERGY)
@@ -84,7 +88,6 @@ static var ARC_CURRENT := Parts.current(MaterialKit.ARC_BLUE, 0.8)
 ## drawn in towards its middle.
 static var SWIRL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.ANTIMATTER, 1.0,
 	Surf.UNLIT | Surf.FLOW | Surf.FLOW_U, false, true, 0.62)
-static var PLASMA_BLINK := _glow(MaterialKit.ANTIMATTER, Surf.BLINK)
 static var EMP_CORE := _glow(MaterialKit.HAZARD, Surf.PULSE | Surf.BOB)
 static var EMP_BLINK := _glow(MaterialKit.HAZARD, Surf.BLINK)
 static var EMP_ARC := Parts.spark(MaterialKit.HAZARD.lightened(0.3))
@@ -120,14 +123,12 @@ static var CORE_BLINK := _glow(Parts.CORE_GLOW_TINT, Surf.BLINK)
 ## Current running violet along an ammo belt.
 static var VIOLET_CURRENT := Parts.current(Parts.CORE_GLOW_TINT, 0.8)
 ## The Crown's antimatter core in the body (the railgun's breech, round the shield's dome, the arc
-## tower's drum, the EMP's storey, the ion beam's cowl, the gravity well's core): a light violet,
+## tower's drum, the EMP's storey, the ion beam's cowl, the gravity well's torus): a light violet,
 ## unlit and steady, so it is the brightest thing on the model where CORE_GLOW's pulse would dim it
-## (as the collectors' BRIGHT_CORE in resources.gd). The gravity well's crystal core at the Obsidian
-## tier, glowing steady in the crystal inlays' pink, held still in its gyro rings; the Crown's gold
-## halo, floating with the orb under it; chrome and obsidian capacitor cans.
+## (as the collectors' BRIGHT_CORE in resources.gd). The Crown's gold halo, floating with the orb
+## under it; chrome and obsidian capacitor cans.
 const CORE_LIGHT := Color("c9a2ff")
 static var BRIGHT_CORE := Surf.make(MaterialKit.Layer.GLOW, CORE_LIGHT, 1.0, Surf.UNLIT, true)
-static var CRYSTAL_CORE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT, true)
 static var HALO_GOLD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.BOB, true)
 static var CHROME_RIBBED := Surf.make(MaterialKit.Layer.PIPE, Parts.CHROME_TINT, 2.0, Surf.GLOSSY, true)
 static var OBSIDIAN_RIBBED := Surf.make(MaterialKit.Layer.PIPE, Parts.OBSIDIAN_TINT, 2.0, Surf.GLOSSY, true)
@@ -239,20 +240,20 @@ const SENTRY_MANTLET_LIFT := 0.32
 const SENTRY_CROWN_BACK := 0.3
 ## How high over the lid the cloaked sentry's guns pitch: through their barrels' roots.
 const SENTRY_TRUNNION := 0.08
-## The gravity well: how high its core floats over the well to L3 (higher from L4 by WELL_LIFTS),
-## the core's radius to L3, the gyro rings' thickness, and the rotor's height over the core,
-## clear of the rings' tumble.
+## The gravity well: how high its core floats over the well to L3 (higher from L4 by WELL_LIFTS);
+## the dark core's radius, clear of the gyro ring through its bob; the fat torus round it (its
+## radius and its thickness) and the stout pylons holding it, how far out they stand; the gyro
+## ring tumbling between the core and the torus (its radius and thickness).
 const WELL_FLOAT := 1.0
-const WELL_CORE := 0.22
-const WELL_GYRO := 0.05
-const WELL_ROTOR := 0.68
-## The gravity well from L4, by level from L4: the plinth's height, how much higher the core
-## floats over the well (the pillars growing with it) and the core's radius (bobbing at L4, so
-## held at L1's size to clear the inner gyro ring over its bob; bigger and steady from L5); the L5 gyro ring's
-## radii and its height under the core.
+const WELL_CORE := 0.26
+const WELL_TORUS := Vector2(0.62, 0.14)
+const WELL_PYLON := Vector3(0.22, 0.0, 0.26)
+const WELL_GYRO := Vector2(0.42, 0.045)
+## The gravity well from L4, by level from L4: the plinth's height and how much higher the core
+## floats over the well (the pylons growing with it); the L5 hovering ring's radii and its height
+## under the core.
 const WELL_PLINTHS := [0.3, 0.44, 0.48]
 const WELL_LIFTS := [0.3, 0.55, 0.85]
-const WELL_CORES := [0.22, 0.27, 0.3]
 const WELL_RING_INNER := 0.9
 const WELL_RING_OUTER := 1.03
 const WELL_RING_DROP := 0.6
@@ -1263,16 +1264,19 @@ static func build_cloaked_sentry(p: Parts, level: int) -> void:
 			Vector3(0, Parts.PAD_HEIGHT + rise - 0.14, 0), Parts.FILIGREE)
 
 
-## A red-rimmed well with its violet core floating high over it in fat gyro rings. From L4 the core
-## floats higher over the well every level, the pillars growing with it and a
-## housing ring joining them low over the well. L4 (Chrome): chrome plinth, well, pillars and
-## housing, cyan strips up the pillars, a red armour band round the housing, the first gyro ring
-## glowing cyan and the rotor chrome. L5 (Obsidian): a taller plinth with glowing violet vein
-## panels on its faces the camera sees, the well, pillars and housing obsidian, violet strips up the
-## pillars and veins round the housing, a bigger pink crystal core held still in the gyro rings,
-## and a gyro ring hovering round the pillars, turning with the rotor. L6 (Crown): gold filigree
-## round the plinth and the housing, the core the antimatter core, bigger again and still, the gyro
-## rings and the rotor gold.
+## One heavy shape over a red-rimmed well: a fat torus (gold at the Gold tier) on three stout
+## pylons standing in red shoes, a big dark core hanging in it with a bright lilac rim glowing round
+## it as the camera sees it, the swirl in the well turning and drawing in. L2 three emitter horns
+## rising off the torus over the pylons, their tips glowing lilac, and a gyro ring tumbling between
+## the core and the torus. L3 a lilac band glowing across the torus's top and a pull column, a lilac
+## hologram rising from the well to the core. From L4 the core floats higher over the well every
+## level, the pylons growing with it, and a housing ring joins them low over the well. L4 (Chrome): chrome plinth, pylons, housing and torus,
+## cyan strips up the pylons, a lilac band glowing round the torus's inner face, a red band round
+## the housing. L5 (Obsidian): a taller plinth with glowing violet vein panels on its faces the
+## camera sees, the pylons, housing and torus obsidian, violet strips up the pylons, veins round the
+## housing, and a ring hovering round the pylons, turning. L6 (Crown): gold filigree round the plinth
+## and the housing, the torus gold, its inner band the antimatter core glowing light violet, the
+## gyro ring gold. The core stays dark with its lilac rim at every tier.
 static func build_gravity_well(p: Parts, level: int) -> void:
 	var m := p.body
 	var plinth := 0.22 if level < 4 else float(WELL_PLINTHS[level - 4])
@@ -1284,67 +1288,71 @@ static func build_gravity_well(p: Parts, level: int) -> void:
 	Parts.torus(m, 0.5, 0.08, 16, 10, Vector3(0, top, 0), ARMOUR_ROUND)
 	m.disc(0.44, 20, Vector3(0, top + 0.01, 0), SWIRL)
 	var core := Vector3(0, top + WELL_FLOAT + lift, 0)
-	var pillar := WELL_FLOAT + 0.12 + lift
-	var pillar_surf := _by_tier(p.tier, SHELL_MID, Parts.CHROME, Parts.OBSIDIAN)
+	# The torus round the core's middle, on the pylons.
+	var torus_foot := core.y - WELL_TORUS.y
+	var pylon_surf := _by_tier(p.tier, SHELL_MID, Parts.CHROME, Parts.OBSIDIAN)
 	for k: int in 3:
 		var degrees := 30.0 + 120.0 * k
-		var foot := Parts.around(0.66, degrees, top)
-		m.box_chamfered(Vector3(0.14, pillar, 0.18), 0.04, foot, pillar_surf, Vector3(0, 90.0 - degrees, 0))
-		m.box_chamfered(Vector3(0.1, 0.08, 0.12), 0.02, foot + Vector3(0, pillar, 0), PLASMA_BLINK.phased(Parts.chase(k, 3)),
-			Vector3(0, 90.0 - degrees, 0))
+		var turn := Vector3(0, 90.0 - degrees, 0)
+		var foot := Parts.around(WELL_TORUS.x, degrees, top)
+		m.box_chamfered(Vector3(WELL_PYLON.x, torus_foot - top + 0.06, WELL_PYLON.z), 0.05, foot, pylon_surf, turn)
+		# Its red shoe.
+		m.box_chamfered(Vector3(WELL_PYLON.x + 0.1, 0.14, WELL_PYLON.z + 0.1), 0.04, foot, ARMOUR, turn)
 		if level >= 4:
-			# A strip up the pillar's outer face: cyan, violet from the Obsidian tier.
-			m.box(Vector3(0.07, pillar - 0.36, 0.02), Parts.around(0.755, degrees, top + 0.08),
-				Parts.CORE_GLOW if obsidian else Parts.CYAN_STRIP, Vector3(0, 90.0 - degrees, 0))
-	var core_surf := CORE
-	var core_radius := WELL_CORE
+			# A strip up the pylon's outer face: cyan, violet from the Obsidian tier.
+			m.box(Vector3(0.08, torus_foot - top - 0.3, 0.02), Parts.around(WELL_TORUS.x + WELL_PYLON.z * 0.5 + 0.005, degrees,
+				top + 0.18), Parts.CORE_GLOW if obsidian else Parts.CYAN_STRIP, turn)
+	var torus_surf := GOLD if p.tier == Parts.Tier.GOLD or crown else _by_tier(p.tier, SHELL, Parts.CHROME_ROUND,
+		Parts.OBSIDIAN_ROUND)
+	Parts.torus(m, WELL_TORUS.x, WELL_TORUS.y, 24, 10, Vector3(0, torus_foot, 0), torus_surf)
 	if level >= 4:
-		core_radius = WELL_CORES[level - 4]
-		core_surf = BRIGHT_CORE if crown else (CRYSTAL_CORE if obsidian else CORE)
-	m.orb(core_radius, 12 if level < 4 else 16, 6, core, core_surf)
+		# A band glowing round the torus's inner face: lilac, the antimatter core at the Crown.
+		m.lathe(PackedVector2Array([Vector2(WELL_TORUS.x - WELL_TORUS.y - 0.005, -0.05),
+			Vector2(WELL_TORUS.x - WELL_TORUS.y - 0.005, 0.05)]), 24, core, BRIGHT_CORE if crown else PLASMA_PULSE)
+	# The dark core, and its lilac rim: a ring round it turned to the camera, bobbing with it.
+	m.orb(WELL_CORE, 16, 8, core, CORE)
+	Parts.torus(m, WELL_CORE + 0.015, 0.03, 24, 6, core - TOWARD_LENS * 0.03, WELL_RIM, Parts.facing(TOWARD_LENS))
 	# Where its pull leaves: the core's centre, on the body (the well never aims).
 	m.socket("muzzle", core, Vector3.UP)
+	if level >= 2:
+		# The gyro ring tumbles about the core, lying across the axis it turns about.
+		_gyro(p.moving(core, Motion.spin(Vector3.RIGHT, 1.3)), Vector3.ZERO, WELL_GYRO.x, WELL_GYRO.y, Vector3(62, 0, 0),
+			GOLD if crown else _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+	if level >= 2:
+		# Three emitter horns rising off the torus over its pylons, leaning in at the core, their tips
+		# glowing lilac.
+		for k: int in 3:
+			var degrees := 30.0 + 120.0 * k
+			var foot := Parts.around(WELL_TORUS.x, degrees, core.y + WELL_TORUS.y - 0.04)
+			var tip := Parts.around(0.48, degrees, core.y + 0.5)
+			m.cone(0.12, foot.distance_to(tip) * 0.6, 12, foot, pylon_surf, Parts.facing(tip - foot))
+			m.cone(0.07, foot.distance_to(tip) * 0.45, 12, foot.lerp(tip, 0.55), PLASMA_PULSE.phased(k / 3.0), Parts.facing(tip - foot))
+	if level >= 3:
+		# A lilac band glowing across the torus's top, and the pull column: a lilac hologram rising
+		# from the well's middle towards the core, under the gyro ring's tumble.
+		m.lathe(PackedVector2Array([Vector2(WELL_TORUS.x + 0.1, 0), Vector2(WELL_TORUS.x - 0.1, 0)]), 24,
+			Vector3(0, core.y + WELL_TORUS.y + 0.006, 0), WELL_BAND)
+		m.prism(0.36, 0.2, core.y - WELL_GYRO.x - WELL_GYRO.y - top - 0.06, 16, Vector3(0, top + 0.02, 0), PULL)
 	if level >= 4:
-		# The housing ring joining the pillars low over the well, under the core, so the core shows
-		# over it; a red armour band round it.
+		# The housing ring joining the pylons low over the well, a red armour band round it.
 		var housing := Vector3(0, top + 0.2, 0)
-		m.ring(0.56, 0.76, 0.1, 24, housing, _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
+		m.ring(0.5, 0.76, 0.1, 24, housing, _by_tier(p.tier, SHELL_MID, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND))
 		m.lathe(PackedVector2Array([Vector2(0.765, 0), Vector2(0.765, 0.05)]), 24, housing + Vector3(0, 0.025, 0),
 			Parts.FILIGREE if crown else (Parts.VEINS if obsidian else ARMOUR_ROUND))
-	# The gyro rings tumble about the core: each lies across the axis it turns about.
-	var gold := GOLD if p.tier >= Parts.Tier.GOLD else SHELL
-	if level >= 2:
-		var first := SHELL
-		if level >= 4:
-			first = GOLD if crown else Parts.CYAN_STRIP
-		_gyro(p.moving(core, Motion.spin(Vector3.RIGHT, 1.3)), Vector3.ZERO, 0.49, WELL_GYRO, Vector3(62, 0, 0), first)
-	if level >= 3:
-		_gyro(p.moving(core, Motion.spin(Vector3.BACK, -0.9)), Vector3.ZERO, 0.37, WELL_GYRO, Vector3(0, 0, -35), gold)
-	var rotor := p.moving(core + Vector3(0, WELL_ROTOR, 0), Motion.spin(Vector3.UP, 1.5))
-	var rotor_surf := SHELL
-	if level >= 4:
-		rotor_surf = GOLD if crown else _by_tier(p.tier, SHELL, Parts.CHROME_ROUND, Parts.OBSIDIAN_ROUND)
-	Parts.torus(rotor, 0.42, 0.05, 16, 10, Vector3(0, -0.05, 0), rotor_surf)
-	Parts.drum(rotor, 0.1, 0.1, 0.03, 16, Vector3(0, -0.05, 0), Parts.GUNMETAL)
-	for k: int in 3:
-		var degrees := 120.0 * k
-		rotor.box_chamfered(Vector3(0.36, 0.04, 0.09), 0.015, Parts.around(0.24, degrees, -0.02), SHELL_MID,
-			Vector3(0, -degrees, 0))
-		rotor.box_chamfered(Vector3(0.1, 0.06, 0.1), 0.02, Parts.around(0.42, degrees, 0.04), PLASMA, Vector3(0, -degrees, 0))
 	if level < 5:
 		return
 	_plinth_panels(m, 0.8, plinth)
 	m.ring(0.6, 0.72, 0.012, 8, Vector3(0, top, 0), Parts.VEINS, Parts.OCTAGON)
-	# The gyro ring hovering round the pillars at their middle, turning with the rotor.
-	var ring_y := -WELL_ROTOR - WELL_RING_DROP
-	rotor.ring(WELL_RING_INNER, WELL_RING_OUTER, 0.07, 24, Vector3(0, ring_y, 0), HOVER)
-	rotor.lathe(PackedVector2Array([Vector2(WELL_RING_OUTER - 0.02, 0.072), Vector2(WELL_RING_INNER + 0.02, 0.072)]), 24,
-		Vector3(0, ring_y, 0), HOVER_RIM)
-	rotor.lathe(PackedVector2Array([Vector2(WELL_RING_OUTER + 0.006, 0.006), Vector2(WELL_RING_OUTER + 0.006, 0.064)]), 24,
-		Vector3(0, ring_y, 0), HOVER_GOLD if crown else HOVER_VEINS)
+	# The ring hovering round the pylons under the torus, turning.
+	var ring := p.moving(core - Vector3(0, WELL_RING_DROP, 0), Motion.spin(Vector3.UP, 0.6))
+	ring.ring(WELL_RING_INNER, WELL_RING_OUTER, 0.07, 24, Vector3.ZERO, HOVER)
+	ring.lathe(PackedVector2Array([Vector2(WELL_RING_OUTER - 0.02, 0.072), Vector2(WELL_RING_INNER + 0.02, 0.072)]), 24,
+		Vector3.ZERO, HOVER_RIM)
+	ring.lathe(PackedVector2Array([Vector2(WELL_RING_OUTER + 0.006, 0.006), Vector2(WELL_RING_OUTER + 0.006, 0.064)]), 24,
+		Vector3.ZERO, HOVER_GOLD if crown else HOVER_VEINS)
 	for k: int in 3:
-		rotor.box(Vector3(0.06, 0.05, 0.12), Parts.around(WELL_RING_INNER - 0.02, 60.0 + 120.0 * k, ring_y + 0.01), HOVER_SIGHT,
-			Vector3(0, 30.0 - 120.0 * k, 0))
+		ring.box(Vector3(0.06, 0.05, 0.12), Parts.around(WELL_RING_INNER - 0.02, 90.0 + 120.0 * k, 0.01), HOVER_SIGHT,
+			Vector3(0, -120.0 * k, 0))
 	if level >= 6:
 		_plinth_filigree(m, 0.8)
 		m.ring(0.64, 0.76, 0.02, 8, Vector3(0, top, 0), Parts.FILIGREE, Parts.OCTAGON)
