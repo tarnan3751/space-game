@@ -1047,7 +1047,7 @@ sockets (**Sockets**), which the battle fires its shots from.
 
 | Type | Model | Size (world units) | Triangles |
 | --- | --- | --- | --- |
-| `ranger` | the colonist rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster pointing forward and 30° down, carried 15° across the body to its left (the battle turns the ranger by as much while it aims): a gunmetal receiver wider than the gloves (0.11), a gunmetal stock, a dark magazine, a chunky shroud 0.14 across over the fore end (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.06 barrel and a muzzle bell 0.095 across its mouth in the tier's glow, its `muzzle` socket 0.32 from the grip; a pack over the backpack, army orange at every tier; in battle its legs walk and its arms and blaster rise level to aim and kick on each shot (**Rig**) | 0.80 tall | 1,516 |
+| `ranger` | the colonist rigged (`neutral` with the arms carrying the blaster across the chest: the right hand at the grip in front of the chest, its elbow bent hard, the left forearm across the chest beside it), a fat comic blaster carried at port arms, up across the chest to the left, 61° over level (`PORT_ARMS`), brought down level to aim, when it points 21° to the left (the battle turns the ranger by as much while it aims): a gunmetal receiver wider than the gloves (0.11), a gunmetal stock, a dark magazine, a chunky shroud 0.14 across over the fore end (cream on the flat layer at Base, apart from the orange gloves, the tier's trim above) with a band of the tier's glow round it, a 0.06 barrel and a muzzle bell 0.095 across its mouth in the tier's glow, its `muzzle` socket 0.32 from the grip; a pack over the backpack, army orange at every tier; in battle its legs walk, and to aim its arms rise and its blaster turns down level on its grip (`PORT`), its front leg braced, and kicks on each shot (**Rig**) | 0.80 tall | 1,516 |
 | `breacher` | the colonist at 0.85 tall in a bulkier suit: a belly plate and pauldrons (its tier piece: orange at Base, the tier's trim above), heavy `HULL_MID` boot shells over the dark soles, a fat hazard-yellow charge with one black band round its middle and gunmetal end cones, held across in both hands in front, and a big dark charge pack on its back rising behind the helmet, its top third a hazard-yellow cap with a black band round it, a gunmetal detonator block and a red fuse lamp on a short mast blinking (red at every tier: the pack is live; its off phase is the shared BLINK floor, 0.35, a dark red); posed on `neutral`, its legs walk (`walk_rig`), its arms and the charge still; no socket | 0.95 tall | 1,624 |
 | `jet_trooper` | the colonist flying, leaning in with the legs trailing and the toes pointed, its right hand forward with a one-handed carbine (the ranger's blaster made shorter: a fat gunmetal receiver, a gunmetal stock, a shroud cream at Base and the tier's trim above, a 0.045 barrel and a muzzle bell in the tier's glow, its `muzzle` socket); a jetpack (army orange at every tier) with two gunmetal nozzles blowing fat flames 0.075 across and 0.3 long, the same at every tier (a white-hot band at the mouth, then an `ENERGY` cyan cone, unlit, PULSE, not inked) and stub wings swept back 40° and angled up 20°, the tier piece (orange at Base, the tier's trim above); every part bobs and banks (`BANK` about the waist), the right arm and carbine carried low and raised level to aim (`AIM` about the right shoulder), the flames flickering and shortening as it hovers to fire (`THRUST` about the nozzles' mouths, its `exhaust` and `exhaust_2` sockets) | 0.82 tall, flames to 0.50 up | 1,616 |
 | `brawler` | the automaton at 1.08 scale crouched with its guard up: big army-orange fists at every tier (0.088 across at 1.0, nearly twice its hands) with knuckle bands cream at Base and of the tier's trim above, a boxer's yoke of broad shoulder plates (0.22 by 0.2), hull mid at Base (apart from the orange fists) and the tier's trim above, each edged with an orange strip, a thick girdle of the tier's hull round its middle; the legs alike, walking (`walk_rig`), the arms counter-swinging and punching in turn (`swing_arms`), the fists' fronts its `muzzle` (left) and `muzzle_2` (right) | 1.06 tall | 1,668 |
@@ -1151,12 +1151,15 @@ wears its own material copies, **Folded parts**): every instance of a mesh anima
 held building and for the battle's MultiMesh instances, whose custom data
 (`INSTANCE_CUSTOM`) carries their own state: x a gait's phase in steps, y its share, z a hit
 flash, w a fade (`battle-view.md`, **Units**); while a rigged unit aims, y is minus the aim's share
-and x the fire phase instead (**Rig**), and the gait shows nothing. The toon and ink shaders apply the gait
+and x the fire phase instead (**Rig**), and the gait shows only the breath. The toon and ink shaders apply the gait
 (`effect_gait`: once a step a hop of `GAIT_HOP` 0.09 on a half sine, landing squashed by
 `GAIT_SQUASH`, a forward lean `GAIT_LEAN` and a sway `GAIT_SWAY` to either side in turn, each a
 shear growing with the vertex's height, so the feet stay planted; a walker's, its x `GAIT_HEAVY_BASE`
 more than its phase, without the hop, its weight landing at each footfall in a squash of
-`GAIT_HEAVY_SQUASH` and leaning and swaying less) before the surface effects; the
+`GAIT_HEAVY_SQUASH` and leaning and swaying less; and while a unit aims (y < 0), a breath: a swell
+of `GAIT_BREATH` (2%) of each vertex's height on a 0.9 Hz sine and a sway at half the rate, in the
+aim's share, on a phase from where the instance stands, so no unit stands frozen between shots)
+before the surface effects; the
 toon shader whitens by the flash (`FLASH_WHITE`, 0.75 at its height), the ink shader thins the line
 by the fade's last 0.15 (`INK_FADE_FROM`) and the hologram shader its alpha by the fade. Every other instance reads zeros there, so nothing
 changes for it; the Compatibility renderer passes the custom data through (verified on the
@@ -1358,8 +1361,7 @@ turns, `muzzle` the left on p 0 and `muzzle_2` the right on p 1: f is the second
 to `STRIKE_SECONDS` (0.5), so a strike runs in seconds whatever the fire rate, then that plus
 `WIND_SHARE` (0.49) times the wind-up's share over the `WIND_SECONDS` (0.25) before the next shot;
 y the gait's share while ≥ 0, minus the aim's share while < 0; w the death's fade, whose first
-`DIE_SPAN` (0.4) poses the model dying (`battle-view.md`, **Units**). Any other instance reads
-zeros: every channel at rest, the
+`DIE_SPAN` (0.4) poses the model dying (`battle-view.md`, **Units**). Any other instance reads zeros: every channel at rest, the
 model as built, so a rigged model shows its bake pose in the base, the gallery and the cards'
 pictures, but for a part carrying `MARCH` (**Surface effects**): at a zero state it reads x = 2
 fract(`MARCH_RATE` (0.6) × `anim_time`) and y = 1 instead, so a building's figure walks on the clock
@@ -1381,34 +1383,36 @@ pace):
 
 | Id | Channel | Kind | Amount |
 | --- | --- | --- | --- |
-| 1, 2 | `HIP_L`, `HIP_R` | X | ∓`HIP_SWING` (44°) × walk × s − `DIE_HIP_L`, `_R` (29°, 49°) × die: the left thigh forward while s > 0, the right back; both forward dying |
-| 3, 4 | `KNEE_L`, `KNEE_R` | X | `KNEE_BEND` (70°) × walk × max(∓s, 0) + `DIE_KNEE` (72°) × die: a knee bends while its leg is behind, and folds dying |
-| 5 | `AIM` | X | −(`AIM_RAISE` (30°) × aim + `RECOIL_KICK` (16°) × kick(`KICK_AIM` 0.12)) × live − `DIE_AIM` (132°) × die: the arms and the gun raised to aim, kicked up by each shot, flung up dying |
+| 1, 2 | `HIP_L`, `HIP_R` | X | ∓`HIP_SWING` (44°) × walk × s − `BRACE_HIP_L` (17°) × aim on the left (a shooter's stagger) − `DIE_HIP_L`, `_R` (29°, 49°) × die: the left thigh forward while s > 0, the right back; both forward dying |
+| 3, 4 | `KNEE_L`, `KNEE_R` | X | `KNEE_BEND` (70°) × walk × max(∓s, 0) + `BRACE_KNEE` (20°) × aim on the left + `DIE_KNEE` (72°) × die: a knee bends while its leg is behind, and folds dying |
+| 5 | `AIM` | X | −(`AIM_RAISE` (30°) × aim + `RECOIL_KICK` (24°) × kick(`KICK_AIM` 0.12) − `SETTLE` (3°) × aim × wind) × live − `DIE_AIM` (132°) × die: the arms and the gun raised to aim, kicked up by each shot, flung up dying |
 | 6, 7 | `SHOULDER_L`, `_R` | X | (±`ARM_SWING` (35°) × walk × s, the arm's counter-swing to its own side's hip, − `PUNCH_SWING` (50°) × punch + `COCK_SWING` (25°) × cock on its own side) × live − `DIE_SHOULDER_L`, `_R` (138°, 97°) × die |
 | 8, 9 | `ELBOW_L`, `_R` | X | (−`ELBOW_BEND` (30°) × walk × max(∓s, 0), bent further as its arm swings forward, + `PUNCH_REACH` (80°) × punch − `COCK_BEND` (30°) × cock on its own side) × live + `DIE_ELBOW` (40°) × die |
-| 10 | `WHEEL` | X | π x: a turn every cycle, so the phase's wrap at 2 never jumps |
+| 10 | `WHEEL` | X | π x while y ≥ 0, else 0 (held while it aims; BattleUnits rolls it to a whole step first): a turn every cycle, so the phase's wrap at 2 never jumps |
 | 12 | `BANK` | Z | (x − `BANK_BASE`) × flying: a hovering model's roll into its turn |
-| 13 | `SLIDE` | move | the stamp's vector (its pivot) × (kick(`KICK_SLIDE` 0.35)): a barrel's recoil |
+| 13 | `SLIDE` | move | the stamp's vector (its pivot) × (kick(`KICK_SLIDE` 0.35) − `PREROLL` (0.15) × aim × wind, eased forward into battery before a shot): a barrel's recoil |
 | 14, 15 | `BAY_L`, `_R` | Z | ±`BAY_OPEN` (80°) × smoothstep(0, 1, aim): bay doors hinged on their outer edges |
 | 16, 17 | `SLIDE_L`, `_R` | move | as `SLIDE` at kick(`KICK_PAIR` 0.3), on p 0 for the left, p 1 for the right: a pair of guns recoiling in turn |
 | 18, 19 | `HIP_HEAVY_L`, `_R` | X | −`HEAVY_HIP` (22°) × walk × h(x), h(x + 1) for the right, − `DIE_HEAVY_HIP` (34°) × die: a walker's, the planted leg going back at an even pace |
 | 20, 21 | `KNEE_HEAVY_L`, `_R` | X | `HEAVY_KNEE` (40°) × walk × max(±cos πx, 0) + `DIE_HEAVY_KNEE` (63°) × die: a walker's knee bends as its leg swings forward, most as it passes under the hip; folds under it dying |
 | 22 | `THRUST` | scale | (1 + `THRUST_FLUTTER` (0.2) × battle × sin(2π (`THRUST_RATE` (9) × `anim_time` + 0.37 pivot.x)) − `THRUST_IDLE` (0.35) × aim) × live, about the pivot: a flame flickering in battle, still at a zero state, shorter while it hovers to fire, out as it dies |
+| 23 | `PORT` | X | `PORT_DROP` (91°) × aim × live: a gun carried at port arms, turning on its grip under the aim group, brought down level to aim (the ranger's blaster) |
 
 A turning channel turns about its axis through the pivot; a move or a scale leaves a normal as it
 is. The brawler's punch is the aim-time term of `SHOULDER` and `ELBOW` rather than a channel of its
 own, since a forearm's two joints are already its elbow and its shoulder. Reserved: 11 `YAW` (Y). A
 model that needs a channel at another amplitude gets a variant row with its own id and constant
-(the heavy hips and knees), never per-instance data: the state is the same four numbers for every
+(the heavy hips and knees; `PORT`, the ranger's gun on its grip), never per-instance data: the state is the same four numbers for every
 model. `Rig.AIMING` lists the channels that read the aim: a type whose mesh carries one aims while
 it attacks.
 
 The figures carry it through `Figures.walk_rig` and `swing_arms` (**Figures**); the machines stamp
 their parts themselves. Per unit: the ranger's legs walk and its arms and rifle are one group on
-`AIM` about the shoulders' midpoint, so the hands never leave the rifle; the breacher's legs walk;
+`AIM` about the shoulders' midpoint, so the hands never leave the rifle, which turns on its grip
+under them on `PORT`, carried up across the chest and brought down level to aim; the breacher's legs walk;
 the jet trooper banks as a whole, its right arm and carbine on `AIM` about the right shoulder and its
 flames on `THRUST`; the brawler walks with its arms swinging and punches in turn; the dune runner's
-wheels roll; the siege walker and the titan step on the heavy channels and recoil in turn; the
+wheels roll and its twin gun's barrels recoil on `SLIDE`; the siege walker and the titan step on the heavy channels and recoil in turn; the
 hover tank banks and its barrel recoils; the skimmer and the gunship bank; the bomber banks and
 opens its bay (**Units**). The `rig` harness scenario (`tools/harness/README.md`) poses a row of
 rangers, poses every type through `Rig` to check its sockets and the ground, and drives a battle.

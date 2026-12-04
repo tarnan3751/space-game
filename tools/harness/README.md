@@ -593,7 +593,8 @@ of one MultiMesh (the shaders read a pose from `INSTANCE_CUSTOM` only there) in 
 standing, walking at three phases, aiming half and fully raised, and a shot's kick at two moments,
 in profile. In both modes it poses every vertex of the ranger's mesh on the CPU through `Rig`
 (the shaders' mirror) and checks that the forward leg is the one each walking phase says, that no
-point dips below the ground, and that the muzzle socket points 30 degrees down as built, level
+point dips below the ground, and that the muzzle socket points up across the chest as built (port
+arms, on `Rig.PORT` under `Rig.AIM`), level
 when aimed and up at a kick. It also poses every unit type's model through `Rig` at walking (but
 for a hovering type, whose x is its bank), aimed, kicked on either side's turn, punching and banked
 states, and checks that a ground type stays above the ground (within a stepping foot's slack) and

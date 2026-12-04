@@ -192,11 +192,16 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
 (`LowPolyMesh.set_motion`, `art-style.md`), and a rigged model's parts moved by them (the rig,
 `art-style.md`, **Rig**: legs, arms, wheels, guns, banks and bay doors).
 
-- **Transform**: the interpolated position, the heading turned smoothly (`TURN_RATE`) towards the
-  last move (`unit_heading`) or, while attacking, towards the target's centre. Every unit is
+- **Transform**: the interpolated position, the heading turned smoothly (`TURN_RATE` per type: the
+  infantry 12, the dune runner 9, the skimmer and the jet trooper 8, the gunship 6, the hover tank
+  and the siege walker 5, the bomber 4, the titan 3.5, as an exponential rate) towards the
+  last move (`unit_heading`) or, while attacking, towards the target's centre; a walker turning on
+  the spot faster than `TURN_STEPPING` steps through the turn (its phase moves by the arc its hips
+  turn through) and aims only once it faces its target. Every unit is
   deployed facing `DEPLOY_YAW` and turns onto its course from there. While a unit aims, a type whose
-  aimed `muzzle` (on `Rig.AIM`) does not point straight ahead (the ranger's rifle, carried 15
-  degrees across its body) turns further by the yaw of the muzzle's level direction off +Z at full
+  aimed `muzzle` (on `Rig.AIM`, as its own joint or its parent's) does not point straight ahead (the
+  ranger's blaster, 21 degrees to its left once brought down from port arms) turns further by the
+  yaw of the muzzle's level direction off +Z at full
   aim, times the aim's share, so the muzzle points at its target; the yaw is derived from the
   socket, not a constant, and a muzzle within `AIM_YAW_VERTICAL` (30 degrees) of vertical, or not on
   `AIM` (the brawler's fists), gives none.
@@ -210,7 +215,8 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   walker every 0.64 s), and its x is `Rig.HEAVY_BASE` (8) more than its phase, which the shaders
   walk without the hop: its weight lands at each footfall in a small squash, and it leans and sways
   less; its body comes down as its planted leg tilts, so that foot stays on the ground (**Body**). A
-  wheeled unit only jolts (`GAIT_SHARE`, 0.3) and steps at `WHEEL_STRIDE`, half its wheels'
+  unit's phase starts at its id times the golden ratio's fraction (`PHASE_SPREAD`), so a squad never
+  hops in step. A wheeled unit only jolts (`GAIT_SHARE`, 0.3) and steps at `WHEEL_STRIDE`, half its wheels'
   circumference, so its wheels (`WHEEL`, half a turn a step) roll
   with the ground. A hovering or flying one (its mesh bobs) bobs by its own surface flags, and its x
   is `Rig.BANK_BASE` (4) plus its bank in radians instead of a phase (so the shaders tell a level
@@ -220,16 +226,21 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   (a defence's shot arriving, a lightning strike) whitens it over `HIT_SECONDS` (0.12). A rigged
   type walks with its legs while the gait shows (the hip and knee channels read x and y as above). A
   type whose mesh carries a channel that reads the aim (`Rig.AIMING`: the ranger's and the jet
-  trooper's arms, the brawler's punch, a slide's recoil, the bomber's bay, the jet's thrust) aims
+  trooper's arms, the ranger's gun on its grip, the brawler's punch, a slide's recoil (the dune
+  runner's twin gun's too), the bomber's bay, the jet's thrust) aims
   while it attacks (`unit_state` `ATTACKING`): its gait's share and its bank ease to 0 first, then
   its aim's share rises to 1 at `AIM_EASE` (10) a second, and while the aim shows, y is minus its
   share and x the fire phase plus 2 after an odd shot (the shot's index from 0, mod 2: the parity a
   twin weapon's sides take turns on, `muzzle` on the left on even shots, `muzzle_2` on the right on
-  odd ones). The fire phase is in seconds (`_fire_phase`): the seconds since the last shot up to
-  `Rig.STRIKE_SECONDS` (0.5), then, over the `Rig.WIND_SECONDS` (0.25) before the next is due (the type's `fire_ms` at its level after the
+  odd ones). The fire phase is in seconds (`_fire_phase`): the seconds since the last shot (a burst's
+  last round, so each round kicks) up to `Rig.STRIKE_SECONDS` (0.5), then, over the `Rig.WIND_SECONDS` (0.25) before the next is due (the type's `fire_ms` at its level after the
   last), that plus `Rig.WIND_SHARE` times the wind-up's share, and at rest before the first: the
   rig raises the gun and kicks it, recoils a barrel or throws a punch on each shot in seconds of its
-  own, and winds up before the next (the brawler's other fist cocks).
+  own, and winds up before the next (the brawler's other fist cocks, a barrel eases into battery, an
+  aimed gun settles). While it aims, the shaders' gait breathes it (`art-style.md`, **Animation**),
+  so it never stands frozen between shots; a wheeled type stopping to aim rolls on to a whole step
+  first (`ROLL_OUT`), where its wheels stand as the rig holds them while it aims. An air unit that
+  pitches at what it shoots (`ATTACK_PITCH`) eases an attack share in the same way (`_aim`).
   Leaving the attack, the aim eases to 0 before the gait or the bank comes back, so nothing snaps.
   `drawn_state(id)` gives a unit's state as last drawn. Any other type's data is as before.
 - **Body** (`_body`): one transform per unit composed on the CPU into the instance transform it
@@ -239,7 +250,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
   past its rest once; the bomber lifts as its bomb leaves); a hit's flinch over `FLINCH_SECONDS`
   (0.2: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too); a
-  hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
+  hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`: the
+  jet trooper 25 degrees); an air unit with a fixed gun pitched down at the near face of what it
+  shoots (`ATTACK_PITCH`: the gunship at most 46 degrees, the jet trooper 20); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
   `WIND_PITCH`); the breacher's lean as it runs in on its target (`CHARGE_LEAN`); and a walker's
   drop as its planted leg tilts. The brawler is drawn standing at its target's face, its fist's
   reach at a punch's full stretch short of it and `STAND_INSET` in: a view-side offset (at most
