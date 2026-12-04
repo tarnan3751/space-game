@@ -33,15 +33,18 @@ extends Node3D
 ## the same, so the brawler's fists punch in turn; socket_point() gives any of its
 ## sockets (`muzzle`, `muzzle_2`, `bay`, `exhaust`, …) as last drawn. An aiming unit's shot is held
 ## until its aim's share reaches AIM_READY, so a bolt never leaves a rifle still rising. A hit
-## flashes it for HIT_SECONDS. A death plays over its class's seconds (death_seconds():
-## FIGURE_DEATH, MACHINE_DEATH), its fade (w) thinning the outline, and after it the unit is drawn
-## no more; the fall is the instance's transform, so every part and the outline go together. A figure
-## (a ground type walking on Rig.HIP_L and HIP_R) topples backwards about its ankles; a walker (on the
-## heavy hips) pitches forward and comes down onto the ground; any other ground machine rolls over its side's bottom
-## edge (DEATH_ROLL, DEATH_ROLL_DEFAULT) and settles to the ground; an air unit spirals down, nose
-## first, to the ground. Each falls over the first FALL_SHARE of its death, faster as it goes, and
-## shrinks away over the last SHRINK_SHARE about the ground under it; through all of it the lowest
-## of the model's extreme points (_hull) is kept at or above the ground, so no part ever shows
+## flashes it for HIT_SECONDS and flinches it (_body, the body layer: a shot's kick, a hit's flinch,
+## a hovering type's rock and lean, a melee blow's lunge, all on the instance's transform). A death
+## plays over its class's seconds (death_seconds(): FIGURE_DEATH, MACHINE_DEATH), the rig posing the
+## model dying from its fade (w), and at its end the unit is drawn no more; the fall is the
+## instance's transform, so every part and the outline go together. A figure (a ground type walking
+## on Rig.HIP_L and HIP_R) is knocked back as it topples along the screen's width; a walker (on the
+## heavy hips) drops where it stands as its legs fold; any other ground machine rolls over its side's
+## bottom edge (DEATH_ROLL, DEATH_ROLL_DEFAULT) and settles to the ground, a hovering one dropping
+## first; an air unit spirals down, nose first, to the ground over its whole death; a charging unit
+## dives onto its target (charge()). Each falls over the first FALL_SHARE of its death, faster as it
+## goes, and lies where it fell; through all of it the lowest of the model's extreme points (_hull,
+## and _hull_dead as the rig poses it dying) is kept at or above the ground, so no part ever shows
 ## through it, and a falling aircraft comes to rest on it. A thrown unit (a grav trap) flies to where it
 ## landed on an arc.
 ## Damaged units show a health bar (BattleEffects.bar), its fill eased towards the hull left.

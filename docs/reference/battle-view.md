@@ -204,8 +204,14 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   `effects.gdshaderinc`): x the gait's phase in steps walked, y the gait's share, z the hit flash, w
   the death's fade. A walking ground unit hops once a step (a step is `STRIDE`, 0.45, of its model's
   height), leans forward and sways, the shear growing with the vertex's height; the share follows
-  walking or standing at `GAIT_EASE` a second. A wheeled unit only jolts (`WHEELED`) and steps at
-  `WHEEL_STRIDE`, half its wheels' circumference, so its wheels (`WHEEL`, half a turn a step) roll
+  walking or standing at `GAIT_EASE` a second. A walker (the siege walker, the titan: on the heavy
+  hips) steps what its legs reach instead, twice its hip's height times the sine of its hips' swing
+  at its gait's share (`GAIT_SHARE`: the titan 0.7, so it steps about every 0.8 s and the siege
+  walker every 0.64 s), and its x is `Rig.HEAVY_BASE` (8) more than its phase, which the shaders
+  walk without the hop: its weight lands at each footfall in a small squash, and it leans and sways
+  less; its body comes down as its planted leg tilts, so that foot stays on the ground (**Body**). A
+  wheeled unit only jolts (`GAIT_SHARE`, 0.3) and steps at `WHEEL_STRIDE`, half its wheels'
+  circumference, so its wheels (`WHEEL`, half a turn a step) roll
   with the ground. A hovering or flying one (its mesh bobs) bobs by its own surface flags, and its x
   is `Rig.BANK_BASE` (4) plus its bank in radians instead of a phase (so the shaders tell a level
   flight from the zero state of a model outside a battle, and a flame flickers only in battle): its
@@ -217,26 +223,55 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   trooper's arms, the brawler's punch, a slide's recoil, the bomber's bay, the jet's thrust) aims
   while it attacks (`unit_state` `ATTACKING`): its gait's share and its bank ease to 0 first, then
   its aim's share rises to 1 at `AIM_EASE` (10) a second, and while the aim shows, y is minus its
-  share and x the fire phase, 0 at its last shot and 1 by the next (the seconds since over its
-  `fire_ms` at its level), plus 2 after an odd shot (the shot's index from 0, mod 2: the parity a
+  share and x the fire phase plus 2 after an odd shot (the shot's index from 0, mod 2: the parity a
   twin weapon's sides take turns on, `muzzle` on the left on even shots, `muzzle_2` on the right on
-  odd ones), which raises the gun and kicks it, recoils a barrel or throws a punch on each shot.
+  odd ones). The fire phase is in seconds (`_fire_phase`): the seconds since the last shot up to
+  `Rig.STRIKE_SECONDS` (0.5), then, over the `Rig.WIND_SECONDS` (0.25) before the next is due (the type's `fire_ms` at its level after the
+  last), that plus `Rig.WIND_SHARE` times the wind-up's share, and at rest before the first: the
+  rig raises the gun and kicks it, recoils a barrel or throws a punch on each shot in seconds of its
+  own, and winds up before the next (the brawler's other fist cocks).
   Leaving the attack, the aim eases to 0 before the gait or the bank comes back, so nothing snaps.
   `drawn_state(id)` gives a unit's state as last drawn. Any other type's data is as before.
-- **Deaths**: a death plays over its class's seconds, `death_seconds(id)`: `FIGURE_DEATH` (0.45) for
-  a figure (a ground type walking on `HIP_L` and `HIP_R`), `MACHINE_DEATH` (0.6) for every other
-  ground unit and every air unit; the effects that go with it (blasts, smoke, wrecks: **Weapons**)
-  are timed by `death_seconds`. The fall is the instance's transform, so every part and the outline go
-  together: a figure topples backwards about its ankles (`TOPPLE`, 80 degrees); a walker (on the
-  heavy hips) pitches forward 30 degrees (`KNEEL_PITCH`) and comes down onto the ground; any other
-  ground machine rolls over a side's bottom edge (the dune runner 110 degrees, onto its back, the
-  rest 35; by its id's parity) and settles to the ground; an aircraft (the jet trooper too) spirals
-  down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and rolled 30, to the ground. Each falls
-  over the first `FALL_SHARE` (0.6) of its death, faster as it goes, then holds and shrinks away
-  over the last `SHRINK_SHARE` (0.15); throughout, it is kept so the lowest of its model's extreme
-  points (the vertices furthest along 26 directions) stays `GROUND_MARGIN` over the ground as it
-  falls, so no part shows through it and a falling one comes to rest on it. The fade (w) thins its
-  outline to nothing, after which it is not drawn.
+- **Body** (`_body`): one transform per unit composed on the CPU into the instance transform it
+  already uploads, under its fall, so every part, the outline and the sockets move together, for no
+  draw call, geometry or allocation (the identity when nothing acts): its last shot's kick
+  (`RECOIL`, per type: pitched back about its feet, or a hovering or flying unit's middle, and
+  shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
+  past its rest once; the bomber lifts as its bomb leaves); a hit's flinch over `FLINCH_SECONDS`
+  (0.2: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too); a
+  hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
+  `WIND_PITCH`); the breacher's lean as it runs in on its target (`CHARGE_LEAN`); and a walker's
+  drop as its planted leg tilts. The brawler is drawn standing at its target's face, its fist's
+  reach at a punch's full stretch short of it and `STAND_INSET` in: a view-side offset (at most
+  `STAND_OFF`), stepped in, its legs walking it, over the last `STAND_RAMP` of its way to its reach
+  and eased (`STAND_EASE`) when its target changes, carried into its aim point; the sim's place is
+  untouched.
+- **Deaths**: a death plays over its class's seconds, `death_seconds(id)`, until the body is gone:
+  `FIGURE_DEATH` (0.75) for a figure (a ground type walking on `HIP_L` and `HIP_R`),
+  `MACHINE_DEATH` (0.6) for every other ground unit and every air unit, `CHARGE_DIVE` for a charging
+  breacher; the effects that go with it (blasts, smoke, wrecks: **Weapons**) are timed by
+  `death_seconds`. The rig poses the model dying over the first `Rig.DIE_SPAN` of its fade (its
+  hips and knees fold and its arms fling up, a walker's legs fold under it, a flame goes out:
+  `art-style.md`, **Rig**). The fall is the instance's transform, so every part and the outline go
+  together: a figure is knocked back `KNOCK_BACK` as it topples (`TOPPLE`, 80 degrees) along the
+  screen's width (the battle camera's fixed yaw), on the side behind it, so it lies across the
+  screen, and bounces as it lands; a walker drops where it stands as its legs fold, pitched forward
+  12 degrees and rolled 6 to a side, squashed as it lands; any other ground machine rolls over a
+  side's bottom edge (the dune runner 110 degrees, onto its back, the hover tank 70, the rest 35; by its id's parity)
+  and settles to the ground, a hovering one dropping first as its hover fails (`HOVER_FAIL`); an
+  aircraft (the jet trooper too) spirals down `SPIRAL_TURNS` (1.5) turns, nose down 25 degrees and
+  rolled 30, to the ground over its whole death. The rest fall over the first `FALL_SHARE` (0.45),
+  faster as they go, and lie where they fell. Throughout, it is kept so the lowest of its model's
+  extreme points (the vertices furthest along 26 directions, as built and as posed dead, in the
+  share the rig has posed it) stays `GROUND_MARGIN` over the ground, so no part shows through it
+  and a falling one comes to rest on it. Nothing shrinks: at its death's end the body is no longer
+  drawn, under its exit (**Weapons**: a figure's cloud of dust, a wreck's fireball, a crash's or a
+  blast's explosion as it hits the ground); the fade (w) thins its outline only over its last
+  0.15, so a fallen body keeps its line; a dying brawler keeps its stand-off (**Body**), so it falls
+  at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.12 s: pitched 70 degrees,
+  leaping forward and up), begun as it comes within `CHARGE_DIVE` of its speed of its reach, so the
+  sim's blow, whose blast BattleView draws on its tick, comes as the dive ends; its death runs from
+  the dive, so its body is gone under its blast.
 - **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
   through `BattleUnits.shoot`, which fires it on the next draw (the same frame) through
   `BattleEffects.fire` with its type's weapon record: from the record's sockets in turn, the shot's
@@ -288,7 +323,7 @@ flickers or fades and once more after:
 
 | Event | Drawn as |
 | --- | --- |
-| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
+| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it begun as it came within `BattleUnits.CHARGE_DIVE` of its reach, so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
 | `SHOT` | the defence's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its centre `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defence's `stun_ms` from when its pulse arrives |
 | `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
 | `HOLD` | a violet pull round the gravity well, half its range but no wider than twice its plinth's glow, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |
@@ -470,15 +505,18 @@ rolls, or its middle where the model has none, as the skimmer, whose weapon is i
 none since its pods went: its death effects centre on its body through `socket_point`'s
 fallback; where its fall left it once it is over), at its model's middle's height as built, an air
 unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too: a
-**wreck** is a medium blast (the titan's big) on its hull, not its gun, with a glow and
-`WRECK_CHUNKS` (4) chunks in the unit's cream hull and army orange, `WRECK_BLAST` (0.85) of the way
-through, as the hull shrinks away, so the blast covers it going; then a scorch where it came to rest
+**wreck** is a medium blast (the titan's big), `WRECK_SIZE` (1.6) times the death's size, on its
+body as it lies (`BattleUnits.body_point`, not its gun), with a glow and `WRECK_CHUNKS` (4) chunks in
+the unit's cream hull and army orange, `WRECK_COVER` (0.34) of its blast's life
+(`BattleEffects.BLAST_SECONDS`) before the death's end, when the body is gone, so the fireball is
+near its widest as the body goes under it; then a scorch where it came to rest
 and a smoke column rising `WRECK_SMOKE_SECONDS` (1.5 s); a **crash** trails smoke from the aircraft as it spirals down (a puff
 every `CRASH_STEP`, 60 ms, at the first of `CRASH_SOCKETS` its model has, as last drawn: its
 `exhaust`, which the skimmer, the gunship and the bomber all have, else its `muzzle`, else the
 model's middle), then a blast and a scorch land where
-it comes to rest; a **blast** is a small one at the end. A figure gets nothing
-beyond its topple.
+it hits the ground at its fall's end, its body gone under it; a **blast** is a small one on its
+body then (`BattleUnits.body_point`). A figure's death ends in a cloud of dust, three puffs over
+where its body lies (`POOF_SHARE`, 0.8, of the way through), the body gone under it at the end.
 
 ## Aim and muzzles
 

@@ -1154,9 +1154,11 @@ flash, w a fade (`battle-view.md`, **Units**); while a rigged unit aims, y is mi
 and x the fire phase instead (**Rig**), and the gait shows nothing. The toon and ink shaders apply the gait
 (`effect_gait`: once a step a hop of `GAIT_HOP` 0.09 on a half sine, landing squashed by
 `GAIT_SQUASH`, a forward lean `GAIT_LEAN` and a sway `GAIT_SWAY` to either side in turn, each a
-shear growing with the vertex's height, so the feet stay planted) before the surface effects; the
+shear growing with the vertex's height, so the feet stay planted; a walker's, its x `GAIT_HEAVY_BASE`
+more than its phase, without the hop, its weight landing at each footfall in a squash of
+`GAIT_HEAVY_SQUASH` and leaning and swaying less) before the surface effects; the
 toon shader whitens by the flash (`FLASH_WHITE`, 0.75 at its height), the ink shader thins the line
-by the fade and the hologram shader its alpha. Every other instance reads zeros there, so nothing
+by the fade's last 0.15 (`INK_FADE_FROM`) and the hologram shader its alpha by the fade. Every other instance reads zeros there, so nothing
 changes for it; the Compatibility renderer passes the custom data through (verified on the
 development Mac by the `battle_view` scenario's shots).
 
@@ -1349,10 +1351,15 @@ mesh without the attributes would read a default there.
 
 The state: x the gait's phase in steps (two a cycle) while y ≥ 0, or on a hovering model (which
 never hops) `BANK_BASE` (4) plus its bank in radians, so a level flight is not the zero state of a
-model outside a battle; while y < 0, x is the fire phase f (0 at a shot, 1 by the next) plus 2 after
-an odd shot, the parity p (the shot's index mod 2), so a twin weapon's sides take turns, `muzzle`
-the left on p 0 and `muzzle_2` the right on p 1; y the gait's share while ≥ 0, minus the aim's share
-while < 0 (`battle-view.md`, **Units**). Any other instance reads zeros: every channel at rest, the
+model outside a battle, or on a walker its phase plus `HEAVY_BASE` (8), which the gait walks
+without a hop (**Surface effects**; `battle-view.md`, **Units**); while y < 0, x is the fire phase
+f plus 2 after an odd shot, the parity p (the shot's index mod 2), so a twin weapon's sides take
+turns, `muzzle` the left on p 0 and `muzzle_2` the right on p 1: f is the seconds since the shot up
+to `STRIKE_SECONDS` (0.5), so a strike runs in seconds whatever the fire rate, then that plus
+`WIND_SHARE` (0.49) times the wind-up's share over the `WIND_SECONDS` (0.25) before the next shot;
+y the gait's share while ≥ 0, minus the aim's share while < 0; w the death's fade, whose first
+`DIE_SPAN` (0.4) poses the model dying (`battle-view.md`, **Units**). Any other instance reads
+zeros: every channel at rest, the
 model as built, so a rigged model shows its bake pose in the base, the gallery and the cards'
 pictures, but for a part carrying `MARCH` (**Surface effects**): at a zero state it reads x = 2
 fract(`MARCH_RATE` (0.6) × `anim_time`) and y = 1 instead, so a building's figure walks on the clock
@@ -1362,25 +1369,31 @@ the CPU). Each channel has a fixed kind and amount function; the table is in `sr
 mirrors the shaders for the CPU (`Rig.posed`, `posed_direction`), so a view can find a point on a
 rigged part as it is drawn (a muzzle, **Sockets**). The shaders find each joint's amount once for a
 vertex and its normal. With walk = max(y, 0), s = sin(πx), aim = max(−y, 0), p = 1 for x ≥ 2 else 0,
-f = x − 2p, flying = 1 for y ≥ 0 and x ≥ `BANK_BASE` − 1 else 0, battle = 1 for y < 0 or flying else
-0, kick = aim × (1 − smoothstep(0, `RECOIL_SPAN` 0.3, f)) and punch = aim × sin(π min(f /
-`PUNCH_SPAN` 0.5, 1)) on the side whose turn it is:
+f = x − 2p, shot = min(f, `STRIKE_SECONDS`), wind = clamp((f − `STRIKE_SECONDS`) / `WIND_SHARE`, 0,
+1), flying = 1 for y ≥ 0 and `BANK_BASE` − 1 ≤ x < `HEAVY_FROM` (6) else 0, battle = 1 for y < 0 or
+flying else 0, kick(span) = aim × (1 − smoothstep(0, span, shot)), strike = smoothstep(0,
+`PUNCH_OUT` 0.06, shot), punch = aim × strike × (1 − smoothstep(`PUNCH_HOLD` 0.125, `PUNCH_BACK`
+0.33, shot)) on the side whose turn it is, cock = aim × (1 − strike) on that side (it starts cocked)
+and aim × wind on the other (it winds up for the next blow), die = smoothstep(0, `DIE_SPAN`, w),
+live = 1 − die, and h(x) a walker's step (`Rig.heavy_step`: 1 − 2u while planted, u = (x − 0.5) mod
+2 below 1, so the planted foot keeps its place; a cubic swing forward that leaves and meets that
+pace):
 
 | Id | Channel | Kind | Amount |
 | --- | --- | --- | --- |
-| 1, 2 | `HIP_L`, `HIP_R` | X | ∓`HIP_SWING` (44°) × walk × s: the left thigh forward while s > 0, the right back |
-| 3, 4 | `KNEE_L`, `KNEE_R` | X | `KNEE_BEND` (70°) × walk × max(∓s, 0): a knee bends while its leg is behind |
-| 5 | `AIM` | X | −(`AIM_RAISE` (30°) × aim + `RECOIL_KICK` (16°) × kick): the arms and the gun raised to aim, kicked up by each shot |
-| 6, 7 | `SHOULDER_L`, `_R` | X | ±`ARM_SWING` (35°) × walk × s, the arm's counter-swing to its own side's hip, − `PUNCH_SWING` (50°) × punch on its own side's turn |
-| 8, 9 | `ELBOW_L`, `_R` | X | −`ELBOW_BEND` (30°) × walk × max(∓s, 0), bent further as its arm swings forward, + `PUNCH_REACH` (80°) × punch on its own side's turn, straightened |
+| 1, 2 | `HIP_L`, `HIP_R` | X | ∓`HIP_SWING` (44°) × walk × s − `DIE_HIP_L`, `_R` (29°, 49°) × die: the left thigh forward while s > 0, the right back; both forward dying |
+| 3, 4 | `KNEE_L`, `KNEE_R` | X | `KNEE_BEND` (70°) × walk × max(∓s, 0) + `DIE_KNEE` (72°) × die: a knee bends while its leg is behind, and folds dying |
+| 5 | `AIM` | X | −(`AIM_RAISE` (30°) × aim + `RECOIL_KICK` (16°) × kick(`KICK_AIM` 0.12)) × live − `DIE_AIM` (132°) × die: the arms and the gun raised to aim, kicked up by each shot, flung up dying |
+| 6, 7 | `SHOULDER_L`, `_R` | X | (±`ARM_SWING` (35°) × walk × s, the arm's counter-swing to its own side's hip, − `PUNCH_SWING` (50°) × punch + `COCK_SWING` (25°) × cock on its own side) × live − `DIE_SHOULDER_L`, `_R` (138°, 97°) × die |
+| 8, 9 | `ELBOW_L`, `_R` | X | (−`ELBOW_BEND` (30°) × walk × max(∓s, 0), bent further as its arm swings forward, + `PUNCH_REACH` (80°) × punch − `COCK_BEND` (30°) × cock on its own side) × live + `DIE_ELBOW` (40°) × die |
 | 10 | `WHEEL` | X | π x: a turn every cycle, so the phase's wrap at 2 never jumps |
 | 12 | `BANK` | Z | (x − `BANK_BASE`) × flying: a hovering model's roll into its turn |
-| 13 | `SLIDE` | move | the stamp's vector (its pivot) × kick: a barrel's recoil |
+| 13 | `SLIDE` | move | the stamp's vector (its pivot) × (kick(`KICK_SLIDE` 0.35)): a barrel's recoil |
 | 14, 15 | `BAY_L`, `_R` | Z | ±`BAY_OPEN` (80°) × smoothstep(0, 1, aim): bay doors hinged on their outer edges |
-| 16, 17 | `SLIDE_L`, `_R` | move | as `SLIDE`, on p 0 for the left, p 1 for the right: a pair of guns recoiling in turn |
-| 18, 19 | `HIP_HEAVY_L`, `_R` | X | as `HIP_L`, `_R` at `HEAVY_HIP` (22°): a walker's |
-| 20, 21 | `KNEE_HEAVY_L`, `_R` | X | as `KNEE_L`, `_R` at `HEAVY_KNEE` (40°) |
-| 22 | `THRUST` | scale | 1 + `THRUST_FLUTTER` (0.2) × battle × sin(2π (`THRUST_RATE` (9) × `anim_time` + 0.37 pivot.x)) − `THRUST_IDLE` (0.35) × aim, about the pivot: a flame flickering in battle, still at a zero state, shorter while it hovers to fire |
+| 16, 17 | `SLIDE_L`, `_R` | move | as `SLIDE` at kick(`KICK_PAIR` 0.3), on p 0 for the left, p 1 for the right: a pair of guns recoiling in turn |
+| 18, 19 | `HIP_HEAVY_L`, `_R` | X | −`HEAVY_HIP` (22°) × walk × h(x), h(x + 1) for the right, − `DIE_HEAVY_HIP` (34°) × die: a walker's, the planted leg going back at an even pace |
+| 20, 21 | `KNEE_HEAVY_L`, `_R` | X | `HEAVY_KNEE` (40°) × walk × max(±cos πx, 0) + `DIE_HEAVY_KNEE` (63°) × die: a walker's knee bends as its leg swings forward, most as it passes under the hip; folds under it dying |
+| 22 | `THRUST` | scale | (1 + `THRUST_FLUTTER` (0.2) × battle × sin(2π (`THRUST_RATE` (9) × `anim_time` + 0.37 pivot.x)) − `THRUST_IDLE` (0.35) × aim) × live, about the pivot: a flame flickering in battle, still at a zero state, shorter while it hovers to fire, out as it dies |
 
 A turning channel turns about its axis through the pivot; a move or a scale leaves a normal as it
 is. The brawler's punch is the aim-time term of `SHOULDER` and `ELBOW` rather than a channel of its
