@@ -6,7 +6,8 @@ extends RefCounted
 ## parked): turned so its rotors stand on the axes, every part bobbing together, its rotors the
 ## bay's unlit blurs.
 ##
-## BuildingModels builds and caches each of the three (create_drone, create_drone_effect). The
+## BuildingModels builds and caches each of the three (create_drone, create_drone_effect), and
+## the ring a finished level throws out (build_ring). The
 ## beam's core and sheath, the flare's dome, its sparks and the rotor blur each have a surface of
 ## their own, and each is animated by the shaders (docs/reference/art-style.md, **Animation**):
 ## the beam's core pulses and its sheath's bands flow from the emitter to the hit point, the dome
@@ -33,6 +34,10 @@ const WHITE_HOT := Color("d8fbff")
 static var BEAM_CORE := Surf.make(MaterialKit.Layer.GLOW, WHITE_HOT, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
 static var BEAM_SHEATH := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.ENERGY, 2.0,
 	Surf.HOLO | Surf.FLOW, true, false, 0.15)
+## The ring a finished level throws out (BuildingView.play_finish): a bright cyan band round a
+## white-hot rim.
+static var RING := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
+static var RING_RIM := Surf.make(MaterialKit.Layer.GLOW, WHITE_HOT, 1.0, Surf.UNLIT, true, false)
 static var FLARE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY.lerp(Color.WHITE, 0.3), 1.0, Surf.UNLIT | Surf.PULSE, true,
 	false)
 static var SPARK := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0,
@@ -156,3 +161,10 @@ static func build_flare(p: Parts) -> void:
 		var spark := (SPARK if k % 2 == 0 else SPARK_HOT).phased(k / float(SPARKS.size()))
 		m.triangle(root - side, root + side, tip, spark)
 		m.triangle(root + side, root - side, tip, spark)
+
+
+## The ring a finished level throws out: a flat band of radius 1 (BuildingView scales it over the
+## footprint) with a white-hot rim, lying on the ground.
+static func build_ring(p: Parts) -> void:
+	p.body.ring(0.8, 0.94, 0.02, 32, Vector3.ZERO, RING)
+	p.body.ring(0.94, 1.0, 0.03, 32, Vector3.ZERO, RING_RIM)

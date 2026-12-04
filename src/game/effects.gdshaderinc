@@ -174,6 +174,22 @@ uniform float move_hold = 0.0;
 #define MOVE_HOLD 0.0
 #endif
 
+// A construction site's model (BuildingView, MaterialKit.site): a shader that defines REVEAL
+// declares reveal_y, the world height the building is built up to, and draws only what is below it
+// (site_overlay.gdshader draws the rest as a hologram), or with reveal_above only what is above it.
+// Material uniforms on the site's own copies.
+#ifdef REVEAL
+uniform float reveal_y = 1000.0;
+// 1 on an upgrade's standing model, drawn only above reveal_y, as the next level replaces it from
+// the ground up.
+uniform float reveal_above = 0.0;
+
+bool reveal_hides(float y) {
+	return reveal_above > 0.5 ? y < reveal_y : y > reveal_y;
+}
+#endif
+
+
 const int MOVE_SPIN = 0;
 const int MOVE_SWING = 1;
 const int MOVE_EASE_LINEAR = 0;

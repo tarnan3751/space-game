@@ -44,6 +44,17 @@ extends Node3D
 ## part whose figure marches on the clock (BuildingModels.MARCH_META) is hidden, since its legs
 ## would step on while its round holds; when the work ends the drone leaves, and if the view is
 ## freed first (a finished level replaces it) BaseView hands the leaving drone over (release_drone).
+##
+## The building being made is the site (docs/reference/art-style.md, **Construction site**): the
+## model of the level being built stands on the scaffold's pad and posts, solid up to the height
+## built so far, the share of the build's time gone, and a cyan hologram above it with a bright scan
+## line where it is being made (MaterialKit.site and site_overlay, made for the site as it starts,
+## the reveal's height set on them as it rises in SITE_STEPS steps, eased). At a first construction
+## the site is the level 1 model the view already has; at an upgrade, the next level's, made on a
+## worker thread when it is not cached, in place over the standing model, which stays, held, and from
+## the site's start is drawn only above the reveal line. The reveal's top is everything the site's
+## model draws (_full_top). The drone works on the reveal line (ConstructionDrone.set_reveal). When a
+## level is done the finished model plays the finish (play_finish): a flash, a ring and a pop.
 
 enum Footprint { NONE, SELECTED, VALID, INVALID }
 
@@ -172,6 +183,54 @@ var _reveal_step: int = -1
 ## Plays the base's sound by its key and a pitch jitter (BaseView's), handed to its drone.
 var sound: Callable
 
+## The site stands this much over the scaffold's pad, whose top is level with its own pad's.
+const SITE_LIFT := 0.01
+## The reveal's steps from the ground to the top, and how fast the shown share eases to the build's
+## (a share of the way a second, exponential).
+const SITE_STEPS := 64
+const SITE_EASE := 3.0
+## The finish (play_finish): how long it lasts, the hit flash at its start, the pop of the model
+## from POP_FROM up past POP_OVER and back to its size by POP_SETTLE, and the ring spreading from
+## a third of the footprint to RING_REACH times it.
+const FINISH_SECONDS := 0.45
+const FINISH_FLASH := 0.08
+const POP_FROM := 0.86
+const POP_OVER := 1.06
+const POP_PEAK := 0.12
+const POP_SETTLE := 0.3
+const RING_REACH := 0.8
+
+## The site's model (the model at a first construction, the next level's at an upgrade), null for
+## none; the level it is built to (0 for none) and the tier and type it is made for; the worker
+## task building an upgrade's meshes, -1 for none, and what it made.
+var _site: Node3D = null
+var _site_level: int = 0
+var _site_tier: int = 0
+var _site_task: int = -1
+var _site_data: BuildingModels.MeshData = null
+## The site's bodies and outlines, the clock its moving parts hold at, its top, its hologram and
+## the copies of its materials (MaterialKit.site), whose reveal height is set as it rises.
+var _site_bodies: Array[MeshInstance3D] = []
+var _site_outlines: Array[MeshInstance3D] = []
+## At an upgrade, the standing model's bodies and outlines, drawn above the reveal only.
+var _old_bodies: Array[MeshInstance3D] = []
+var _old_outlines: Array[MeshInstance3D] = []
+var _site_hold: float = 0.0
+var _site_top: float = 0.0
+var _site_overlay: ShaderMaterial = null
+var _site_materials: Array[ShaderMaterial] = []
+## The share of the build shown (eased towards _site_goal, the build's own), -1 before the first;
+## and the reveal step set on the materials.
+var _site_share: float = -1.0
+var _site_goal: float = 0.0
+var _site_step: int = -1
+## The finish's seconds so far, -1 when none plays; its ring; the model's own scale.
+var _finish: float = -1.0
+var _ring: MeshInstance3D = null
+var _model_scale: float = 1.0
+## The level show_status was last given (0 at a first construction).
+var _shown_level: int = 1
+
 
 ## Call once, before adding to the tree. `level` picks the model (level 1's while it is 0),
 ## built for `tier`, the shown level's (BuildingModels.tier_of).
@@ -182,6 +241,7 @@ func setup(id: int, type: String, level: int, size: int, tier: int) -> void:
 	footprint_size = size
 
 	_model = BuildingModels.create(type, maxi(level, 1), size, tier)
+	_model_scale = _model.scale.x
 	add_child(_model)
 	_collect_movers(_model)
 	_collect_sockets(_model)
@@ -229,7 +289,7 @@ func setup(id: int, type: String, level: int, size: int, tier: int) -> void:
 func _ready() -> void:
 	# Nothing to animate (walls, traps) costs nothing per frame. Not in setup(): entering the
 	# tree turns processing on for any script with _process.
-	set_process(not _movers.is_empty())
+	set_process(_wants_process())
 	_update_mark()
 
 
@@ -245,20 +305,34 @@ func _update_mark() -> void:
 		_movers[i].transform = _poses[i] * _mark
 
 
-## level 0 = first construction (scaffold). busy = constructing or upgrading.
-func show_status(level: int, busy: bool, target_level: int, seconds_left: int) -> void:
-	_model.visible = level >= 1 and not _merged
-	_scaffold.visible = level < 1
+## level 0 = first construction. busy = constructing or upgrading, for `total_seconds` in all (0:
+## unknown, no site) to `target_level`, whose model is built for `target_tier`.
+func show_status(level: int, busy: bool, target_level: int, seconds_left: int, total_seconds: int = 0,
+		target_tier: int = 0) -> void:
+	_scaffold.visible = busy
 	_animate = level >= 1 and not busy
 	_update_hold()
 	for mover: Node3D in _marching:
 		mover.visible = not busy
 	_label.visible = busy
+	if busy and total_seconds > 0 and not _merged:
+		_begin_site(level, target_level, target_tier)
+		_site_goal = clampf(1.0 - float(seconds_left) / total_seconds, 0.0, 1.0)
+		if _site_share < 0.0:
+			_site_share = _site_goal
+		_update_reveal()
+	elif not busy and _site_level != 0:
+		_end_site()
+		play_finish()
+	_shown_level = level
+	_show_model()
 	if busy and _drone == null:
 		_drone = ConstructionDrone.new()
 		_drone.sound = sound
-		_drone.setup(building_id, footprint_size, _scaffold if level < 1 else _model)
+		_drone.setup(building_id, footprint_size, _site if _site != null else _model)
 		add_child(_drone)
+		if _site != null:
+			_drone.set_reveal(_site_share)
 		_place_label()
 		set_process(true)
 	elif not busy and _drone != null:
@@ -281,11 +355,18 @@ func set_footprint(mode: Footprint) -> void:
 
 
 ## A wall that BaseView's merged wall mesh draws hides its model; the footprint tile, the
-## label and the lift stay the view's. The scaffold, shown while the level is 0, is untouched.
+## label and the lift stay the view's. The scaffold, shown while it is busy, is untouched.
 ## Its outlines go with the model, so a merged wall shows no gold when it is selected.
 func set_merged(on: bool) -> void:
 	_merged = on
-	_model.visible = not on and not _scaffold.visible
+	_show_model()
+
+
+## Shows the model when the view draws it: finished at the level show_status was last given (at an
+## upgrade it stays, drawn above the reveal), or the site of a first construction, and not drawn by
+## the merged wall mesh.
+func _show_model() -> void:
+	_model.visible = not _merged and (_shown_level >= 1 or _site == _model)
 
 
 ## Whether the view draws its own model: finished, and not drawn by the merged wall mesh.
@@ -297,13 +378,18 @@ func is_model_visible() -> bool:
 ## ghost's stay plain). A drone working over the site follows it up or down, and so does the
 ## label over the drone.
 func set_lifted(lifted: bool) -> void:
+	var changed := lifted != _lifted
 	var height := LIFT_HEIGHT if lifted else 0.0
 	_model.position = Vector3(0, height, 0)
 	_scaffold.position = Vector3(0, height, 0)
+	if _site != null:
+		_site.position = Vector3(0, height + SITE_LIFT, 0)
+		_site_step = -1
+		_update_reveal()
 	_lifted = lifted
 	_update_outlines()
 	_update_hold()
-	if _drone != null and not _drone.is_leaving():
+	if changed and _drone != null and not _drone.is_leaving():
 		_drone.set_site_top(site_height())
 		_place_label()
 
@@ -320,6 +406,265 @@ func set_ghost(valid: bool) -> void:
 	for body: MeshInstance3D in _bodies:
 		if body.mesh.surface_get_material(0) == MaterialKit.toon():
 			body.set_surface_override_material(0, material)
+
+
+## Whether the view has work a frame: moving parts to pose, a drone, a site rising or being made,
+## or a finish playing.
+func _wants_process() -> bool:
+	return not _movers.is_empty() or _drone != null or _site != null or _site_task >= 0 or _finish >= 0.0
+
+
+## Starts the site of a build to `target` at `level` (0, a first construction: the model itself;
+## else the next level's model, made for `tier`, at once when it is cached, else on a worker thread
+## and taken when done); nothing when it has started already.
+func _begin_site(level: int, target: int, tier: int) -> void:
+	if _site_level == target:
+		return
+	_site_level = target
+	_site_tier = tier
+	if level < 1:
+		_dress_site(_model)
+	elif BuildingModels.is_cached(building_type, target, tier):
+		_dress_site(BuildingModels.create(building_type, target, footprint_size, tier))
+	else:
+		var type := building_type
+		var size := footprint_size
+		_site_task = WorkerThreadPool.add_task(func() -> void:
+			var p := BuildingModels.parts_of(type, target, size, tier)
+			p.spread = true
+			_site_data = BuildingModels.mesh_data(p),
+			false, "Build an upgrade's site")
+	set_process(true)
+
+
+## The worker's upgrade site is made: its meshes cached, its model dressed as the site.
+func _take_upgrade_site() -> void:
+	_finish_task()
+	if _site_level != 0 and _site == null:
+		_dress_site(BuildingModels.create(building_type, _site_level, footprint_size, _site_tier))
+
+
+## Makes `site` (the model, or a new next level's) the site: under the view on the scaffold's pad,
+## its parts held, its marching figures hidden, its bodies and outlines on its own site materials
+## with the hologram over them; the drone works on it.
+func _dress_site(site: Node3D) -> void:
+	_site = site
+	if site != _model:
+		add_child(site)
+		_show_model()
+	site.position = Vector3(0, (LIFT_HEIGHT if _lifted else 0.0) + SITE_LIFT, 0)
+	_site_hold = maxf(_clock(), BuildingModels.HOLD_LEAST)
+	_site_top = _full_top(site)
+	_site_bodies.clear()
+	_site_outlines.clear()
+	_old_bodies.clear()
+	_old_outlines.clear()
+	if site != _model:
+		for node: Node in _model.find_children("*", "MeshInstance3D", true, false):
+			if node.has_meta(BuildingModels.OUTLINE_META):
+				_old_outlines.append(node as MeshInstance3D)
+			else:
+				_old_bodies.append(node as MeshInstance3D)
+	for node: Node in site.find_children("*", "", true, false):
+		if node.has_meta(BuildingModels.MARCH_META):
+			(node as Node3D).visible = false
+		if node.has_meta(BuildingModels.MOVE_META) and site != _model:
+			# The next level's nodes, held at rest, run on the building's clock as its own do.
+			(node as Node3D).transform = (node as Node3D).transform * _mark
+		var mesh := node as MeshInstance3D
+		if mesh != null:
+			if mesh.has_meta(BuildingModels.OUTLINE_META):
+				_site_outlines.append(mesh)
+			else:
+				_site_bodies.append(mesh)
+	_site_overlay = MaterialKit.site_overlay(_site_hold, _reveal_y())
+	_site_step = -1
+	_wear_site()
+	if _drone != null:
+		_drone.set_site(site)
+		_drone.set_reveal(maxf(_site_share, 0.0) * _site_top)
+		_place_label()
+
+
+## The top of everything `site` draws (its body, folded parts' sweep and moving parts' nodes), over
+## its foot, in its parent's space: the reveal's top, so a dish or a mast over the static body turns
+## solid by the end as the rest does (BuildingModels.top_of leaves them out).
+func _full_top(site: Node3D) -> float:
+	var top := 0.0
+	for node: Node in site.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		var xf := instance.transform
+		var parent := instance.get_parent()
+		while parent != site and parent is Node3D:
+			xf = (parent as Node3D).transform * xf
+			parent = parent.get_parent()
+		xf = Transform3D(site.basis, Vector3.ZERO) * xf
+		var box := instance.mesh.get_aabb()
+		for corner: int in 8:
+			top = maxf(top, (xf * box.get_endpoint(corner)).y)
+	return top
+
+
+## The site's bodies and outlines wear new site copies of the materials their state gives them (the
+## selected ink while inked), the hologram over the bodies, and at an upgrade the standing model's
+## site copies that draw it above the reveal only: as it starts and as its state changes.
+func _wear_site() -> void:
+	_site_materials.clear()
+	_site_materials.append(_site_overlay)
+	var y := _reveal_y()
+	var hold := _hold_time if _held else _site_hold
+	for body: MeshInstance3D in _old_bodies:
+		for surface: int in body.mesh.get_surface_count():
+			var own := body.mesh.surface_get_material(surface)
+			var copy := MaterialKit.site(own, hold, y, true)
+			body.set_surface_override_material(surface, copy)
+			if copy != own:
+				_site_materials.append(copy as ShaderMaterial)
+	for outline: MeshInstance3D in _old_outlines:
+		var own: Material = MaterialKit.ink_selected() if _inked else outline.mesh.surface_get_material(0)
+		var copy := MaterialKit.site(own, hold, y, true)
+		outline.set_surface_override_material(0, copy)
+		if copy != own:
+			_site_materials.append(copy as ShaderMaterial)
+	for body: MeshInstance3D in _site_bodies:
+		for surface: int in body.mesh.get_surface_count():
+			var own := body.mesh.surface_get_material(surface)
+			var copy := MaterialKit.site(own, _site_hold, y)
+			body.set_surface_override_material(surface, copy)
+			if copy != own:
+				_site_materials.append(copy as ShaderMaterial)
+		body.material_overlay = _site_overlay
+	var ink: Material = MaterialKit.ink_selected() if _inked else null
+	for outline: MeshInstance3D in _site_outlines:
+		var own: Material = ink if ink != null else outline.mesh.surface_get_material(0)
+		var copy := MaterialKit.site(own, _site_hold, y)
+		outline.set_surface_override_material(0, copy)
+		if copy != own:
+			_site_materials.append(copy as ShaderMaterial)
+
+
+## The height the site is built up to in its own space (its share of its top), -1 with no site: for
+## the harness.
+func site_reveal() -> float:
+	return maxf(_site_share, 0.0) * _site_top if _site != null else -1.0
+
+
+## The world height the site is built up to: its share of the site's top, over its foot.
+func _reveal_y() -> float:
+	var foot := (global_position.y if is_inside_tree() else position.y) + _site.position.y
+	return foot + maxf(_site_share, 0.0) * _site_top
+
+
+## Sets the reveal's height on the site's materials when the shown share reaches another step, and
+## moves the drone's work up with it.
+func _update_reveal() -> void:
+	if _site == null:
+		return
+	var step := roundi(maxf(_site_share, 0.0) * SITE_STEPS)
+	if step == _site_step:
+		return
+	_site_step = step
+	var y := _reveal_y()
+	for material: ShaderMaterial in _site_materials:
+		material.set_shader_parameter(&"reveal_y", y)
+	if _drone != null:
+		_drone.set_reveal(maxf(_site_share, 0.0) * _site_top)
+
+
+## Ends the site: its materials off (its copies freed with their last reference), an upgrade's site
+## freed and the model shown again, which takes its state's materials back.
+func _end_site() -> void:
+	_finish_task()
+	for body: MeshInstance3D in _old_bodies:
+		for surface: int in body.mesh.get_surface_count():
+			body.set_surface_override_material(surface, null)
+	for outline: MeshInstance3D in _old_outlines:
+		outline.set_surface_override_material(0, null)
+	_old_bodies.clear()
+	_old_outlines.clear()
+	if _site != null:
+		for body: MeshInstance3D in _site_bodies:
+			body.material_overlay = null
+			for surface: int in body.mesh.get_surface_count():
+				body.set_surface_override_material(surface, null)
+		for outline: MeshInstance3D in _site_outlines:
+			outline.set_surface_override_material(0, null)
+		if _site != _model:
+			_site.queue_free()
+		else:
+			_model.position.y -= SITE_LIFT
+	_site = null
+	_site_level = 0
+	_site_share = -1.0
+	_site_bodies.clear()
+	_site_outlines.clear()
+	_site_materials.clear()
+	_site_overlay = null
+	_apply_tint()
+	_ink_outlines()
+
+
+## Out of the tree (the base view while a battle runs in its place): a worker still building an
+## upgrade's site is waited for and its meshes cached, and a site not yet dressed is started again
+## by the next show_status.
+func _exit_tree() -> void:
+	_finish_task()
+	if _site == null:
+		_site_level = 0
+
+
+## Waits for a worker still building an upgrade's site and caches what it built (so the finished
+## level's view takes it from the cache rather than building it again); nothing when none runs.
+func _finish_task() -> void:
+	if _site_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_site_task)
+	_site_task = -1
+	BuildingModels.cache_data(building_type, _site_level, _site_tier, _site_data)
+	_site_data = null
+
+
+## The finish of a level, played by the finished model once (BaseView, as a finished level replaces
+## the view, and show_status, when the view is kept): a hit flash for FINISH_FLASH, a pop from
+## POP_FROM past POP_OVER back to its size, and a ring spreading over the footprint and gone, all
+## within FINISH_SECONDS. Nothing per frame but transforms; never blocks input.
+func play_finish() -> void:
+	if _finish >= 0.0 or _ghost_tint != null:
+		return
+	_finish = 0.0
+	set_flash(true)
+	_ring = BuildingModels.create_drone_effect("ring")
+	add_child(_ring)
+	_play(0.0)
+	set_process(true)
+
+
+## Whether a finish is playing.
+func is_finishing() -> bool:
+	return _finish >= 0.0
+
+
+func _play(delta: float) -> void:
+	_finish += delta
+	var t := _finish
+	var pop := 1.0
+	if t < POP_PEAK:
+		var u := t / POP_PEAK
+		pop = lerpf(POP_FROM, POP_OVER, 1.0 - (1.0 - u) * (1.0 - u))
+	elif t < POP_SETTLE:
+		pop = lerpf(POP_OVER, 1.0, smoothstep(POP_PEAK, POP_SETTLE, t))
+	_model.scale = Vector3.ONE * _model_scale * pop
+	if t >= FINISH_FLASH and _flashed:
+		set_flash(false)
+	var spread := minf(t / FINISH_SECONDS, 1.0)
+	_ring.scale = Vector3.ONE * footprint_size * lerpf(0.35, RING_REACH, 1.0 - (1.0 - spread) * (1.0 - spread))
+	_ring.position = Vector3(0, _model.position.y + 0.06, 0)
+	if t >= FINISH_SECONDS:
+		_finish = -1.0
+		_model.scale = Vector3.ONE * _model_scale
+		_ring.queue_free()
+		_ring = null
+		set_process(_wants_process())
 
 
 ## Whitens the bodies (MaterialKit.hit_flash) for the moment the building is hit in battle, or
@@ -409,6 +754,8 @@ func _apply_tint() -> void:
 			_tint_folded(material)
 		elif body.mesh.surface_get_material(0) == MaterialKit.toon():
 			body.set_surface_override_material(0, material)
+	if _site != null:
+		_wear_site()
 
 
 ## The model's own body, which carries its folded parts, takes `material` (null for its own) on its
@@ -428,12 +775,13 @@ func drone() -> ConstructionDrone:
 	return _drone
 
 
-## The top of what the view shows now, lift included: the scaffold while the level show_status
-## was last given is 0, else the model. Not building_level: a view kept while it is dragged shows
-## its finished model before it is rebuilt.
+## The top of what the view shows now, lift included: the model's, and the site's model's while it
+## is being built when it is taller.
 func site_height() -> float:
-	var site := _scaffold if _scaffold.visible else _model
-	return ConstructionDrone.top_of(site) + site.position.y
+	var top := ConstructionDrone.top_of(_model) + _model.position.y
+	if _site != null:
+		top = maxf(top, ConstructionDrone.top_of(_site) + _site.position.y)
+	return top
 
 
 ## Hands a drone that is still over the site to `parent`, where it finishes its work or its
@@ -450,7 +798,16 @@ func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec() if Profile.enabled else 0
 	if _drone != null and not _drone.advance(delta):
 		_drone = null
-		set_process(not _movers.is_empty())
+		set_process(_wants_process())
+	if _site_task >= 0 and WorkerThreadPool.is_task_completed(_site_task):
+		_take_upgrade_site()
+	if _site != null and _site_share != _site_goal:
+		_site_share = lerpf(_site_goal, _site_share, exp(-SITE_EASE * delta))
+		if absf(_site_share - _site_goal) < 0.001:
+			_site_share = _site_goal
+		_update_reveal()
+	if _finish >= 0.0:
+		_play(delta)
 	_update_mark()
 	if _animate and not _disabled and not _lifted:
 		var time := _clock()
@@ -689,6 +1046,8 @@ func _ink_outlines() -> void:
 		if outline == _fold_outline and _held:
 			worn = MaterialKit.moving(worn if worn != null else outline.mesh.surface_get_material(0), _hold_time)
 		outline.set_surface_override_material(0, worn)
+	if _site != null:
+		_wear_site()
 
 
 func _collect_meshes(node: Node) -> void:

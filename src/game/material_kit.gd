@@ -86,6 +86,12 @@ const HOLO_SHADER := preload("res://src/game/holo.gdshader")
 const TOON_MOVE_SHADER := preload("res://src/game/toon_move.gdshader")
 const INK_MOVE_SHADER := preload("res://src/game/ink_move.gdshader")
 const HOLO_MOVE_SHADER := preload("res://src/game/holo_move.gdshader")
+## A construction site's model (site()): the same, held, drawn only below the height built so far;
+## and the hologram drawn over it above that height (site_overlay()).
+const TOON_SITE_SHADER := preload("res://src/game/toon_site.gdshader")
+const INK_SITE_SHADER := preload("res://src/game/ink_site.gdshader")
+const HOLO_SITE_SHADER := preload("res://src/game/holo_site.gdshader")
+const SITE_OVERLAY_SHADER := preload("res://src/game/site_overlay.gdshader")
 const TERRAIN_SHADER := preload("res://src/game/terrain.gdshader")
 ## The rock texture the terrain's steep faces are drawn from, imported as an Image
 ## (tools/gen_textures.gd).
@@ -264,6 +270,45 @@ static func moving(material: Material, hold: float) -> Material:
 	held.shader = shader
 	held.set_shader_parameter(&"move_hold", hold)
 	return held
+
+
+## A copy of `material` (the kit's toon, ink or hologram material, or the selected ink) for a
+## construction site's model, on its site shader: held at `hold` (seconds, not 0) and drawn only
+## below the world height `reveal_y` (BuildingView sets it as the building rises), or only above it
+## with `above` (an upgrade's standing model, which the next level replaces from the ground up). A new copy each
+## call, made as a site starts and as its state changes, never a frame; any other material comes back
+## as it is.
+static func site(material: Material, hold: float, reveal_y: float, above: bool = false) -> Material:
+	var shader_material := material as ShaderMaterial
+	if shader_material == null:
+		return material
+	var shader: Shader = null
+	match shader_material.shader:
+		TOON_SHADER:
+			shader = TOON_SITE_SHADER
+		INK_SHADER:
+			shader = INK_SITE_SHADER
+		HOLO_SHADER:
+			shader = HOLO_SITE_SHADER
+	if shader == null:
+		return material
+	var copy := shader_material.duplicate() as ShaderMaterial
+	copy.shader = shader
+	copy.set_shader_parameter(&"move_hold", hold)
+	copy.set_shader_parameter(&"reveal_y", reveal_y)
+	copy.set_shader_parameter(&"reveal_above", 1.0 if above else 0.0)
+	return copy
+
+
+## A construction site's hologram, the material_overlay of its model's bodies: everything above
+## the world height `reveal_y` drawn as a cyan hologram with a bright scan line at it
+## (site_overlay.gdshader), its moving parts held at `hold`. A new material for each site.
+static func site_overlay(hold: float, reveal_y: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SITE_OVERLAY_SHADER
+	material.set_shader_parameter(&"move_hold", hold)
+	material.set_shader_parameter(&"reveal_y", reveal_y)
+	return material
 
 
 static func _toon_material(ghost_tint: Color) -> ShaderMaterial:

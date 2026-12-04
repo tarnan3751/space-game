@@ -46,6 +46,11 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef REVEAL
+	if (reveal_hides(world_y)) {
+		discard;
+	}
+#endif
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));

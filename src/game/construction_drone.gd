@@ -9,16 +9,21 @@ extends Node3D
 ## the turn and facing its motion; swoops to hover over a work point on the building, tilts its
 ## nose down and cuts at the point with a laser that throws sparks; and climbs back to the orbit.
 ##
-## A work point lies on the surface of what the site shows (the scaffold or the model): at spawn
-## the faces of its body mesh that face the camera (normal . view > WORK_FACING, up-facing ones
-## included) and reach between WORK_LOW and WORK_HIGH of its height are kept, and each shot
-## picks one of them, a height in that band and a point across the face at that height, from a
-## hash of the building's id and the shot count, so a run repeats. The drone hovers HOVER above
+## A work point lies on the surface of the site's model: at spawn (and when the site changes,
+## set_site) the faces of its body mesh that face the camera (normal . view > WORK_FACING, up-facing
+## ones included) are kept. Each shot works at one height, the work line: while the site rises the
+## height built so far (set_reveal), so the laser paints the reveal line as it climbs; else a height
+## between WORK_LOW and WORK_HIGH of the site's. Of the kept faces crossing the line it takes one
+## whose crossing is at least LONG_SHARE of the longest (the model's main masses, not a small part at
+## the footprint's edge) and a point along the crossing, both from a hash of the building's id and
+## the shot count, so a run repeats. Early in a build the line is at the pad, whose edge towards the
+## camera it works. The drone hovers HOVER above
 ## the point, nudged HOVER_OUT outward along the face's horizontal normal, with its lowest point
 ## (tilted to fire, at the bottom of its bob) held at least CLEARANCE above the site's top, and
 ## the beam slants down to the point. The orbit is held as high, so a tall site's corners stay
-## clear, and so is the start of the climb when it leaves, over what the site shows by then (a
-## finished level's model may be taller than the scaffold it worked on). While the site is lifted
+## clear, and so is the start of the climb when it leaves, over what the site shows by then. It
+## leaves with a dip of LEAVE_DIP over LEAVE_DIP_SECONDS, then climbs, rolling LEAVE_ROLL into the
+## climb: it peels away. While the site is lifted
 ## (its view dragged), the view tells it the site's new top (set_site_top): the work points and the
 ## heights follow, and the drone eases to them.
 ##
@@ -60,6 +65,11 @@ const TILT_DEGREES := 15.0
 const FIRE_SECONDS := 1.3
 const LEAVE_HEIGHT := 3.5
 const LEAVE_SECONDS := 0.7
+const LEAVE_DIP := 0.15
+const LEAVE_DIP_SECONDS := 0.12
+const LEAVE_ROLL := 24.0
+## A shot takes a face whose crossing of the work line is at least this share of the longest.
+const LONG_SHARE := 0.6
 ## How quickly its heading and tilt follow their targets, per second.
 const TURN_RATE := 6.0
 
@@ -68,9 +78,11 @@ var _radius: float = 1.0
 ## The site's top at spawn, and how far the site has been lifted since (set_site_top).
 var _height: float = 1.0
 var _lift: float = 0.0
-## The work faces: three corners each, and one normal each.
+## The work faces: three corners each, and one normal each; the work line, the height in the site's
+## space the site is built up to (set_reveal), -1 while none is set.
 var _faces: PackedVector3Array = PackedVector3Array()
 var _face_normals: PackedVector3Array = PackedVector3Array()
+var _line: float = -1.0
 ## How far the model reaches below its centre, tilted to fire, and above it, tilted or banked.
 var _drop: float = 0.0
 var _rise: float = 0.0
@@ -178,9 +190,13 @@ func advance(delta: float) -> bool:
 				_angle = atan2(_path.z, _path.x)
 				_move_to(_orbit_point(_angle), Phase.FROM_WORK)
 		Phase.LEAVE:
-			var t := minf(_time / LEAVE_SECONDS, 1.0)
-			_path = _from + Vector3(0, LEAVE_HEIGHT * t * t, 0)
-			if _time >= LEAVE_SECONDS:
+			if _time < LEAVE_DIP_SECONDS:
+				var dip := _time / LEAVE_DIP_SECONDS
+				_path = _from - Vector3(0, LEAVE_DIP * (1.0 - (1.0 - dip) * (1.0 - dip)), 0)
+			else:
+				var t := minf((_time - LEAVE_DIP_SECONDS) / LEAVE_SECONDS, 1.0)
+				_path = _from + Vector3(0, LEAVE_HEIGHT * t * t - LEAVE_DIP, 0)
+			if _time >= LEAVE_DIP_SECONDS + LEAVE_SECONDS:
 				queue_free()
 				return false
 	_place(delta, last)
@@ -224,6 +240,37 @@ func set_site_top(site_top: float) -> void:
 			_move_to(_hover(), Phase.TO_WORK)
 		_:
 			_move_to(_orbit_point(_angle), Phase.FROM_WORK)
+
+
+## The site the drone works on is now `site` (an upgrade's next level, made after the drone): its
+## work faces and height are found again, the orbit re-clamped, and a shot in progress aimed again
+## once the drone has eased there. Ignored while leaving.
+func set_site(site: Node3D) -> void:
+	if _phase == Phase.LEAVE:
+		return
+	_faces.clear()
+	_face_normals.clear()
+	_find_faces(site)
+	_orbit_height = maxf(ORBIT_HEIGHT, _clear_of(_height + _lift))
+	match _phase:
+		Phase.TO_WORK, Phase.FIRE:
+			_beam.visible = false
+			_flare.visible = false
+			_work = _work_point() + Vector3(0, _lift, 0)
+			_move_to(_hover(), Phase.TO_WORK)
+		Phase.ORBIT, Phase.FROM_WORK:
+			_move_to(_orbit_point(_angle), Phase.FROM_WORK)
+
+
+## The site has risen to `line`, a height in the site's space (BuildingView's reveal): the next
+## shots work on it.
+func set_reveal(line: float) -> void:
+	_line = line
+
+
+## The height the next shots work at in the site's space, -1 while no reveal is set: for the harness.
+func work_line() -> float:
+	return _line
 
 
 ## Moves it under `parent`, where it stays put in the world and drives itself: its view is about
@@ -278,7 +325,7 @@ func reach_below() -> float:
 ## hovering over the highest work point, at the top of its bob.
 func ceiling() -> float:
 	var top := _height + _lift
-	return maxf(_orbit_height, maxf(WORK_HIGH * _height + _lift + HOVER, _clear_of(top))) + BOB + _rise
+	return maxf(_orbit_height, maxf(_height + _lift + HOVER, _clear_of(top))) + BOB + _rise
 
 
 ## The beam's ends, in this node's space: the emitter and the work point.
@@ -315,8 +362,8 @@ func _clear_of(top: float) -> float:
 	return top + CLEARANCE + _drop + BOB
 
 
-## Keeps the faces of the site's body mesh, at the site's scale, that face the camera and
-## reach into the work band; once, at spawn.
+## Keeps the faces of the site's body mesh, at the site's scale, that face the camera; at spawn and
+## when the site changes.
 func _find_faces(site: Node3D) -> void:
 	var mesh := (site.get_child(0) as MeshInstance3D).mesh
 	_height = top_of(site)
@@ -329,8 +376,7 @@ func _find_faces(site: Node3D) -> void:
 		var a := vertices[i] * site.scale
 		var b := vertices[i + 1] * site.scale
 		var c := vertices[i + 2] * site.scale
-		if normal.dot(view) <= WORK_FACING or minf(a.y, minf(b.y, c.y)) > WORK_HIGH * _height \
-				or maxf(a.y, maxf(b.y, c.y)) < WORK_LOW * _height:
+		if normal.dot(view) <= WORK_FACING:
 			continue
 		_faces.append(a)
 		_faces.append(b)
@@ -338,37 +384,46 @@ func _find_faces(site: Node3D) -> void:
 		_face_normals.append(normal)
 
 
-## A point on one of the work faces, from the hash of the building's id and the shot count: a
-## height within both the band and the face, then a point along the face's line at that height
-## (or across the face, when it is level). Also sets the face's outward direction for the hover.
+## A point on the work line (set_reveal, else a hashed height in WORK_LOW to WORK_HIGH): on a face
+## crossing it whose crossing is at least LONG_SHARE of the longest, the hash picking the face among
+## them and the point along its crossing. Also sets the face's outward direction for the hover.
 func _work_point() -> Vector3:
 	var h := _mix(_seed * 7919 + _shots)
 	var g := _mix(h)
 	var u := float(g & 0xFFFF) / 0xFFFF
 	var v := float((g >> 16) & 0xFFFF) / 0xFFFF
-	if _face_normals.is_empty():
-		# A site with nothing towards the camera in the band (none is built so): its centre.
+	var y := _line if _line >= 0.0 else lerpf(WORK_LOW, WORK_HIGH, u) * _height
+	y = maxf(y, 0.005)
+	var longest := 0.0
+	for face: int in _face_normals.size():
+		longest = maxf(longest, _crossing(face, y, -1.0).x)
+	var picks := 0
+	for face: int in _face_normals.size():
+		picks += 1 if longest > 0.0 and _crossing(face, y, -1.0).x >= LONG_SHARE * longest else 0
+	if picks == 0:
+		# Nothing towards the camera crosses the line (none is built so): the axis at its height.
 		_hover_normal = Vector3.ZERO
 		_work_normal = Vector3.UP
-		return Vector3(0, lerpf(WORK_LOW, WORK_HIGH, u) * _height, 0)
-	var face := h % _face_normals.size()
-	var a := _faces[face * 3]
-	var b := _faces[face * 3 + 1]
-	var c := _faces[face * 3 + 2]
-	var normal := _face_normals[face]
-	_work_normal = normal
-	_hover_normal = Vector3(normal.x, 0, normal.z)
-	_hover_normal = _hover_normal.normalized() if _hover_normal.length() > 0.05 else Vector3.ZERO
-	var low := maxf(WORK_LOW * _height, minf(a.y, minf(b.y, c.y)))
-	var high := minf(WORK_HIGH * _height, maxf(a.y, maxf(b.y, c.y)))
-	if high - low < 0.001:
-		# A level face: a point across it.
-		if u + v > 1.0:
-			u = 1.0 - u
-			v = 1.0 - v
-		return a + (b - a) * u + (c - a) * v
-	var y := lerpf(low, high, u)
-	# Where the plane at y crosses the face's edges: two points, the line across the face.
+		return Vector3(0, y, 0)
+	var pick := h % picks
+	for face: int in _face_normals.size():
+		if _crossing(face, y, -1.0).x < LONG_SHARE * longest:
+			continue
+		if pick > 0:
+			pick -= 1
+			continue
+		var normal := _face_normals[face]
+		_work_normal = normal
+		_hover_normal = Vector3(normal.x, 0, normal.z)
+		_hover_normal = _hover_normal.normalized() if _hover_normal.length() > 0.05 else Vector3.ZERO
+		return _crossing(face, y, 0.2 + 0.6 * v)
+	return Vector3(0, y, 0)
+
+
+## Where face `face` crosses the height `y`: with `at` from 0 to 1, the point that share along the
+## crossing; with `at` below 0, the crossing's length in x (0 when it does not cross). Allocates
+## nothing.
+func _crossing(face: int, y: float, at: float) -> Vector3:
 	var first := Vector3.ZERO
 	var second := Vector3.ZERO
 	var found := 0
@@ -382,7 +437,9 @@ func _work_point() -> Vector3:
 			else:
 				second = crossing
 			found += 1
-	return first.lerp(second if found == 2 else first, v)
+	if at < 0.0:
+		return Vector3(first.distance_to(second) if found == 2 else 0.0, 0, 0)
+	return first.lerp(second if found == 2 else first, at)
 
 
 ## Sets the model's transform from the path, the bob and an attitude that eases towards its
@@ -394,6 +451,8 @@ func _place(delta: float, last: Vector3 = Vector3.ZERO) -> void:
 	if delta > 0.0 and motion.length() > 0.02 * delta:
 		_yaw = lerp_angle(_yaw, atan2(motion.x, motion.z), weight)
 	var bank := deg_to_rad(BANK_DEGREES) if _phase == Phase.ORBIT else 0.0
+	if _phase == Phase.LEAVE and _time >= LEAVE_DIP_SECONDS:
+		bank = deg_to_rad(LEAVE_ROLL)
 	var tilt := deg_to_rad(TILT_DEGREES) if _phase == Phase.FIRE else 0.0
 	_roll = lerpf(_roll, bank, weight)
 	_pitch = lerpf(_pitch, tilt, weight)

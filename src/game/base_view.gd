@@ -325,8 +325,7 @@ func sync(state: BaseState) -> void:
 	if state == _synced and state.buildings_revision == _synced_revision and selected_id == _synced_selected \
 			and dragging_id == _synced_dragging:
 		for id: int in _busy:
-			var busy: BuildingState = state.buildings[id]
-			views[id].show_status(busy.level, true, busy.target_level, state.seconds_left(id))
+			_show(views[id], state, state.buildings[id])
 		return
 	_synced = state
 	_synced_revision = state.buildings_revision
@@ -361,7 +360,7 @@ func sync(state: BaseState) -> void:
 				BuildingModels.tier_of(state.catalog, building.type, maxi(building.level, 1)))
 			add_child(view)
 			views[id] = view
-		view.show_status(building.level, building.is_busy(), building.target_level, state.seconds_left(id))
+		_show(view, state, building)
 		if building.is_busy():
 			_busy.append(id)
 		if id == dragging_id:
@@ -372,7 +371,11 @@ func sync(state: BaseState) -> void:
 		view.set_footprint(mode)
 	if not _leaving.is_empty():
 		for id: int in _leaving:
+			# A drone already leaving left a view kept while dragged, which played the finish itself.
+			var fresh := not _leaving[id].is_leaving()
 			_leaving[id].leave(views[id].site_height() if views.has(id) else 0.0)
+			if views.has(id) and fresh:
+				views[id].play_finish()
 		_leaving.clear()
 	_sync_walls(state)
 
@@ -404,6 +407,18 @@ func _sync_walls(state: BaseState) -> void:
 		if _walls_state == null:
 			_rebuild_walls.call_deferred()
 		_walls_state = state
+
+
+## Shows `building`'s status on its view: its level, whether it is busy and, while it is, the level
+## it is built to, the seconds left of the build's total and the tier the next level is made for.
+func _show(view: BuildingView, state: BaseState, building: BuildingState) -> void:
+	var total := 0
+	var tier := 0
+	if building.is_busy():
+		total = int(state.catalog.level_stats(building.type, building.target_level).get("build_seconds", 0))
+		tier = BuildingModels.tier_of(state.catalog, building.type, building.target_level)
+	view.show_status(building.level, building.is_busy(), building.target_level, state.seconds_left(building.id),
+		total, tier)
 
 
 func _rebuild_walls() -> void:

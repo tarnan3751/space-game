@@ -314,8 +314,9 @@ from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. How each loo
 
 ## BuildingView (`building_view.gd`) and BuildingModels (`building_models.gd`)
 
-A `BuildingView` is one building's visual: the model for its finished level, a scaffold shown
-instead while `level` is 0, a footprint tile (`Footprint.NONE / SELECTED / VALID / INVALID`, the
+A `BuildingView` is one building's visual: the model for its finished level, the construction
+site and the scaffold's pad and posts while it is busy (`art-style.md`, **Construction site**), a
+footprint tile (`Footprint.NONE / SELECTED / VALID / INVALID`, the
 last three translucent cyan, green and red), and a billboard `Label3D` timer ("Building 10s",
 "Lv 2 1m 00s") shown while busy, in the HUD's Lilita One (`Hud.BODY_FONT`, the same resource) and
 text colour with an ink outline about 2 px wide at the starting zoom; while a drone works over the
@@ -328,8 +329,9 @@ draws its own model. `setup(id, type, level, size, tier)` builds it for one leve
 model while the level is 0) and that level's tier (`BuildingModels.tier_of`, which `BaseView` and
 the placement ghost call with the state's catalog); `building_level` records it, and `BaseView.sync` replaces the view when
 the finished level changes, so a building mid-upgrade shows its current level until the upgrade
-finishes. `show_status(level, busy, target_level, seconds_left)` is what `BaseView.sync` pushes
-each tick; the busy label's text is set only when its target or its seconds changed. `set_lifted(true)` raises the model by 0.35 while it is dragged or is the ghost. A
+finishes, its site showing the next level rising. `show_status(level, busy, target_level,
+seconds_left, total_seconds, target_tier)` is what `BaseView.sync` pushes each tick, the build's
+whole time and the next level's tier with it (`BaseView._show`); the busy label's text is set only when its target or its seconds changed. `set_lifted(true)` raises the model by 0.35 while it is dragged or is the ghost. A
 selected or dragged view's outlines turn gold; the placement ghost keeps plain ink outlines, and
 its body takes the valid or invalid tint through `set_ghost(valid)` (`art-style.md`, **View
 states**). The nodes carrying `BuildingModels.MOVE_META` (a `Motion` each) are collected once
@@ -340,22 +342,22 @@ pose and on resuming snap to the clock's (the surface effects keep running). Tho
 the parts that need the view's state (an aiming head, what rides it, a marching figure): the idle
 parts are folded into the body and moved by the shaders, held through copies of the view's
 materials with the hold set (`MaterialKit.moving`) while
-the building is busy or disabled, set once a change (`art-style.md`, **Folded parts**). A view with
+the building is busy, disabled or lifted, set once a change (`art-style.md`, **Folded parts**). A view with
 no moving node turns processing off in `_ready`, so walls, traps and a building whose parts all
 folded cost nothing per frame.
 
 While the building is busy a `ConstructionDrone` works over the site (`art-style.md`,
 **Construction drone**): `show_status` creates one the first time it reports `busy` with none
-there, over the scaffold on a first build and over the model on an upgrade (an instant build is
-never busy and gets none), and tells it to `leave(site_height())` once it reports the building
+there, over the site's model (an instant build is never busy and gets none), and tells it to `leave(site_height())` once it reports the building
 not busy. The view turns processing on while it has a drone and drives it from `_process`
 (`advance(delta)`); when the drone has left and freed itself the view drops it and processes
 only if something moves. A finished level replaces the view, so `BaseView.sync` first calls
 `release_drone`, which re-parents the drone to the base view, where it keeps its place in the
 world and drives itself; once the new view exists, `sync` tells it to leave over that view's
-site (`site_height()`, the top of the scaffold or the model it shows, raised by its lift while it is
-dragged), so its climb starts clear
-of the finished model, and it frees itself after its climb. `drone()` returns the view's drone
+site (`site_height()`, the top of the site's model while it is busy, else the model's, raised by
+its lift while it is dragged), so its climb starts clear
+of the finished model, and it frees itself after its climb; the new view plays the finish
+(`play_finish`, `art-style.md`, **Construction site**). `drone()` returns the view's drone
 (null when none), for the harness. `BaseView.clear()` frees the drones with the views.
 
 `BuildingModels.create(type, level, size, tier)` returns a `Node3D` holding the static body and its

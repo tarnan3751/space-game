@@ -26,6 +26,9 @@
 
 uniform float ink_px = 2.2;
 uniform vec4 ink_color : source_color = vec4(0.106, 0.102, 0.18, 1.0);
+#ifdef REVEAL
+varying float site_y;
+#endif
 
 void vertex() {
 	float width = ink_px * 2.0 / (720.0 * abs(PROJECTION_MATRIX[1][1])) * (1.0 - UV.x)
@@ -43,8 +46,16 @@ void vertex() {
 	vec3 pushed = moved + normalize(normal) * width / scale;
 	pushed.y = max(pushed.y, min(moved.y, -MODEL_MATRIX[3][1] / scale));
 	VERTEX = pushed;
+#ifdef REVEAL
+	site_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+#endif
 }
 
 void fragment() {
+#ifdef REVEAL
+	if (reveal_hides(site_y)) {
+		discard;
+	}
+#endif
 	ALBEDO = ink_color.rgb;
 }

@@ -968,6 +968,20 @@ strip. Each battle is surrendered and left before the next.
   `AIM_READY` of it; against the Bomber, that the elevation they want rises at least 5 degrees as
   it closes and that they never point lower than 5 degrees at it. Headless, each strip still takes
   its time, so the checks read the battle it would have shown.
+- `scenarios/construction_drone.gd` also shoots the site's life as strips (8 frames): `site-arrive`
+  at the play camera (size 24, cropped) as the drone comes in, then at a quarter, a half and three
+  quarters of the build (the clock advanced, the reveal given 1.5 s to ease) `site-<percent>` close
+  (size 10, cropped, the base's other views hidden) and `site-<percent>-play` at the play camera,
+  the Command Center's upgrade in place at 10, 50 and 95 % (`upgrade-cc-<percent>`,
+  `upgrade-cc-finish`) and the silo's at half (`upgrade-50`, `upgrade-50-play`). Checks the site
+  shows the model under its hologram (at an upgrade the next level's over the standing model), and,
+  at 10 to 90 % of the silo's build, that each new shot hits within 0.06 of the reveal line. It logs
+  the draw calls with each site and after it.
+  `site-finish` and `upgrade-finish` (8 frames, 70 ms, close) run from two frames before the build
+  is done through the finish and the drone peeling away; checks the finished view plays its finish
+  and then wears its own materials, and the old drone dips and climbs clear; a building finished
+  while dragged plays the finish on its kept view and, dropped at once while the drone still
+  leaves, not again on its new view.
 - `scenarios/anim_base.gd`: the construction drone over a Metal Silo placed on the fresh base,
   `drone-arrive` and `drone-laser` (8, 150 ms, camera size 6), then at its next shots
   `drone-beam` (framed on the beam at camera size 10, cropped) and `drone-sparks` (on the work

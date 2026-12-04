@@ -216,6 +216,19 @@ static func create(type: String, level: int, size: int, tier: int) -> Node3D:
 	return root
 
 
+## Whether the meshes of `type`'s model at `level` for `tier` are built and cached, so create()
+## makes its nodes at once (a type with no model: always, its block is cheap).
+static func is_cached(type: String, level: int, tier: int) -> bool:
+	return not MODELS.has(type) or _cache.has("%s/%d/%d" % [type, _shown(type, level), tier])
+
+
+## Caches the meshes of `type`'s model at `level` for `tier` from `data`, its mesh_data() worked out
+## off the main thread (BuildingView's upgrade site), unless they are cached already. Main thread.
+static func cache_data(type: String, level: int, tier: int, data: MeshData) -> void:
+	if not is_cached(type, level, tier):
+		_cache["%s/%d/%d" % [type, _shown(type, level), tier]] = meshes_from(data)
+
+
 ## The parts of `type`'s model at `level` for `tier`, at its built size (scale_of scales it to
 ## `size` cells), uncached; a type with no model is the generic block. They read no cache, write
 ## none and make no resource or node, so they may be built on a worker thread, and mesh_data()
@@ -313,8 +326,9 @@ static func create_drone() -> Node3D:
 	return root
 
 
-## The drone's laser (`"beam"`, one unit long up +Y) or the flare where it hits (`"flare"`): one
-## instance, unlit, with no outline and casting no shadow.
+## The drone's laser (`"beam"`, one unit long up +Y), the flare where it hits (`"flare"`) or the
+## ring a finished level throws out (`"ring"`, BuildingView.play_finish): one instance, unlit, with
+## no outline and casting no shadow.
 static func create_drone_effect(part: String) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = _drone_meshes(part).body
@@ -334,6 +348,8 @@ static func _drone_meshes(part: String) -> Meshes:
 				DroneModels.build_beam(p)
 			"flare":
 				DroneModels.build_flare(p)
+			"ring":
+				DroneModels.build_ring(p)
 		meshes = _store(key, p)
 	return meshes
 

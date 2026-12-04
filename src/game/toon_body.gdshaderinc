@@ -26,6 +26,9 @@ uniform float rival = 0.0;
 varying float hit_flash;
 // The clock this instance's effects run on (effect_clock), the same at every vertex.
 varying flat float clock;
+#ifdef REVEAL
+varying float site_y;
+#endif
 
 void vertex() {
 	int flags = surf_flags(UV2);
@@ -36,12 +39,20 @@ void vertex() {
 	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
+#ifdef REVEAL
+	site_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+#endif
 	if (rival > 0.5) {
 		COLOR.rgb = rival_tint(COLOR.rgb, UV2);
 	}
 }
 
 void fragment() {
+#ifdef REVEAL
+	if (reveal_hides(site_y)) {
+		discard;
+	}
+#endif
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
 	vec4 texel = texture(kit, vec3(effect_uv(UV, flags, phase, clock), UV2.x));

@@ -650,20 +650,76 @@ While a building is constructed or upgraded, a builder drone works over it
   hover, below), bobbing 0.08 (period 1.8 s), at 0.9 units a second, facing its motion and banked
   12 degrees into the turn. After 2.2 s it picks a work point, flies to it easing in and out,
   tilts its nose down 15 degrees, fires for 1.3 s and flies back to the orbit. Leaving, it stops
-  firing, rises 3.5 over 0.7 s and frees itself; the climb starts no lower than clear of what the
+  firing, dips 0.15 over 0.12 s (`LEAVE_DIP`), then rises 3.5 over 0.7 s rolling 24 degrees
+  (`LEAVE_ROLL`), peeling away, and frees itself; the climb starts no lower than clear of what the
   site shows by then, so a drone whose build just finished starts above the new model. When its
   view is lifted or set down (dragged), the view tells it the site's new top (`set_site_top`): the
   orbit and hover heights re-clamp, the work point moves with the site, and the drone eases there
   as between any two points (a shot in progress is aimed again once it arrives).
-- **The work points.** At spawn it keeps the faces of the shown site's body mesh (the scaffold or
-  the model) that face the camera (the normal's dot with the view direction above 0.3, so up-
-  facing ones too) and reach between 0.3 and 0.8 of its height. Each shot picks one of them, a
-  height in that band within the face and a point across the face there, from a hash of the
-  building's id and the shot count, so a run repeats. It hovers 0.9 above the point, nudged 0.3
+- **The work points.** At spawn it keeps the faces of the site's model's body mesh (**Construction
+  site**, below) that face the camera (the normal's dot with the view direction above 0.3, so up-
+  facing ones too), and again when the site changes (`set_site`: an upgrade's next level, made
+  after the drone). Each shot works at one height, the work line: the height the site is built up
+  to (`set_reveal`, as it rises), so the laser paints the reveal line and climbs with it (a height
+  hashed between 0.3 and 0.8 of the site's before the site reports). Of the kept faces crossing the
+  line, it takes one whose crossing is at least 0.6 (`LONG_SHARE`) of the longest, so it works the
+  model's main masses rather than a small part at the footprint's edge, and a point along the
+  crossing, both from a hash of the building's id and the shot count, so a run repeats; early in a
+  build the line is at the pad, whose edge towards the camera it works. It hovers 0.9 above the point, nudged 0.3
   outward along the face's horizontal normal, with its lowest point (tilted to fire, at the bottom
   of its bob) held at least 0.3 above the site's top; the beam slants down to the point. The
-  highest it reaches at work, on the orbit or over the highest work point, at the top of its bob
-  and tilted or banked, is `ceiling()`, which the view's timer label is held above.
+  highest it reaches at work, on the orbit or over the site's top, at the top of its bob and
+  tilted or banked, is `ceiling()`, which the view's timer label is held above.
+
+### Construction site
+
+The building being made is shown as itself (`BuildingView`; ID-01 of the second model pass): the
+model of the level being built stands on the scaffold's pad and posts (`create_scaffold`, shown
+while the building is busy, the site 0.01 over its pad, `SITE_LIFT`, so the two pads' tops do not
+fight), solid from the ground up to the height built so far and a cyan hologram above it, with a
+bright scan line where it is being made. The height is the share of the build's time gone (its
+`build_seconds` and the seconds left, from `BaseView.sync`) times the top of everything the model
+draws (its body, its folded parts' sweep and its moving parts' nodes, so a dish or a mast over the
+static body turns solid by the end with the rest), eased towards
+the build's share at 3 a second (`SITE_EASE`) and set in 64 steps (`SITE_STEPS`), so the
+materials change only on a step.
+
+- **Materials.** The site's bodies and outlines wear copies of their kit materials on site shaders
+  (`MaterialKit.site`: `toon_site`, `ink_site`, `holo_site`, each the plain shader with
+  `MOVE_HELD`, the parts held at the clock the site starts, and `REVEAL`, which draws only below
+  the world height `reveal_y`); every body also takes the site's hologram as its `material_overlay`
+  (`MaterialKit.site_overlay`, `site_overlay.gdshader`): above `reveal_y` its surfaces in
+  `SITE_TINT` cyan at 0.32 alpha, scan bands drifting up, a rim, and a line 0.08 thick at `reveal_y`
+  turning white and opaque; below it nothing. Copies are made as the site starts and as its state
+  changes (selected: its outlines on a site copy of the gold ink), never a frame, and dropped when
+  it ends. No instance uniform.
+- **A first construction** shows the level 1 model the view already has. **An upgrade** is made in
+  place: the standing model stays, drawn only above the reveal line (`MaterialKit.site` with
+  `above`, `reveal_above`), and the next level's model stands with it, solid below the line and a
+  hologram above, so from the start the hologram shows what is coming where the levels differ, and
+  as the line rises the next level replaces the old one from the ground up, each pixel one model's.
+  The next level's model is made with `BuildingModels.create` when its meshes are cached
+  (`is_cached`), else built on a worker thread (`parts_of` and `mesh_data`, as a HUD picture's, its
+  parts stamped `SPREAD`) and cached on the main thread (`cache_data`) when the task is done, or
+  when the view ends or leaves the tree first (a battle opening over the base), so the finished
+  level's view never builds it again; until then the standing model shows, held, and a site not
+  yet dressed when the view left the tree starts again on its next status. Its marching figures are hidden, its
+  nodes marked with the building's bucket (**A clock per building**). The drone works on the site's
+  model (`ConstructionDrone.set_site`), at the reveal line (`set_reveal`).
+- **Cost**, measured on the `construction_drone` harness run: the site's overlay draws each body
+  surface of the site once more, in the transparent pass (the silo at level 1: two more draws);
+  the scaffold is two instances (its body and outline) as before; an upgrade's site draws both
+  models, the standing one clipped above the line and the next one below it, and the next one's
+  hologram: the Command Center's upgrade to level 2 measured UPGRADE_DRAWS. Sites are as many as
+  busy builders.
+- **The finish** (`BuildingView.play_finish`, ID-02): when a level is done the finished model plays
+  it once, from `BaseView.sync` as the new view replaces the busy one (or from `show_status` when a
+  dragged view is kept, and then not again when it is dropped while the drone still leaves): the hit flash (`set_flash`) for 0.08 s, a pop of the model from 0.86 of
+  its size up past 1.06 in 0.12 s and back to 1 by 0.3 s (`POP_*`), and a ring
+  (`create_drone_effect("ring")`, `DroneModels.build_ring`: a flat cyan band round a white-hot
+  rim, unlit, no shadow) spreading on the ground from 0.35 to 0.8 of the footprint over 0.45 s
+  (`FINISH_SECONDS`) and freed. Transforms a frame and nothing more; input is never blocked. The
+  base's `build_done` sound fires where it did, once a finish (`BaseView.building_finished`).
 - **The laser**: a white-hot core, an unlit near-white cyan square rod (`WHITE_HOT`, 0.07 across),
   in a hologram sheath 0.2 across, both one unit long and not outlined
   (`create_drone_effect("beam")`), under a node stretched from the emitter to the work point, so
@@ -1590,7 +1646,7 @@ surface wears a held copy of the hologram material, unchanged but for the hold.
 | --- | --- |
 | Selected (`set_footprint(SELECTED)`) or lifted (`set_lifted(true)`, while dragged) | the outline instances take `ink_selected` (core gold); the footprint tile shows as before |
 | Placement ghost (`set_ghost(valid)`, from `PlacementController` as its spot is checked) | the body instances take `ghost_valid` or `ghost_invalid`: the toon shader with energy cyan or defence red mixed in at 0.65; the outline stays plain ink, though the ghost is lifted |
-| Under construction | the scaffold, a model like any other, outlined; a construction drone works over it, and over a building being upgraded (**Construction drone**) |
+| Under construction, first build or upgrade | the scaffold's pad and posts, and on them the site: the model of the level being built, solid up to the height built so far and a hologram above it, on its own site copies of its materials (**Construction site**); a construction drone works over it (**Construction drone**) |
 | Hit in battle (`set_flash(on)`, from `BattleView` for a moment after each hit) | the body instances take `hit_flash`: the toon shader with white mixed in at 0.6 (`HIT_FLASH_MIX`); the outlines stay plain ink |
 | Disabled in battle (`set_disabled(on)`, from `BattleView` while an EMP burst has the building disabled) | the body instances take `disabled`: the toon shader with grey (`DISABLED_GREY`) mixed in at 0.5; a hit's flash shows over it; the outlines stay plain ink |
 
