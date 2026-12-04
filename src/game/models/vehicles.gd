@@ -26,15 +26,17 @@ static var HEADLAMP := Surf.make(MaterialKit.Layer.GLOW, Color("fff1c4"), 1.0, S
 
 # --- The dune runner -------------------------------------------------------------------
 
-## The dune runner's wheels' radius (BattleUnits steps it at half their circumference).
+## The dune runner's wheels' radius (BattleUnits steps it at half their circumference), and how
+## far its twin gun's barrels kick back on a shot (Rig.SLIDE).
 const RUNNER_WHEEL := 0.15
+const RUNNER_RECOIL := 0.12
 
 ## The dune runner: an open four-wheel buggy, a tier-hull chamfered hull on four big dark tyres with
 ## broad hub caps, its deck plates (UnitModels.deck) where the camera sees them: a long fender along
 ## each side over the wheels, beside the seat, and a rear deck round the engine block. An orange
 ## bonnet and roll cage, an engine block of the tier's panels with two glowing exhausts behind, a
 ## colonist driver at the wheel behind the dash, a pintle twin gun on the cage, and two warm white
-## headlamps on the bumper. The wheels roll on Rig.WHEEL.
+## headlamps on the bumper. The wheels roll on Rig.WHEEL; the gun's barrels recoil (Rig.SLIDE).
 static func build_dune_runner(p: Parts) -> void:
 	var m := p.body
 	var tier := p.tier
@@ -108,7 +110,8 @@ static func _roll_cage(m: LowPolyMesh, tier: int) -> void:
 ## gun shield before it, cream at Base and the tier's trim above (the gun's light part, so it is not
 ## all dark), and both barrels in one long gunmetal shroud through it, their short ends and dark
 ## bores just past its mouth. The bores do not glow, so the pair never reads as two eyes or two
-## lamps from the front; the muzzle flash shows the shot.
+## lamps from the front; the muzzle flash shows the shot. The shroud and the barrels recoil
+## RUNNER_RECOIL on each round (Rig.SLIDE), the muzzles' sockets with them.
 static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 	var rot := UnitModels.euler(xf)
 	m.box_chamfered(Vector3(0.11, 0.07, 0.12), 0.02, xf.origin, Parts.GUNMETAL, rot)
@@ -116,12 +119,15 @@ static func _twin_gun(m: LowPolyMesh, xf: Transform3D, tier: int) -> void:
 		UnitModels.euler(xf, Vector3(0, 0, -90)))
 	m.box_chamfered(Vector3(0.2, 0.1, 0.025), 0.01, xf * Vector3(0, 0.0, 0.09),
 		Parts.HULL_LIGHT if tier == Parts.Tier.BASE else UnitModels.trim(tier), rot)
+	var was := m.rig
+	m.rig = Rig.part(Rig.SLIDE, xf.basis * Vector3(0, 0, -RUNNER_RECOIL))
 	m.box_chamfered(Vector3(0.14, 0.075, 0.26), 0.025, xf * Vector3(0, 0.003, 0.18), Parts.GUNMETAL, rot)
 	for k: float in [1.0, -1.0]:
 		var to := xf * Vector3(k * 0.036, 0.04, 0.34)
 		Parts.pipe(m, xf * Vector3(k * 0.036, 0.04, 0.3), to, 0.03, Parts.GUNMETAL, 8, false)
 		m.disc(0.022, 8, to, Parts.HULL_DARK, UnitModels.euler(xf, Vector3(90, 0, 0)))
 		m.socket("muzzle" if k > 0.0 else "muzzle_2", to, xf.basis.z)
+	m.rig = was
 
 
 # --- The siege walker -----------------------------------------------------------------

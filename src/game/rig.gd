@@ -53,7 +53,9 @@ extends RefCounted
 ##                             straightened by a punch, bent further cocked
 ##   9   ELBOW_R        X      (-ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right) - COCK_BEND
 ##                             cock(right)) live + DIE_ELBOW die
-##   10  WHEEL          X      PI x: a turn every cycle, so the phase's wrap at 2 never jumps
+##   10  WHEEL          X      PI x while y >= 0, else 0: a turn every cycle, so the phase's wrap at 2
+##                             never jumps; still while it aims (BattleUnits rolls it to a stop at a
+##                             whole step first, where a wheel is turned as at 0)
 ##   12  BANK           Z      (x - BANK_BASE) flying (a hovering model's roll into a turn)
 ##   13  SLIDE          move   the stamp's vector times kick(KICK_SLIDE) - PREROLL aim wind: a barrel's
 ##                             recoil, eased forward into battery as a shot comes
@@ -221,7 +223,7 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 			return (-ELBOW_BEND * walk * maxf(s, 0.0) + PUNCH_REACH * punch * odd - COCK_BEND * cock_right) * live \
 				+ DIE_ELBOW * die
 		WHEEL:
-			return PI * state.r
+			return PI * state.r if state.g >= 0.0 else 0.0
 		BANK:
 			return (state.r - BANK_BASE) * flying
 		SLIDE:

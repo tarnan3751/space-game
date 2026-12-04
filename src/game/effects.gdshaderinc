@@ -464,7 +464,7 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 			+ RIG_DIE_ELBOW * die;
 	}
 	if (channel == RIG_WHEEL) {
-		return PI * state.x;
+		return state.y >= 0.0 ? PI * state.x : 0.0;
 	}
 	if (channel == RIG_BANK) {
 		return (state.x - RIG_BANK_BASE) * flying;

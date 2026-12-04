@@ -125,6 +125,10 @@ const GAIT_SHARE := {"dune_runner": 0.3, "titan": 0.7}
 ## A wheeled type's step (world units): half its wheels' circumference, since Rig.WHEEL turns them
 ## half a turn a step.
 const WHEEL_STRIDE := {"dune_runner": PI * UnitModels.VehicleModels.RUNNER_WHEEL}
+## How fast a wheeled type stopping to aim rolls on to a whole step (steps a second), so its wheels
+## stand as Rig.WHEEL holds them while it aims: half a turn a step, and a wheel's cap reads the
+## same turned half round.
+const ROLL_OUT := 4.0
 ## A hovering unit's bank: radians per radian a second of turn, the most either way (25 degrees
 ## in the air, 12 for a ground unit hovering low, whose hull would dip into the ground), and how
 ## fast it follows (the share of the way a second, as an exponential rate).
@@ -230,6 +234,8 @@ var _drawn := PackedInt32Array()
 var _drawn_last := PackedInt32Array()
 var _hop := PackedFloat32Array()
 var _stride := PackedFloat32Array()
+## Per type, whether it rolls on wheels (WHEEL_STRIDE).
+var _wheeled := PackedByteArray()
 ## Per type, a walker's hips' height (its legs' length) and half their spacing (0 for any other
 ## type); its turn rate (TURN_RATE) and its share of the way turned this frame.
 var _leg := PackedFloat32Array()
@@ -281,7 +287,8 @@ var _attack_pitch := PackedFloat32Array()
 ## Per type: how long after a shot its body kicks (RECOIL's seconds, a burst's later rounds' too),
 ## past which, with no flinch, a unit skips the body layer; how near its target's centre a melee type
 ## starts to step in to stand at its face (STAND_RAMP past its reach) and a charging type to lean in
-## (CHARGE_RUN_IN), from a corner of the biggest footprint; its speed (world units a second).
+## (CHARGE_RUN_IN), from a corner of the biggest footprint (0 for any other type); its speed (world
+## units a second).
 var _kick_for := PackedFloat32Array()
 ## Per type: how long a burst's later rounds keep coming after a shot (0 for one round), and their gap.
 var _burst_for := PackedFloat32Array()
@@ -402,6 +409,7 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_leg.append(leg)
 		_hip_out.append(absf(hip.x))
 		_turn_rate.append(float(TURN_RATE.get(unit, TURN_RATE_DEFAULT)))
+		_wheeled.append(1 if WHEEL_STRIDE.has(unit) else 0)
 		_turn.append(0.0)
 		if fall == Fall.WALKER:
 			_stride.append(2.0 * leg * sin(Rig.HEAVY_HIP * _hop[_hop.size() - 1]))
@@ -420,7 +428,9 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_reach.append(Rig.posed(muzzle.position, muzzle.rig, muzzle.rig2,
 			Color(Rig.PUNCH_HOLD, -1.0, 0.0, 0.0)).z if melee else 0.0)
 		_range.append(int(catalog.unit_level_stats(unit, level).get("range_units", 0)) / 1000.0)
-		_near_from.append((_range[_range.size() - 1] + STAND_RAMP if melee else CHARGE_RUN_IN) + widest * 0.7072)
+		var charging := _charges[_charges.size() - 1] == 1
+		_near_from.append((_range[_range.size() - 1] + STAND_RAMP if melee else CHARGE_RUN_IN) + widest * 0.7072
+			if melee or charging else 0.0)
 		_speed.append(catalog.unit_speed(unit) / 1000.0)
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
@@ -649,7 +659,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				lift = THROW_HEIGHT * 4.0 * k * (1.0 - k)
 		var state := _sim.unit_state(id)
 		var target := _sim.unit_target(id)
-		var near := _centres.has(target) and at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
+		var near := false
+		if _near_from[t] > 0.0 and _centres.has(target):
+			near = at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
 		if _melee[t] == 1:
 			# Held as it dies, so a body falling at the wall stays there.
 			if not dying and (near or _offset[u] != Vector2.ZERO):
@@ -669,19 +681,24 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		var was := _yaw[u]
 		if facing.length_squared() > 0.0001 and not dying:
 			_yaw[u] = lerp_angle(_yaw[u], atan2(facing.x, facing.y), _turn[t])
-		var swung := absf(angle_difference(was, _yaw[u]))
-		var stepping := _leg[t] > 0.0 and swung > TURN_STEPPING * delta and lift == 0.0 and not dying
-		if stepping:
-			moved += swung * _hip_out[t]
+		var stepping := false
+		if _leg[t] > 0.0:
+			var swung := absf(angle_difference(was, _yaw[u]))
+			stepping = swung > TURN_STEPPING * delta and lift == 0.0 and not dying
+			if stepping:
+				moved += swung * _hip_out[t]
 		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
 		var walking := (moved > WALKING and lift == 0.0 and not dying and not aiming) or stepping
 		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
 		var moving := 1.0 if walking else 0.0
-		_go[u] = lerpf(_go[u], moving, ease_go)
+		if _hovers[t] == 1 or _charges[t] == 1:
+			_go[u] = lerpf(_go[u], moving, ease_go)
 		if _aims[t] == 1 or _attack_pitch[t] > 0.0:
 			var attacking := state == BattleArmy.ATTACKING and not dying
 			_aim[u] = move_toward(_aim[u], 1.0 if attacking and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
 		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
+		if _wheeled[t] == 1 and aiming and _gait[u] > 0.0:
+			_phase[u] = move_toward(_phase[u], roundf(_phase[u]), ROLL_OUT * delta)
 		if _hovers[t] == 1 and delta > 0.0:
 			if aiming or _aim[u] > 0.0 or dying:
 				_bank[u] = move_toward(_bank[u], 0.0, _bank_max[t] * ease_aim)
@@ -713,7 +730,17 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			x += Rig.HEAVY_BASE
 		var custom := Color(x, _gait[u] * _hop[t], flash, fade)
 		if _aims[t] == 1 and _aim[u] > 0.0:
-			custom = Color(_fire_phase(u, t, now) + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
+			# The fire phase (_fire_phase), inline: the seconds since the shot, else the wind-up.
+			var fire := Rig.STRIKE_SECONDS
+			if _fired_at[u] >= 0.0:
+				var since := now - _fired_at[u]
+				if since < _burst_for[t]:
+					fire = fmod(since, _burst_gap[t])
+				elif since < Rig.STRIKE_SECONDS:
+					fire = since
+				else:
+					fire += Rig.WIND_SHARE * clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
+			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
 		_state[u] = custom
 		_drawn_as[u] = Transform3D(basis, origin)
 		_buffers[t].put(_drawn[t], basis, origin, Color.WHITE, custom)
@@ -823,7 +850,8 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
 
 
-## Unit `u` of type `t`'s fire phase at `now` (Rig): the seconds since its last shot, up to
+## Unit `u` of type `t`'s fire phase at `now` (Rig): the seconds since its last shot (a burst's
+## last round, so each round kicks), up to
 ## Rig.STRIKE_SECONDS, then over the Rig.WIND_SECONDS before its next is due (its type's seconds
 ## between shots after the last) Rig.STRIKE_SECONDS plus Rig.WIND_SHARE times the wind-up's share;
 ## Rig.STRIKE_SECONDS, at rest, before its first.
@@ -831,6 +859,8 @@ func _fire_phase(u: int, t: int, now: float) -> float:
 	if _fired_at[u] < 0.0:
 		return Rig.STRIKE_SECONDS
 	var since := now - _fired_at[u]
+	if since < _burst_for[t]:
+		return fmod(since, _burst_gap[t])
 	if since < Rig.STRIKE_SECONDS:
 		return since
 	var wind := clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
