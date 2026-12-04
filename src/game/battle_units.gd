@@ -105,9 +105,15 @@ const DIVE_PITCH := 0.4363
 const DIVE_ROLL := 0.5236
 const HIT_SECONDS := 0.12
 ## How fast the gait's share follows walking or standing (a second), and how fast a unit turns
-## (the share of the way a second, as an exponential rate).
+## (the share of the way a second, as an exponential rate), per type and for any other: the infantry
+## snap round, the heavy machines swing. A walker turning on the spot faster than TURN_STEPPING
+## (radians a second) steps through the turn: its gait shows, its phase moving by the arc its hips
+## turn through, and it aims only once it faces its target.
 const GAIT_EASE := 8.0
-const TURN_RATE := 12.0
+const TURN_RATE := {"dune_runner": 9.0, "skimmer": 8.0, "jet_trooper": 8.0, "gunship": 6.0, "hover_tank": 5.0,
+	"siege_walker": 5.0, "bomber": 4.0, "titan": 3.5}
+const TURN_RATE_DEFAULT := 12.0
+const TURN_STEPPING := 0.6
 ## A step's length as a share of the model's height, and the least movement a frame that counts
 ## as walking (world units). A walker's step is its legs' instead: twice its hip's height times the
 ## sine of its hips' swing (Rig.HEAVY_HIP at its gait's share), so the planted foot keeps its place.
@@ -220,8 +226,12 @@ var _drawn := PackedInt32Array()
 var _drawn_last := PackedInt32Array()
 var _hop := PackedFloat32Array()
 var _stride := PackedFloat32Array()
-## Per type, a walker's hips' height (its legs' length; 0 for any other type).
+## Per type, a walker's hips' height (its legs' length) and half their spacing (0 for any other
+## type); its turn rate (TURN_RATE) and its share of the way turned this frame.
 var _leg := PackedFloat32Array()
+var _hip_out := PackedFloat32Array()
+var _turn_rate := PackedFloat32Array()
+var _turn := PackedFloat32Array()
 var _altitude := PackedFloat32Array()
 var _top := PackedFloat32Array()
 var _middle := PackedFloat32Array()
@@ -381,8 +391,12 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		elif _has_channel(meshes.body, Rig.HIP_HEAVY_L):
 			fall = Fall.WALKER
 		_fall.append(fall)
-		var leg := _pivot_height(meshes.body, Rig.HIP_HEAVY_L) if fall == Fall.WALKER else 0.0
+		var hip := _joint(meshes.body, Rig.HIP_HEAVY_L) if fall == Fall.WALKER else Vector3.ZERO
+		var leg := hip.y
 		_leg.append(leg)
+		_hip_out.append(absf(hip.x))
+		_turn_rate.append(float(TURN_RATE.get(unit, TURN_RATE_DEFAULT)))
+		_turn.append(0.0)
 		if fall == Fall.WALKER:
 			_stride.append(2.0 * leg * sin(Rig.HEAVY_HIP * _hop[_hop.size() - 1]))
 		else:
@@ -600,7 +614,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			_bodies[t].mesh = meshes.body
 			_outlines[t].mesh = meshes.outline
 	_drawn.fill(0)
-	var turn := 1.0 - exp(-TURN_RATE * delta)
+	for t: int in _types.size():
+		_turn[t] = 1.0 - exp(-_turn_rate[t] * delta)
 	var ease_gait := minf(1.0, GAIT_EASE * delta)
 	var ease_bar := minf(1.0, BAR_EASE * delta)
 	var ease_aim := minf(1.0, AIM_EASE * delta)
@@ -638,14 +653,6 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			_dive_at[u] = now
 		var moved := at.distance_to(_shown[u])
 		_shown[u] = at
-		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
-		var walking := moved > WALKING and lift == 0.0 and not dying and not aiming
-		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
-		var moving := 1.0 if walking else 0.0
-		_go[u] = lerpf(_go[u], moving, ease_go)
-		if _aims[t] == 1:
-			_aim[u] = move_toward(_aim[u], 1.0 if aiming and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
-		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
 		var facing := Vector2.ZERO
 		if state == BattleArmy.ATTACKING and _centres.has(target):
 			facing = _centres[target] - at
@@ -654,7 +661,19 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			facing = Vector2(heading.x, heading.y)
 		var was := _yaw[u]
 		if facing.length_squared() > 0.0001 and not dying:
-			_yaw[u] = lerp_angle(_yaw[u], atan2(facing.x, facing.y), turn)
+			_yaw[u] = lerp_angle(_yaw[u], atan2(facing.x, facing.y), _turn[t])
+		var swung := absf(angle_difference(was, _yaw[u]))
+		var stepping := _leg[t] > 0.0 and swung > TURN_STEPPING * delta and lift == 0.0 and not dying
+		if stepping:
+			moved += swung * _hip_out[t]
+		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
+		var walking := (moved > WALKING and lift == 0.0 and not dying and not aiming) or stepping
+		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
+		var moving := 1.0 if walking else 0.0
+		_go[u] = lerpf(_go[u], moving, ease_go)
+		if _aims[t] == 1:
+			_aim[u] = move_toward(_aim[u], 1.0 if aiming and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
+		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
 		if _hovers[t] == 1 and delta > 0.0:
 			if aiming or _aim[u] > 0.0 or dying:
 				_bank[u] = move_toward(_bank[u], 0.0, _bank_max[t] * ease_aim)
@@ -1045,17 +1064,17 @@ static func _extremes_of(vertices: PackedVector3Array) -> PackedVector3Array:
 	return points
 
 
-## The height of the pivot of the first part of a mesh rigged on `channel` as its own joint (0 for
-## none): a walker's hip joint's on Rig.HIP_HEAVY_L.
-static func _pivot_height(mesh: Mesh, channel: int) -> float:
+## The pivot of the first part of a mesh rigged on `channel` as its own joint (zero for none): a
+## walker's left hip joint's on Rig.HIP_HEAVY_L.
+static func _joint(mesh: Mesh, channel: int) -> Vector3:
 	var arrays := mesh.surface_get_arrays(0)
 	if arrays[Mesh.ARRAY_CUSTOM1] == null:
-		return 0.0
+		return Vector3.ZERO
 	var joints: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
 	for i: int in range(3, joints.size(), 4):
 		if roundi(joints[i]) == channel:
-			return joints[i - 2]
-	return 0.0
+			return Vector3(joints[i - 3], joints[i - 2], joints[i - 1])
+	return Vector3.ZERO
 
 
 ## Whether any part of a mesh is rigged on `channel`, as its own joint or its parent's.
