@@ -46,6 +46,9 @@ void vertex() {
 	vec3 pushed = moved + normalize(normal) * width / scale;
 	pushed.y = max(pushed.y, min(moved.y, -MODEL_MATRIX[3][1] / scale));
 	VERTEX = pushed;
+#ifdef GHOST_OVER
+	VERTEX = ghost_lifted(VERTEX, MODEL_MATRIX, INV_VIEW_MATRIX[2].xyz);
+#endif
 #ifdef REVEAL
 	site_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 #endif

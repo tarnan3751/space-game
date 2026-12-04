@@ -982,6 +982,10 @@ strip. Each battle is surrendered and left before the next.
   and then wears its own materials, and the old drone dips and climbs clear; a building finished
   while dragged plays the finish on its kept view and, dropped at once while the drone still
   leaves, not again on its new view. The drone's body is one opaque surface, its rotors unlit discs.
+- `scenarios/view_states.gd` also shoots the Command Center lifted as it is dragged (checked raised,
+  its folded parts held) as `lifted`, checks the invalid ghost's body and outline are on the
+  lifted ghost shaders and its tile is the no-depth-test tile, and shoots the build panel with its
+  locked cards as `locked`.
 - `scenarios/anim_base.gd`: the construction drone over a Metal Silo placed on the fresh base,
   `drone-arrive` and `drone-laser` (8, 150 ms, camera size 6), then at its next shots
   `drone-beam` (framed on the beam at camera size 10, cropped) and `drone-sparks` (on the work

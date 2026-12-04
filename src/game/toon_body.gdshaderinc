@@ -39,6 +39,9 @@ void vertex() {
 	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
+#ifdef GHOST_OVER
+	VERTEX = ghost_lifted(VERTEX, MODEL_MATRIX, INV_VIEW_MATRIX[2].xyz);
+#endif
 #ifdef REVEAL
 	site_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 #endif

@@ -189,6 +189,17 @@ bool reveal_hides(float y) {
 }
 #endif
 
+// GHOST_OVER (toon_ghost, ink_ghost: an invalid placement ghost): the instance is drawn GHOST_LIFT
+// world units nearer the camera, along the view, which an orthographic camera does not see but the
+// depth test does: the ghost shows over the building that blocks it while its own faces still hide
+// each other and its outline stays on it.
+const float GHOST_LIFT = 2.5;
+
+// `vertex` (in the mesh's space) moved GHOST_LIFT towards the camera (`toward`, the view's +Z in
+// the world). `model` scales uniformly.
+vec3 ghost_lifted(vec3 vertex, mat4 model, vec3 toward) {
+	return vertex + transpose(mat3(model)) * toward * GHOST_LIFT / dot(model[0].xyz, model[0].xyz);
+}
 
 const int MOVE_SPIN = 0;
 const int MOVE_SWING = 1;

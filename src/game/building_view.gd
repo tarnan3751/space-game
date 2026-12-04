@@ -61,7 +61,7 @@ enum Footprint { NONE, SELECTED, VALID, INVALID }
 const FOOTPRINT_COLORS := {
 	Footprint.SELECTED: Color(0.31, 0.84, 0.9, 0.4),
 	Footprint.VALID: Color(0.3, 0.9, 0.45, 0.6),
-	Footprint.INVALID: Color(0.95, 0.3, 0.3, 0.65),
+	Footprint.INVALID: MaterialKit.FOOTPRINT_INVALID,
 }
 const LIFT_HEIGHT := 0.35
 ## The timer label's text, in font pixels, and its outline (the stroke reaches a quarter of
@@ -345,11 +345,14 @@ func show_status(level: int, busy: bool, target_level: int, seconds_left: int, t
 		_label.text = "%s  %s" % [what, Format.duration(seconds_left)]
 
 
-## The footprint tile; SELECTED also inks the outlines in gold.
+## The footprint tile; SELECTED also inks the outlines in gold. The INVALID tile is the shared
+## MaterialKit.footprint_over, drawn over whatever stands on the spot (no depth test), so the spot that
+## cannot be taken shows over what blocks it, as the invalid ghost does (MaterialKit.ghost_invalid).
 func set_footprint(mode: Footprint) -> void:
 	_footprint.visible = mode != Footprint.NONE
 	if mode != Footprint.NONE:
 		_footprint_material.albedo_color = FOOTPRINT_COLORS[mode]
+	_footprint.material_override = MaterialKit.footprint_over() if mode == Footprint.INVALID else _footprint_material
 	_selected = mode == Footprint.SELECTED
 	_update_outlines()
 
@@ -403,6 +406,7 @@ func set_ghost(valid: bool) -> void:
 	_ghost_tint = material
 	_update_hold()
 	_update_outlines()
+	_ink_outlines()
 	for body: MeshInstance3D in _bodies:
 		if body.mesh.surface_get_material(0) == MaterialKit.toon():
 			body.set_surface_override_material(0, material)
@@ -1037,10 +1041,13 @@ func _update_outlines() -> void:
 	_ink_outlines()
 
 
-## The outlines' material: the selected ink while inked, else their own; the model's own outline,
-## while its folded parts hold, a held copy of it (MaterialKit.moving).
+## The outlines' material: the selected ink while inked, the ink drawn over the scene on an invalid
+## placement ghost (MaterialKit.ink_over), else their own; the model's own outline, while its folded
+## parts hold, a held copy of it (MaterialKit.moving).
 func _ink_outlines() -> void:
 	var material: Material = MaterialKit.ink_selected() if _inked else null
+	if _ghost_tint == MaterialKit.ghost_invalid():
+		material = MaterialKit.ink_over()
 	for outline: MeshInstance3D in _outlines:
 		var worn := material
 		if outline == _fold_outline and _held:

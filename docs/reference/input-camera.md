@@ -317,7 +317,7 @@ from the battle's seed (`battle-view.md`); `scenery_seed` keeps it. How each loo
 A `BuildingView` is one building's visual: the model for its finished level, the construction
 site and the scaffold's pad and posts while it is busy (`art-style.md`, **Construction site**), a
 footprint tile (`Footprint.NONE / SELECTED / VALID / INVALID`, the
-last three translucent cyan, green and red), and a billboard `Label3D` timer ("Building 10s",
+last three translucent cyan, green and red, the red one drawn over whatever stands on the spot), and a billboard `Label3D` timer ("Building 10s",
 "Lv 2 1m 00s") shown while busy, in the HUD's Lilita One (`Hud.BODY_FONT`, the same resource) and
 text colour with an ink outline about 2 px wide at the starting zoom; while a drone works over the
 site it is raised, when the drone is spawned, to `LABEL_OVER_DRONE` (0.5) above the highest point

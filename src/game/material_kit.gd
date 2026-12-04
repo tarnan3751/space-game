@@ -65,6 +65,8 @@ const SPACE := Color("0d0b1a")
 const AMBIENT := Color("8c8cff")
 const SUN := Color("fff4e0")
 
+## The invalid placement ghost's tile colour (BuildingView.Footprint.INVALID).
+const FOOTPRINT_INVALID := Color(0.95, 0.3, 0.3, 0.65)
 ## How much of its tint a placement ghost's body takes.
 const GHOST_MIX := 0.65
 ## How much white a building's body takes for the moment it is hit in battle (hit_flash).
@@ -92,6 +94,10 @@ const TOON_SITE_SHADER := preload("res://src/game/toon_site.gdshader")
 const INK_SITE_SHADER := preload("res://src/game/ink_site.gdshader")
 const HOLO_SITE_SHADER := preload("res://src/game/holo_site.gdshader")
 const SITE_OVERLAY_SHADER := preload("res://src/game/site_overlay.gdshader")
+## An invalid placement ghost's body and outline, drawn over what blocks it (ghost_invalid(),
+## ink_over()).
+const TOON_GHOST_SHADER := preload("res://src/game/toon_ghost.gdshader")
+const INK_GHOST_SHADER := preload("res://src/game/ink_ghost.gdshader")
 const TERRAIN_SHADER := preload("res://src/game/terrain.gdshader")
 ## The rock texture the terrain's steep faces are drawn from, imported as an Image
 ## (tools/gen_textures.gd).
@@ -104,6 +110,8 @@ static var _ink_selected: ShaderMaterial
 static var _holo: ShaderMaterial
 static var _ghost_valid: ShaderMaterial
 static var _ghost_invalid: ShaderMaterial
+static var _ink_over: ShaderMaterial
+static var _footprint_over: StandardMaterial3D
 static var _hit_flash: ShaderMaterial
 static var _disabled: ShaderMaterial
 static var _rival: ShaderMaterial
@@ -165,11 +173,35 @@ static func ghost_valid() -> ShaderMaterial:
 	return _ghost_valid
 
 
-## The body of a placement ghost on a spot it cannot take.
+## The body of a placement ghost on a spot it cannot take: drawn GHOST_LIFT nearer the camera
+## (toon_ghost.gdshader), depth-tested as one object, so it shows over the building that blocks it.
 static func ghost_invalid() -> ShaderMaterial:
 	if _ghost_invalid == null:
 		_ghost_invalid = _toon_material(Color(DEFENCE, GHOST_MIX))
+		_ghost_invalid.shader = TOON_GHOST_SHADER
 	return _ghost_invalid
+
+
+## The outline of a placement ghost on a spot it cannot take: plain ink drawn as its body is, nearer
+## the camera (ink_ghost.gdshader).
+static func ink_over() -> ShaderMaterial:
+	if _ink_over == null:
+		_ink_over = _ink_material(INK)
+		_ink_over.shader = INK_GHOST_SHADER
+	return _ink_over
+
+
+## The red tile under a placement ghost on a spot it cannot take: drawn over whatever stands there
+## (no depth test). Shared, made once; BaseView.setup makes it at boot, so its shader is ready
+## before the first invalid spot.
+static func footprint_over() -> StandardMaterial3D:
+	if _footprint_over == null:
+		_footprint_over = StandardMaterial3D.new()
+		_footprint_over.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_footprint_over.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_footprint_over.no_depth_test = true
+		_footprint_over.albedo_color = FOOTPRINT_INVALID
+	return _footprint_over
 
 
 ## The body of a building in battle for the moment it is hit: whitened (BuildingView.set_flash).

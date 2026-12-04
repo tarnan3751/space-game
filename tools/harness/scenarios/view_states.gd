@@ -1,7 +1,9 @@
 extends HarnessScenario
 ## The comic style's view states on a fresh base, each checked and screenshotted close up: the
-## selected Command Center's gold outlines, the placement ghost tinted (its outline plain) on a
-## free spot and on a taken one, and a new building's scaffold; the cell grid shows only with the
+## selected Command Center's gold outlines, the Command Center lifted as it is dragged (gold, raised,
+## its folded parts held), the placement ghost tinted (its outline plain) on a free spot and on a
+## taken one, where its body and its red tile draw over the Command Center that blocks it, a new
+## building's site, and the build panel with its locked cards; the cell grid shows only with the
 ## ghost. Also says the fresh base's draw calls and fps.
 
 const CLOSE_UP_SIZE := 12.0
@@ -22,6 +24,20 @@ func run(main: MainScript) -> void:
 	check(_all_overridden(cc_view, true, MaterialKit.ink_selected()), "the selected building's outlines are gold")
 	check(not main.base_view.is_grid_shown(), "the grid is hidden with a building selected")
 	await _shot("selected")
+	# Lifted: a drag from the Command Center's first cell, held at a free spot two cells along.
+	var press := main.camera.unproject_position(main.base_view.cell_to_world(cc.cell, 1))
+	var finger := main.camera.unproject_position(main.base_view.cell_to_world(cc.cell + Vector2i(0, 2), 1))
+	main.world_input.drag_started.emit(press)
+	main.world_input.dragged.emit(finger, finger - press)
+	await frames(1)
+	var lifted: BuildingView = main.base_view.views[cc_id]
+	var model := lifted.get_child(0) as Node3D
+	check(main.base_view.dragging_id == cc_id and model.position.y > 0.0 and BuildingModels.held_at(model) != 0.0,
+		"the dragged Command Center is lifted, its folded parts held")
+	await _shot("lifted")
+	main.world_input.dragged.emit(press, press - finger)
+	main.world_input.drag_ended.emit(press)
+	await frames(2)
 	main.placement.select(0)
 	check(_all_overridden(cc_view, true, null), "deselecting clears the outline override")
 	main.placement.begin_place("metal_extractor")
@@ -35,8 +51,10 @@ func run(main: MainScript) -> void:
 	check(main.base_view.is_grid_shown(), "the grid shows while placing")
 	await _shot("ghost-valid")
 	tap_cell(main, cc.cell + Vector2i(1, 1))
-	check(not main.placement.ghost_is_valid() and _all_overridden(ghost, false, MaterialKit.ghost_invalid()),
-		"the ghost on the Command Center takes the invalid tint")
+	check(not main.placement.ghost_is_valid() and _all_overridden(ghost, false, MaterialKit.ghost_invalid())
+		and MaterialKit.ghost_invalid().shader == MaterialKit.TOON_GHOST_SHADER and _tile_over(ghost)
+		and _all_overridden(ghost, true, MaterialKit.ink_over()),
+		"the ghost on the Command Center takes the invalid tint, drawn over it as one object, its outline and its tile too")
 	await _shot("ghost-invalid")
 	tap_cell(main, cc.cell + Vector2i(1, 6))
 	main.placement.confirm_place()
@@ -44,6 +62,18 @@ func run(main: MainScript) -> void:
 	check(main.state.buildings[main.state.last_added_id].level == 0, "the new building is under construction")
 	check(not main.base_view.is_grid_shown(), "the grid is hidden once the building is placed")
 	await _shot("construction")
+	await open_build_menu(main)
+	await wait_seconds(main, 1.0)
+	await screenshot("locked")
+
+
+## Whether a view's footprint tile draws over what stands on its spot (no depth test).
+func _tile_over(view: BuildingView) -> bool:
+	for node: Node in view.get_children():
+		var tile := node as MeshInstance3D
+		if tile != null and tile.mesh is PlaneMesh:
+			return (tile.material_override as StandardMaterial3D).no_depth_test
+	return false
 
 
 ## Whether every outline (or body) instance under a view's model and scaffold overrides with

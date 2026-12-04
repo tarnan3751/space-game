@@ -252,6 +252,8 @@ var _channel_course: Vector2 = Vector2.ZERO
 func setup(size: Vector2i, landscape_seed: int = SCENERY_SEED) -> void:
 	grid_size = size
 	scenery_seed = landscape_seed
+	# The invalid spot's tile, made once now rather than at the first invalid drag.
+	MaterialKit.footprint_over()
 	_build_ground()
 	_build_boundary()
 	var rng := SeededRng.new(scenery_seed)
