@@ -927,29 +927,48 @@ through `BattleView.deploy` and `cast` or `script_commands`, never a touch; each
 unit more than the scenario deploys, so a battle never ends and opens its result panel during a
 strip. Each battle is surrendered and left before the next.
 
-- `scenarios/anim_units.gd`: every unit type at level 1 against a level 10 Metal Silo (its
-  sturdiest, so it stands through every strip), deployed beyond its reach on the screen's right
-  (the brawler, which closes in, on the lit side to the screen's left, out of the silo's shadow):
-  `<unit>-move` (8 frames, 100 ms) framed close on the unit (camera size 4 to 7 by its size; the
-  four infantry cropped at size 5), `<unit>-fire` (8, 50 ms) framed with `frame_span` on the unit
-  and the silo (cropped for the infantry), from just before its second shot (the breacher's first,
-  as it closes in, 12 frames at 70 ms, holding its blast and its death). The close strips, cropped, at 2.4 times the
-  model's height (camera size 3 to 6), for the limbs: `<unit>-close-bank` for a hovering type (12,
-  60 ms) from its deploy, turning about 90 degrees onto its course; `<unit>-close-move` (12, 60
-  ms) before the wide move strip; `<unit>-close-fire` (16 frames over two shots, 320 ms a frame at
-  most; for the ranger, the siege walker, the hover tank and the titan, whose guns kick, 12 at 70
-  ms over one shot, so the kick and the return show) after the wide fire strip; and
-  `<unit>-close-death` (12, 70 ms), staged on the unit attacking in place through
-  `BattleUnits.die`, framed lower and wider by its lowest point's height as drawn so a falling
-  aircraft stays in the tile (none for the breacher). It checks that each hovering type banks into its
-  turn, that the brawler's, the siege walker's and the titan's blows alternate sides (their drawn
-  state's parity), and that a staged death plays out in `death_seconds`.
-  Then, for every type, `<unit>-impact` (14, 70 ms), close (camera size 6, cropped) on the near
-  side of the silo from just before its second shot (the breacher's charge as it reaches the
-  silo): its projectile arriving and its impact; and `<unit>-death` (16, 80 ms, close on the
-  unit, cropped) from when one shot is left in it, two level 7 Railguns shooting it down (the
-  sim's death, so its effects show), the battle run at speed 2 while it waits, the ticks the
-  strip ran over logged beside the tick it died by.
+- `scenarios/anim_units.gd` (long: `--timeout 900`): first every effect a unit's shot, landing or
+  death draws is drawn once off the screen, so their shaders are compiled before any strip (a first
+  blast compiled inside a strip held a frame 300 ms). Then every unit type at level 1 against a
+  level 10 Metal Silo (its sturdiest, so it stands through every strip), deployed on the screen's
+  right (the brawler, which closes in, on the lit side to the screen's left, out of the silo's
+  shadow), beyond its reach by 4,000 field units or five seconds of its speed, whichever is more,
+  so it is still on its way through every strip of its approach: `<unit>-close-bank` for a
+  hovering type and `<unit>-close-turn` for any other (12 frames, 60 ms) from its deploy, turning
+  about 90 degrees onto its course; `<unit>-close-move` (12 frames over two of its steps, 60 to 250
+  ms a frame); `<unit>-move` (8, 100 ms) framed close on the unit (camera size 4 to 7 by its size;
+  the four infantry cropped at size 5); `<unit>-close-stop` (20, 100 ms), the move-to-fire
+  transition, from 0.6 s of its speed before it reaches its reach to after its first shot (for the
+  breacher `breacher-close-charge`, 16 at 50 ms: its run-in, its dive and its blast); `<unit>-fire`
+  (8, 50 ms) framed with `frame_span` on the unit and the silo (cropped for the infantry) from just
+  before its second shot. The close strips are cropped, at 2.4 times the model's height (camera size
+  3 to 6). After the fire strip, `<unit>-close-fire` (16 frames over two shots, 320 ms a frame at
+  most; for the ranger, the siege walker, the hover tank and the titan, whose guns kick, 12 at 70 ms
+  over one shot, so the kick and the return show), and `<unit>-close-death` (12, 70 ms), staged on
+  the unit attacking in place through `BattleUnits.die`, framed lower and wider by its lowest
+  point's height as drawn so a falling aircraft stays in the tile. Then, for every type,
+  `<unit>-impact` (14, 70 ms), close (camera size 6, cropped) on the near side of the silo from
+  just before its second shot (the breacher's charge as it reaches the silo): its projectile
+  arriving and its impact. Then `<unit>-close-twin` for the dune runner, the siege walker, the titan
+  and the gunship (16 frames over two shots): each deployed up the screen of the silo, so it fires
+  three-quarters towards the camera and both its guns show. Then `<unit>-hit` (16, 40 ms) close on
+  the unit attacking a level 1 Railgun, from just after its first hit, so a hit it survives shows;
+  and `<unit>-death` (16, 80 ms, close on the unit, cropped) from when one shot is left in it and
+  a railgun has it as its target, two level 7 Railguns shooting it down (the sim's death, so its
+  effects show), the battle run at speed 2 while it waits, the ticks the strip ran over logged
+  beside the tick it died by. Then one type of each class above the Base tier at its top level (the
+  ranger at 8, the titan at 4, the hover tank and the gunship at 6): `<unit>-L<level>-close-move`
+  and `-close-fire`. Last the play camera: a squad of every type (six rangers, three brawlers, two of
+  the breachers, jet troopers, dune runners and skimmers, one of each machine and aircraft) deployed
+  along a row on a silo guarded by two level 3 laser turrets and a level 3 railgun, framed on its
+  middle: `squad-walk-24`, `squad-fight-24` and `squad-deaths-24` at the start zoom and
+  `squad-walk-10` and `squad-fight-10` at the closest a player zooms (12, 100 ms), each cropped to
+  the centre half of the window, so a unit is as many pixels tall as the player sees it. It checks
+  that each hovering type banks into its turn and each other type turns, that every type that
+  fires has fired by the end of its stop strip and the breacher is gone after its charge, that the
+  brawler's, the siege walker's and the titan's blows alternate sides (their drawn state's parity)
+  and every twin strip's shots leave both muzzles, that each unit is hit in its hit strip, that a
+  staged death plays out in `death_seconds`, and that the squad deploys and fights.
 - `scenarios/anim_defences.gd`: every type with a targets class (the guns and the traps) at
   level 1 and at its top level beside a level 1 Metal Silo, a Brawler (a Jet Trooper for an air
   defence: neither throws a shot that could be taken for the defence's) deployed by the silo, two
@@ -1067,4 +1086,5 @@ strip. Each battle is surrendered and left before the next.
   `--out` and compare the shots of the same name (`Image.compute_image_metrics`): a part moved
   differently shows as a difference at a known clock. Checks: every view showed its model.
 
-Each runs in about one to four minutes rendered, inside the watchdog's 300 seconds.
+Each runs in about one to four minutes rendered, inside the watchdog's 300 seconds, but for
+`anim_units` and `anim_cycles`, which take longer and are run with the `--timeout` they name.

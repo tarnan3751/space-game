@@ -4,53 +4,82 @@ extends HarnessScenario
 ## through main.open_battle (a practice battle: nothing applied), one unit at LEVEL against one
 ## target, a Metal Silo at TARGET_LEVEL (its sturdiest, so it stands through every strip) on
 ## TARGET_CELL. The unit is deployed through
-## BattleView.deploy (no touch) on the cell up and to the screen's right of the target, WALK_UNITS
-## beyond its reach, so it walks or flies across the screen before it fires.
+## BattleView.deploy (no touch) on the cell up and to the screen's right of the target, beyond its
+## reach by WALK_UNITS or WALK_SECONDS of its speed, whichever is more, so it walks or flies across
+## the screen through every strip of its approach before it fires.
+##
+## First every effect a unit's shot, hit or death draws is drawn once off the screen (_warm), so the
+## shaders they need are compiled before any strip: a first blast compiled inside a strip held a
+## frame 300 ms.
 ##
 ## The battle HUD is hidden. Strips, each logged with its camera size: "<unit>-move" (MOVE_FRAMES at
 ## MOVE_STEP_MS), framed on the unit where it will be half-way through the strip, at its MOVE_ZOOM,
 ## or for the infantry (INFANTRY) cropped to the centre half of the window at a view INFANTRY_VIEW
 ## high; "<unit>-fire" (FIRE_FRAMES at FIRE_STEP_MS), framed with frame_span on the unit and its
 ## target's middle (FIRE_MARGIN, at least FIRE_MIN; cropped for the infantry), starting
-## FIRE_LEAD_MS before its second shot (the breacher, which blows itself up on its first, as it
-## closes in).
+## FIRE_LEAD_MS before its second shot.
 ##
 ## Close strips, cropped, at CLOSE_ZOOM times the model's height (camera size 3 to 6), for the
-## limbs: "<unit>-close-bank" for a hovering type (BANKERS), from its deploy, where it turns about
-## 90 degrees onto its course (CLOSE_FRAMES at CLOSE_STEP_MS); "<unit>-close-move" after the
-## settle, framed on the middle of its path (CLOSE_FRAMES at CLOSE_STEP_MS), before the wide move
-## strip; "<unit>-close-fire" after the wide fire strip, from just before a shot, over two shots
-## (CLOSE_FIRE_FRAMES, the step two shots' time over them, CLOSE_FIRE_STEP_MS at most), but for a
-## recoiling type (KICKERS), whose kick and return a slow step would miss, one shot at
-## DEATH_CLOSE_FRAMES and DEATH_CLOSE_STEP_MS; and
-## "<unit>-close-death" (DEATH_CLOSE_FRAMES at DEATH_CLOSE_STEP_MS), staged on the unit attacking
-## in place (framed lower and wider by its lowest point's height as drawn, so a falling aircraft
-## stays in the tile) through BattleUnits.die (the view's death; the sim's unit lives on, unseen). The breacher,
-## which blows itself up on its first blow, has neither: its fire strip, as long as a close death
-## strip (DEATH_CLOSE_FRAMES at DEATH_CLOSE_STEP_MS), holds its blast and its death.
+## limbs: "<unit>-close-bank" for a hovering type (BANKERS), "<unit>-close-turn" for any other, from
+## its deploy, where it turns about 90 degrees onto its course (CLOSE_FRAMES at CLOSE_STEP_MS);
+## "<unit>-close-move" after the settle, framed on the middle of its path, over two of its steps
+## (CLOSE_FRAMES, the step two steps' time over them, CLOSE_STEP_MS at least, CLOSE_MOVE_STEP_MS at
+## most), before the wide move strip; "<unit>-close-stop", the move-to-fire transition, from
+## STOP_LEAD seconds before its first hit to after it (STOP_FRAMES at STOP_STEP_MS), framed on where
+## it stops: the battle is first run once to that hit (_first_hit, the sim being deterministic, it
+## comes on the same tick again), so the strip starts on time (the breacher's
+## "breacher-close-charge": its run-in, its
+## dive and its blast, CHARGE_FRAMES at CHARGE_STEP_MS, in place of a fire strip, since it blows
+## itself up on its first blow); "<unit>-close-fire" after the wide fire strip, from just before a
+## shot, over two shots (CLOSE_FIRE_FRAMES, the step two shots' time over them, CLOSE_FIRE_STEP_MS
+## at most), but for a recoiling type (KICKERS), whose kick and return a slow step would miss, one
+## shot at DEATH_CLOSE_FRAMES and DEATH_CLOSE_STEP_MS; and "<unit>-close-death"
+## (DEATH_CLOSE_FRAMES at DEATH_CLOSE_STEP_MS), staged on the unit attacking in place (framed lower
+## and wider by its lowest point's height as drawn, so a falling aircraft stays in the tile) through
+## BattleUnits.die (the view's death; the sim's unit lives on, unseen).
 ##
 ## Then the effects lane's block, for every unit type: "<unit>-impact" (IMPACT_FRAMES at
 ## IMPACT_STEP_MS), a close strip (IMPACT_VIEW across, cropped) on the near side of the target as
 ## the unit's second shot leaves and lands (its projectile, its impact; the brawler's punch, the
-## breacher's charge); and "<unit>-death" (DEATH_FRAMES at DEATH_STEP_MS): the unit walks or flies
-## on two Railguns (DEATH_TURRET at DEATH_TURRET_LEVEL, which hit ground and air) and is shot down,
-## the battle run at WAIT_SPEED until one shot is left in it; the strip, close on the unit
-## (DEATH_VIEW, cropped), starts then, and the ticks it ran over are logged beside the tick the
-## unit died on: the sim's death, so its effects (BattleView, the weapon record's) show.
+## breacher's charge). Then for each type with a weapon on either side (TWIN_FRONT)
+## "<unit>-close-twin": a battle of its own, the unit deployed up the screen of the target so it
+## fires three-quarters towards the camera, its close strip over two shots (TWIN_FRAMES, the step
+## two shots' time over them), so both sides' kicks and muzzles show. Then for every type
+## "<unit>-hit" (HIT_FRAMES at HIT_STEP_MS), close on the unit attacking a level 1 Railgun
+## (HIT_TURRET_LEVEL, which hits ground and air but takes several shots to kill anything) from just
+## after its first hit, so a hit it survives shows; and "<unit>-death" (DEATH_FRAMES at
+## DEATH_STEP_MS): the unit walks or flies on two Railguns (DEATH_TURRET at DEATH_TURRET_LEVEL,
+## which hit ground and air) and is shot down, the battle run at WAIT_SPEED until one shot is left in
+## it and a railgun has it as its target; the strip, close on the unit (DEATH_VIEW, cropped), starts
+## then, and the ticks it ran over are logged beside the tick the unit died on: the sim's death, so
+## its effects (BattleView, the weapon record's) show.
+##
+## Then one type of each class above the Base tier (TIERED, at its top level):
+## "<unit>-L<level>-close-move" and "<unit>-L<level>-close-fire", as at level 1. Last the play
+## camera (_squad): a mixed squad of every type (SQUAD) against a small defended base (two laser
+## turrets and a railgun round the silo), framed on the squad's middle, "squad-walk-24",
+## "squad-fight-24" and "squad-deaths-24" at the start zoom and "squad-walk-10" and
+## "squad-fight-10" at the closest a player zooms, each cropped to the centre half of the window, so
+## a unit is as many pixels tall as the player sees it.
 ##
 ## Checks: each battle opens, the unit moves in its move strip, fires (its target's hull drops, or
-## the breacher is gone), hits in its impact strip and each death strip's unit is shot down; a hovering type banks as it
-## turns, a twin-weaponed walker's or brawler's blows alternate sides (its drawn state's parity), and a staged death
-## is no longer drawn after its death's seconds. Headless the strips are skipped and the checks
-## still run. Each battle is ended (surrender) and left before the next.
+## the breacher is gone), hits in its impact strip and each death strip's unit is shot down; a
+## hovering type banks as it turns, a ground type turns at least TURN_SEEN in its turn strip, every
+## type that fires has fired by the end of its stop strip, a twin-weaponed type's shots alternate
+## sides (its drawn state's parity) in its fire and its twin strip, a unit is hit in its hit strip,
+## a staged death is no longer drawn after its death's seconds, and the squad walks and fights.
+## Headless the strips are skipped and the checks still run. Each battle is ended (surrender) and
+## left before the next. Long: run it with `--timeout 900`.
 
 const LEVEL := 1
 const SEED := 20261024
 const TARGET := "metal_silo"
 const TARGET_LEVEL := 10
 const TARGET_CELL := Vector2i(22, 22)
-## Field units beyond its reach the unit starts, so it moves for over a second.
+## Field units beyond its reach the unit starts, at least, and seconds of its speed at least, so it
+## moves through every strip of its approach.
 const WALK_UNITS := 4000
+const WALK_SECONDS := 5.0
 ## Ticks after the deploy before the move strip: the heading turned and the gait eased in.
 const SETTLE_TICKS := 6
 const MOVE_FRAMES := 8
@@ -67,8 +96,6 @@ const INFANTRY: Array[String] = ["ranger", "breacher", "jet_trooper", "brawler"]
 const INFANTRY_VIEW := 2.5
 const FIRE_MARGIN := 1.5
 const FIRE_MIN := 4.5
-## How close the self-destructing unit is to its reach when its fire strip starts, field units.
-const CLOSING_UNITS := 400
 ## The death strips' killer (it hits ground and air, hard enough to end a titan inside WAIT_TICKS),
 ## their frames and the least view, and the speed the battle runs at while a strip waits.
 const DEATH_TURRET := "railgun"
@@ -77,6 +104,10 @@ const DEATH_FRAMES := 16
 const DEATH_STEP_MS := 80
 const DEATH_VIEW := 3.5
 const WAIT_SPEED := 2
+## The hit strips: the turret's level (20 a shot, every 0.4 s), the frames and their step.
+const HIT_TURRET_LEVEL := 1
+const HIT_FRAMES := 16
+const HIT_STEP_MS := 40
 ## The impact strips: frames, step and the least view.
 const IMPACT_FRAMES := 14
 const IMPACT_STEP_MS := 70
@@ -90,21 +121,46 @@ const CLOSE_MIN := 3.0
 const CLOSE_MAX := 6.0
 const CLOSE_FRAMES := 12
 const CLOSE_STEP_MS := 60
+const CLOSE_MOVE_STEP_MS := 250
 const CLOSE_FIRE_FRAMES := 16
 const CLOSE_FIRE_STEP_MS := 320
+## The move-to-fire strip: how long before its first hit it starts, its frames and step; the
+## breacher's charge strip, its frames and step; the speed its first hit is found at.
+const STOP_LEAD := 0.6
+const STOP_FRAMES := 20
+const STOP_STEP_MS := 100
+const CHARGE_FRAMES := 20
+const CHARGE_STEP_MS := 50
+const FIND_SPEED := 4
 ## The types whose shots kick a gun back (Rig.AIM's kick, the slides).
 const KICKERS: Array[String] = ["ranger", "siege_walker", "hover_tank", "titan"]
 const DEATH_CLOSE_FRAMES := 12
 const DEATH_CLOSE_STEP_MS := 70
-## The hovering types, which bank, and the least bank (radians) a turn onto its course must show.
+## The hovering types, which bank, and the least bank (radians) a turn onto its course must show;
+## the least turn (radians) a ground type's turn strip must show.
 const BANKERS: Array[String] = ["jet_trooper", "skimmer", "hover_tank", "gunship", "bomber"]
 const BANK_SEEN := 0.1
+const TURN_SEEN := 0.5
 ## The types with a weapon on each side whose rig takes turns (the brawler's punches, the walkers'
 ## recoils), by the parity in their drawn state.
 const TWINS: Array[String] = ["brawler", "siege_walker", "titan"]
+## The types with twin guns shot from the front (their twin strip), its frames.
+const TWIN_FRONT: Array[String] = ["dune_runner", "siege_walker", "titan", "gunship"]
+const TWIN_FRAMES := 16
 ## The types that close in to attack, whose close fire strip would stand in the silo's shadow on
 ## the screen's right: deployed on its lit side instead.
 const LIT_SIDE: Array[String] = ["brawler"]
+## One type of each class (a figure, a walker, a machine, an aircraft) shot again at its top level,
+## above the Base tier.
+const TIERED := {"ranger": 8, "titan": 4, "hover_tank": 6, "gunship": 6}
+## The squad at the play camera: how many of each type, deployed by script from SQUAD_CELL along a
+## row, one a tick; the defences round the silo; the strips' frames and steps.
+const SQUAD := {"ranger": 6, "breacher": 2, "jet_trooper": 2, "brawler": 3, "dune_runner": 2, "skimmer": 2,
+	"siege_walker": 1, "hover_tank": 1, "titan": 1, "gunship": 1, "bomber": 1}
+const SQUAD_CELL := Vector2i(34, 8)
+const SQUAD_WALK_TICK := 50
+const SQUAD_FRAMES := 12
+const SQUAD_STEP_MS := 100
 ## The longest wait for any one moment, in ticks (a minute of battle).
 const WAIT_TICKS := 1200
 
@@ -115,91 +171,201 @@ func run(main: MainScript) -> void:
 	_catalog = main.catalog
 	var types := _catalog.unit_types()
 	check(types.size() == 11, "the catalog has eleven unit types (%d)" % types.size())
+	await _warm(main)
 	for unit: String in types:
-		await _move_and_fire(main, unit)
+		await _move_and_fire(main, unit, LEVEL, true)
 	for unit: String in types:
 		await _impact(main, unit)
+	for unit: String in TWIN_FRONT:
+		await _twin(main, unit)
+	for unit: String in types:
+		await _hit(main, unit)
 	for unit: String in types:
 		await _death(main, unit)
+	for unit: String in TIERED:
+		await _move_and_fire(main, unit, int(TIERED[unit]), false)
+	await _squad(main)
 
 
-## One `unit` against the target: its move strip, then its fire strip.
-func _move_and_fire(main: MainScript, unit: String) -> void:
-	var size := _catalog.size_of(TARGET)
+## Draws every effect a unit's shot, landing or death makes once, off the screen, in a battle of its
+## own, so their shaders are compiled before the strips.
+func _warm(main: MainScript) -> void:
 	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
-	if not _open(main, [target], unit):
+	if not _open(main, [target], "ranger"):
 		return
 	var view: BattleView = main.battle
-	var reach := int(_catalog.unit_level_stats(unit, LEVEL).get("range_units", 0))
-	var cell := _start_cell(reach + WALK_UNITS, size, LIT_SIDE.has(unit))
-	check(view.deploy(unit, cell) == "", "%s deployed on %s" % [unit, cell])
-	var close := clampf(CLOSE_ZOOM * UnitModels.meshes(unit, Parts.Tier.BASE).body.get_aabb().size.y, CLOSE_MIN, CLOSE_MAX)
-	if BANKERS.has(unit):
-		await _until(view, func() -> bool: return view.units.drawn() > 0)
-		var start := view.units.aim_point(1)
-		var aim := view.building_centre(1)
-		var course := Vector3(aim.x - start.x, 0.0, aim.z - start.z).normalized()
-		frame_world(main, close, start + course * _catalog.unit_speed(unit) / 1000.0 * CLOSE_FRAMES * CLOSE_STEP_MS / 2000.0)
-		var banked := [0.0]
-		var watch := func() -> void: banked[0] = maxf(banked[0], absf(view.units.drawn_state(1).r - Rig.BANK_BASE))
-		main.get_tree().process_frame.connect(watch)
-		var until := view.clock() + CLOSE_FRAMES * CLOSE_STEP_MS / 1000.0
-		await strip("%s-close-bank" % unit, CLOSE_FRAMES, CLOSE_STEP_MS, true)
-		await _until(view, func() -> bool: return view.clock() >= until)
-		main.get_tree().process_frame.disconnect(watch)
-		check(banked[0] >= BANK_SEEN, "%s banked into its turn (%.2f radians at most)" % [unit, banked[0]])
-	await _until(view, func() -> bool: return view.sim.tick >= SETTLE_TICKS)
-	var crop := INFANTRY.has(unit)
-	var close_from := view.units.aim_point(1)
-	var close_goal := view.building_centre(1)
-	var close_heading := Vector3(close_goal.x - close_from.x, 0.0, close_goal.z - close_from.z).normalized()
-	var close_travel := _catalog.unit_speed(unit) / 1000.0 * CLOSE_FRAMES * CLOSE_STEP_MS / 1000.0
-	frame_world(main, close, close_from + close_heading * close_travel * 0.5)
-	await strip("%s-close-move" % unit, CLOSE_FRAMES, CLOSE_STEP_MS, true)
-	var zoom: float = INFANTRY_VIEW * 2.0 if crop else MOVE_ZOOM.get(unit, UNIT_ZOOM)
-	var at := view.units.aim_point(1)
-	var goal := view.building_centre(1)
-	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
-	var travel := _catalog.unit_speed(unit) / 1000.0 * MOVE_FRAMES * MOVE_STEP_MS / 1000.0
-	frame_world(main, zoom, at + heading * travel * 0.5)
-	var from := view.sim.unit_position(1)
-	await strip("%s-move" % unit, MOVE_FRAMES, MOVE_STEP_MS, crop)
-	await _until(view, func() -> bool: return view.sim.unit_position(1) != from)
-	check(view.sim.unit_position(1) != from, "%s moved (from %s to %s)" % [unit, from, view.sim.unit_position(1)])
-
-	# The fire strip, framed as it closes in and started before its second shot (the breacher's
-	# first, which is its last).
-	var rect := Rect2i(TARGET_CELL * 1000, Vector2i.ONE * size * 1000)
-	var self_destructs := _catalog.unit_self_destructs(unit)
-	await _until(view, func() -> bool:
-		return _gap(view.sim.unit_position(1), rect) <= reach + 1500 or view.sim.unit_state(1) == BattleArmy.ATTACKING)
-	var hull := view.sim.building_hp(1)
-	if self_destructs:
-		await _until(view, func() -> bool:
-			return _gap(view.sim.unit_position(1), rect) <= reach + CLOSING_UNITS or view.sim.unit_state(1) != BattleArmy.WALKING)
-	else:
-		await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.ATTACKING)
-		await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
-		await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
-	at = view.units.aim_point(1)
-	goal = view.building_centre(1) + Vector3(0.0, 0.6, 0.0)
-	frame_span(main, at, goal, FIRE_MARGIN, FIRE_MIN, crop)
-	if self_destructs:
-		await strip("%s-fire" % unit, DEATH_CLOSE_FRAMES, DEATH_CLOSE_STEP_MS, crop)
-	else:
-		await strip("%s-fire" % unit, FIRE_FRAMES, FIRE_STEP_MS, crop)
-	await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
-	check(view.sim.building_hp(1) < hull, "%s hit the %s (hull %d of %d)" % [unit, TARGET, view.sim.building_hp(1), hull])
-	if not self_destructs:
-		await _close_fire_and_death(main, unit, close)
+	var at := view.building_centre(1) + Vector3(0.0, 0.5, 0.0)
+	var now := view.clock()
+	for size: int in 3:
+		view.effects.blast(at, 0.6 + 0.4 * size, size, now, true)
+	for unit: String in _catalog.unit_types():
+		var weapon := Weapons.of(unit)
+		view.effects.land(weapon, at, 1.0, now)
+		view.effects.fire(weapon, at + Vector3(2.0, 0.5, 2.0), at, 1, 0, 0.5, now, true)
+	view.effects.puff(at, 0.3, Weapons.DUST, now, 0.6, 0.3)
+	view.effects.debris(at, 4, 0.5, 0.1, now, MaterialKit.WALL, MaterialKit.HULL_DARK)
+	frame_world(main, 8.0, at)
+	await frames(20)
 	await _leave(main)
 
 
-## The close fire strip of `unit` attacking in place, over two shots, then its staged death, both
-## framed at `close` on the unit.
-func _close_fire_and_death(main: MainScript, unit: String, close: float) -> void:
+## One `unit` at `level` against the target. With `full`: its turn or bank strip, its close move,
+## move, stop (or charge) and fire strips, then its close fire and staged death; without, only its
+## close move and close fire, named for its level.
+func _move_and_fire(main: MainScript, unit: String, level: int, full: bool) -> void:
+	var size := _catalog.size_of(TARGET)
+	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [target], unit, level):
+		return
 	var view: BattleView = main.battle
-	var fire_ms := int(_catalog.unit_level_stats(unit, LEVEL).get("fire_ms", 1000))
+	var tag := unit if full else "%s-L%d" % [unit, level]
+	var reach := int(_catalog.unit_level_stats(unit, level).get("range_units", 0))
+	var walk := maxi(WALK_UNITS, int(_catalog.unit_speed(unit) * WALK_SECONDS))
+	var cell := _start_cell(reach + walk, size, LIT_SIDE.has(unit))
+	var hit_tick := 0
+	if full:
+		hit_tick = await _first_hit(main, unit, level, cell, [target])
+		if not _open(main, [target], unit, level):
+			return
+		view = main.battle
+	check(view.deploy(unit, cell) == "", "%s deployed on %s" % [tag, cell])
+	var close := _close_zoom(unit)
+	if full:
+		await _turn(main, unit, close)
+	await _until(view, func() -> bool: return view.sim.tick >= SETTLE_TICKS)
+	var crop := INFANTRY.has(unit)
+	var speed := _catalog.unit_speed(unit) / 1000.0
+	var close_from := view.units.aim_point(1)
+	var close_goal := view.building_centre(1)
+	var close_heading := Vector3(close_goal.x - close_from.x, 0.0, close_goal.z - close_from.z).normalized()
+	var step := clampi(roundi(2.0 * view.units.stride(1) / speed * 1000.0 / CLOSE_FRAMES), CLOSE_STEP_MS,
+		CLOSE_MOVE_STEP_MS)
+	var close_travel := speed * CLOSE_FRAMES * step / 1000.0
+	frame_world(main, close, close_from + close_heading * close_travel * 0.5)
+	var from := view.sim.unit_position(1)
+	await strip("%s-close-move" % tag, CLOSE_FRAMES, step, true)
+	if full:
+		var zoom: float = INFANTRY_VIEW * 2.0 if crop else MOVE_ZOOM.get(unit, UNIT_ZOOM)
+		var at := view.units.aim_point(1)
+		var goal := view.building_centre(1)
+		var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
+		var travel := speed * MOVE_FRAMES * MOVE_STEP_MS / 1000.0
+		frame_world(main, zoom, at + heading * travel * 0.5)
+		await strip("%s-move" % unit, MOVE_FRAMES, MOVE_STEP_MS, crop)
+	await _until(view, func() -> bool: return view.sim.unit_position(1) != from)
+	check(view.sim.unit_position(1) != from, "%s moved (from %s to %s)" % [tag, from, view.sim.unit_position(1)])
+
+	var rect := Rect2i(TARGET_CELL * 1000, Vector2i.ONE * size * 1000)
+	var hull := view.sim.building_hp(1)
+	if full:
+		await _stop(main, unit, close, hit_tick)
+		if _catalog.unit_self_destructs(unit):
+			await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
+			check(view.sim.building_hp(1) < hull, "%s hit the %s (hull %d of %d)" % [unit, TARGET,
+				view.sim.building_hp(1), hull])
+			await _leave(main)
+			return
+		# The fire strip, started before its second shot.
+		await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.ATTACKING)
+		await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
+		await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
+		var at := view.units.aim_point(1)
+		var goal := view.building_centre(1) + Vector3(0.0, 0.6, 0.0)
+		frame_span(main, at, goal, FIRE_MARGIN, FIRE_MIN, crop)
+		await strip("%s-fire" % unit, FIRE_FRAMES, FIRE_STEP_MS, crop)
+	await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
+	check(view.sim.building_hp(1) < hull, "%s hit the %s (hull %d of %d)" % [tag, TARGET, view.sim.building_hp(1), hull])
+	await _close_fire_and_death(main, unit, close, level, tag, full)
+	await _leave(main)
+
+
+## The camera size a close strip of `unit` is framed at: CLOSE_ZOOM times its model's height.
+func _close_zoom(unit: String) -> float:
+	return clampf(CLOSE_ZOOM * UnitModels.meshes(unit, Parts.Tier.BASE).body.get_aabb().size.y, CLOSE_MIN, CLOSE_MAX)
+
+
+## `unit`'s turn from its deploy onto its course, framed at `close`: "<unit>-close-bank" for a
+## hovering type, checked to bank; "<unit>-close-turn" for any other, checked to turn.
+func _turn(main: MainScript, unit: String, close: float) -> void:
+	var view: BattleView = main.battle
+	await _until(view, func() -> bool: return view.units.drawn() > 0)
+	var start := view.units.aim_point(1)
+	var aim := view.building_centre(1)
+	var course := Vector3(aim.x - start.x, 0.0, aim.z - start.z).normalized()
+	frame_world(main, close, start + course * _catalog.unit_speed(unit) / 1000.0 * CLOSE_FRAMES * CLOSE_STEP_MS / 2000.0)
+	var banked := [0.0]
+	var turned := [0.0]
+	var watch := func() -> void:
+		banked[0] = maxf(banked[0], absf(view.units.drawn_state(1).r - Rig.BANK_BASE))
+		var now := view.units.drawn_transform(1).basis.z
+		turned[0] = maxf(turned[0], absf(angle_difference(BattleUnits.DEPLOY_YAW, atan2(now.x, now.z))))
+	main.get_tree().process_frame.connect(watch)
+	var until := view.clock() + CLOSE_FRAMES * CLOSE_STEP_MS / 1000.0
+	var banks := BANKERS.has(unit)
+	await strip("%s-close-%s" % [unit, "bank" if banks else "turn"], CLOSE_FRAMES, CLOSE_STEP_MS, true)
+	await _until(view, func() -> bool: return view.clock() >= until)
+	main.get_tree().process_frame.disconnect(watch)
+	if banks:
+		check(banked[0] >= BANK_SEEN, "%s banked into its turn (%.2f radians at most)" % [unit, banked[0]])
+	else:
+		check(turned[0] >= TURN_SEEN, "%s turned onto its course (%.2f radians)" % [unit, turned[0]])
+
+
+## The tick of `unit`'s (at `level`) first hit on the target deployed on `cell` among `buildings`,
+## found by running the battle once at FIND_SPEED, then leaving it; 0 if it never comes.
+func _first_hit(main: MainScript, unit: String, level: int, cell: Vector2i, buildings: Array) -> int:
+	var view: BattleView = main.battle
+	view.deploy(unit, cell)
+	view.speed = FIND_SPEED
+	var hull := view.sim.building_hp(1)
+	await _until(view, func() -> bool: return view.sim.building_hp(1) < hull)
+	var tick := view.sim.tick if view.sim.building_hp(1) < hull else 0
+	await _leave(main)
+	return tick
+
+
+## `unit` stopping to fire: from STOP_LEAD seconds before its first hit, on `hit_tick`, framed at
+## `close` on where it will stop, to after it; the breacher's run-in, dive and blast
+## ("breacher-close-charge").
+func _stop(main: MainScript, unit: String, close: float, hit_tick: int) -> void:
+	var view: BattleView = main.battle
+	var lead_ticks := roundi(STOP_LEAD / BattleView.TICK_SECONDS)
+	await _until(view, func() -> bool: return view.sim.tick >= hit_tick - lead_ticks)
+	var lead := _catalog.unit_speed(unit) * STOP_LEAD
+	var at := view.units.aim_point(1)
+	var goal := view.building_centre(1)
+	var heading := Vector3(goal.x - at.x, 0.0, goal.z - at.z).normalized()
+	var hull := view.sim.building_hp(1)
+	var charges := _catalog.unit_self_destructs(unit)
+	if charges:
+		frame_span(main, at + heading * lead / 2000.0, at + heading * (lead / 1000.0 + 1.0), 0.8, close * 0.5, true)
+		await strip("%s-close-charge" % unit, CHARGE_FRAMES, CHARGE_STEP_MS, true)
+		await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.DEAD)
+		await frames(2)
+		var until := view.clock() + view.units.death_seconds(1)
+		await _until(view, func() -> bool: return view.clock() >= until)
+		await frames(2)
+		check(view.units.drawn() == 0, "the breacher is gone after its charge (%d drawn)" % view.units.drawn())
+		return
+	frame_world(main, close * 1.25, at + heading * lead / 1000.0 * 0.6)
+	var ends := view.clock() + STOP_FRAMES * STOP_STEP_MS / 1000.0
+	var hit_at := [-1.0]
+	var watch := func() -> void:
+		if hit_at[0] < 0.0 and view.sim.building_hp(1) < hull:
+			hit_at[0] = view.clock()
+	main.get_tree().process_frame.connect(watch)
+	await strip("%s-close-stop" % unit, STOP_FRAMES, STOP_STEP_MS, true)
+	await _until(view, func() -> bool: return view.clock() >= ends)
+	main.get_tree().process_frame.disconnect(watch)
+	check(hit_at[0] >= 0.0 and hit_at[0] <= ends, "%s stopped and fired by the end of its stop strip (at %.2f s, the strip to %.2f s)"
+		% [unit, hit_at[0], ends])
+
+
+## The close fire strip of `unit` (at `level`, named by `tag`) attacking in place, over two shots,
+## then with `full` its staged death, both framed at `close` on the unit.
+func _close_fire_and_death(main: MainScript, unit: String, close: float, level: int, tag: String, full: bool) -> void:
+	var view: BattleView = main.battle
+	var fire_ms := int(_catalog.unit_level_stats(unit, level).get("fire_ms", 1000))
 	var step := clampi(fire_ms * 2 / CLOSE_FIRE_FRAMES, CLOSE_STEP_MS, CLOSE_FIRE_STEP_MS)
 	await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
 	await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
@@ -211,14 +377,16 @@ func _close_fire_and_death(main: MainScript, unit: String, close: float) -> void
 			sides[1 if state.r >= 2.0 else 0] = true
 	main.get_tree().process_frame.connect(watch)
 	if KICKERS.has(unit):
-		await strip("%s-close-fire" % unit, DEATH_CLOSE_FRAMES, DEATH_CLOSE_STEP_MS, true)
+		await strip("%s-close-fire" % tag, DEATH_CLOSE_FRAMES, DEATH_CLOSE_STEP_MS, true)
 	else:
-		await strip("%s-close-fire" % unit, CLOSE_FIRE_FRAMES, step, true)
+		await strip("%s-close-fire" % tag, CLOSE_FIRE_FRAMES, step, true)
 	if TWINS.has(unit):
 		await _until(view, func() -> bool: return sides[0] and sides[1])
 	main.get_tree().process_frame.disconnect(watch)
 	if TWINS.has(unit):
-		check(sides[0] and sides[1], "%s's shots alternate sides (left %s, right %s)" % [unit, sides[0], sides[1]])
+		check(sides[0] and sides[1], "%s's shots alternate sides (left %s, right %s)" % [tag, sides[0], sides[1]])
+	if not full:
+		return
 	var at := view.units.aim_point(1)
 	var low := at.y - UnitModels.meshes(unit, Parts.Tier.BASE).body.get_aabb().size.y * 0.5
 	frame_world(main, close + low, at - Vector3(0.0, low * 0.5, 0.0))
@@ -268,6 +436,67 @@ func _impact(main: MainScript, unit: String) -> void:
 	await _leave(main)
 
 
+## One twin-gunned `unit` attacking the target from up the screen, so it fires three-quarters
+## towards the camera: its close strip over two shots, checked to alternate sides.
+func _twin(main: MainScript, unit: String) -> void:
+	var size := _catalog.size_of(TARGET)
+	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [target], unit):
+		return
+	var view: BattleView = main.battle
+	var reach := int(_catalog.unit_level_stats(unit, LEVEL).get("range_units", 0))
+	var steps := maxi(1, ceili((reach + 1000) / 1000.0))
+	var cell := Vector2i(TARGET_CELL.x - 1 - steps / 2, TARGET_CELL.y - 1 - steps)
+	check(view.deploy(unit, cell) == "", "%s deployed up the screen of the %s on %s" % [unit, TARGET, cell])
+	view.speed = WAIT_SPEED
+	await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.ATTACKING)
+	await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
+	await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
+	view.speed = 1
+	var fire_ms := int(_catalog.unit_level_stats(unit, LEVEL).get("fire_ms", 1000))
+	var step := clampi((fire_ms * 2 + 300) / TWIN_FRAMES, CLOSE_STEP_MS, CLOSE_FIRE_STEP_MS)
+	frame_world(main, _close_zoom(unit), view.units.aim_point(1))
+	# A side is seen when a shot starts at its muzzle, as the unit was drawn as it fired.
+	var sides := [false, false]
+	var seen := [view.effects.bolts_fired]
+	var watch := func() -> void:
+		if view.effects.bolts_fired == seen[0]:
+			return
+		seen[0] = view.effects.bolts_fired
+		var from := view.effects.last_bolt_from
+		var left := from.distance_to(view.units.socket_point(1, "muzzle"))
+		var right := from.distance_to(view.units.socket_point(1, "muzzle_2"))
+		sides[0 if left < right else 1] = true
+	main.get_tree().process_frame.connect(watch)
+	await strip("%s-close-twin" % unit, TWIN_FRAMES, step, true)
+	await _until(view, func() -> bool: return sides[0] and sides[1])
+	main.get_tree().process_frame.disconnect(watch)
+	check(sides[0] and sides[1], "%s's twin shots alternate sides (left %s, right %s)" % [unit, sides[0], sides[1]])
+	await _leave(main)
+
+
+## One `unit` attacking a level 1 Railgun that hits it: its hit strip, close on it from just after
+## its first hit, so the next lands in the strip.
+func _hit(main: MainScript, unit: String) -> void:
+	var size := _catalog.size_of(DEATH_TURRET)
+	var turret := {"id": 1, "type": DEATH_TURRET, "level": HIT_TURRET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [turret], unit):
+		return
+	var view: BattleView = main.battle
+	var reach := int(_catalog.unit_level_stats(unit, LEVEL).get("range_units", 0))
+	check(view.deploy(unit, _start_cell(reach + 1000, size)) == "", "%s deployed in the turret's range" % unit)
+	await _until(view, func() -> bool: return view.units.drawn() > 0)
+	var whole := view.sim.unit_max_hp(1)
+	await _until(view, func() -> bool: return view.sim.unit_hp(1) < whole)
+	var hp := view.sim.unit_hp(1)
+	frame_world(main, _close_zoom(unit) * 1.25, view.units.aim_point(1))
+	var ends := view.clock() + HIT_FRAMES * HIT_STEP_MS / 1000.0
+	await strip("%s-hit" % unit, HIT_FRAMES, HIT_STEP_MS, true)
+	await _until(view, func() -> bool: return view.clock() >= ends)
+	check(view.sim.unit_hp(1) < hp, "%s was hit in its hit strip (hull %d, %d before)" % [unit, view.sim.unit_hp(1), hp])
+	await _leave(main)
+
+
 ## One `unit` walking or flying on the Railgun, shot down: its death strip.
 func _death(main: MainScript, unit: String) -> void:
 	var size := _catalog.size_of(DEATH_TURRET)
@@ -281,7 +510,10 @@ func _death(main: MainScript, unit: String) -> void:
 	var damage := int(_catalog.level_stats(DEATH_TURRET, DEATH_TURRET_LEVEL).get("damage", 0))
 	check(view.deploy(unit, _start_cell(reach + 1000, size)) == "", "%s deployed in the turret's range" % unit)
 	view.speed = WAIT_SPEED
-	await _until(view, func() -> bool: return view.sim.unit_hp(1) <= damage)
+	# Drawn first: before the deploy's step the unit is not in the sim, and its hull and place read 0.
+	await _until(view, func() -> bool: return view.units.drawn() > 0)
+	await _until(view, func() -> bool:
+		return view.sim.unit_hp(1) <= damage and (view.sim.building_target(1) == 1 or view.sim.building_target(2) == 1))
 	view.speed = 1
 	var at := view.units.aim_point(1)
 	frame_span(main, Vector3(at.x, at.y * 0.5, at.z), Vector3(at.x, at.y * 0.5, at.z), FIRE_MARGIN, DEATH_VIEW, true)
@@ -294,13 +526,82 @@ func _death(main: MainScript, unit: String) -> void:
 	await _leave(main)
 
 
-## Opens a practice battle of `buildings` against one `unit` at LEVEL, its HUD hidden and no unit
-## selected (no red zone), so the strips show only the field; false if it is refused. The army brings a second, never deployed, so the
-## battle does not end (and its result panel open) when the first falls.
-func _open(main: MainScript, buildings: Array, unit: String) -> bool:
+## The squad at the play camera: every type (SQUAD) deployed along a row by script, one a tick,
+## walking on a silo guarded by two laser turrets and a railgun; strips at the start zoom and the
+## closest, framed on the squad's middle.
+func _squad(main: MainScript) -> void:
+	var silo := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	var buildings := [silo,
+		{"id": 2, "type": "laser_turret", "level": 3, "cell": [TARGET_CELL.x + 4, TARGET_CELL.y - 2]},
+		{"id": 3, "type": "laser_turret", "level": 3, "cell": [TARGET_CELL.x - 2, TARGET_CELL.y - 3]},
+		{"id": 4, "type": DEATH_TURRET, "level": 3, "cell": [TARGET_CELL.x + 4, TARGET_CELL.y + 3]}]
+	var army := {}
+	var levels := {}
+	for unit: String in SQUAD:
+		army[unit] = int(SQUAD[unit]) + 1
+		levels[unit] = LEVEL
 	var setup := {
 		"seed": SEED,
-		"attacker": {"army": {unit: 2}, "unit_levels": {unit: LEVEL}, "abilities": {}, "ability_levels": {}},
+		"attacker": {"army": army, "unit_levels": levels, "abilities": {}, "ability_levels": {}},
+		"defender": {"buildings": buildings, "resources": {}},
+		"commands": [],
+	}
+	var error := main.open_battle(setup, true)
+	check(error == "", "the squad's battle opens: '%s'" % error)
+	if error != "":
+		return
+	main.battle_hud.visible = false
+	main.battle.select_unit("")
+	var view: BattleView = main.battle
+	var commands: Array[Dictionary] = []
+	var k := 0
+	for unit: String in SQUAD:
+		for n: int in int(SQUAD[unit]):
+			var cell := SQUAD_CELL + Vector2i(k % 8 - 4, k / 8)
+			commands.append({"op": "deploy", "tick": k, "unit": unit, "cell": [cell.x, cell.y]})
+			k += 1
+	view.script_commands(commands)
+	await _until(view, func() -> bool: return view.sim.tick >= SQUAD_WALK_TICK)
+	check(view.units.drawn() == k, "the squad is deployed (%d of %d drawn)" % [view.units.drawn(), k])
+	for size: float in [24.0, 10.0]:
+		frame_world(main, size, _squad_middle(view))
+		await strip("squad-walk-%d" % int(size), SQUAD_FRAMES, SQUAD_STEP_MS, true)
+	var fighting := func() -> bool:
+		var attacking := 0
+		for unit: int in range(1, view.sim.unit_count() + 1):
+			if view.sim.unit_state(unit) == BattleArmy.ATTACKING:
+				attacking += 1
+		return attacking >= 6
+	await _until(view, fighting)
+	check(fighting.call(), "the squad fights (six or more attacking)")
+	for size: float in [24.0, 10.0]:
+		frame_world(main, size, _squad_middle(view))
+		await strip("squad-fight-%d" % int(size), SQUAD_FRAMES, SQUAD_STEP_MS, true)
+	frame_world(main, 24.0, _squad_middle(view))
+	await strip("squad-deaths-24", SQUAD_FRAMES, SQUAD_STEP_MS, true)
+	await _leave(main)
+
+
+## The squad's middle on the ground: its units' drawn places averaged, the dead left out.
+func _squad_middle(view: BattleView) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for unit: int in range(1, view.sim.unit_count() + 1):
+		if view.sim.unit_state(unit) != BattleArmy.DEAD:
+			var at := view.units.aim_point(unit)
+			sum += Vector3(at.x, 0.4, at.z)
+			n += 1
+	return sum / maxi(n, 1)
+
+
+## Opens a practice battle of `buildings` against one `unit` at `level`, its HUD hidden and no unit
+## selected (no red zone), so the strips show only the field; false if it is refused. The army
+## brings a second, never deployed, so the battle does not end (and its result panel open) when the
+## first falls.
+func _open(main: MainScript, buildings: Array, unit: String, level: int = LEVEL) -> bool:
+	var setup := {
+		"seed": SEED,
+		"attacker": {"army": {unit: 2}, "unit_levels": {unit: level}, "abilities": {}, "ability_levels": {}},
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
 	}

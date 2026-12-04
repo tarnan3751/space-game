@@ -295,6 +295,20 @@ func drawn_state(id: int) -> Color:
 	return _state[id - 1]
 
 
+## Harness hooks, read by no game code: unit `id`'s instance transform as last drawn (identity for
+## an unknown id), and its step's length (world units walked a step; 0 for an unknown id).
+func drawn_transform(id: int) -> Transform3D:
+	if id < 1 or id > _count:
+		return Transform3D.IDENTITY
+	return _drawn_as[id - 1]
+
+
+func stride(id: int) -> float:
+	if id < 1 or id > _count:
+		return 0.0
+	return _stride[_type[id - 1]]
+
+
 ## Unit `id`'s socket `name` in the world as last drawn (Rig.posed, as the shaders pose the part it
 ## is on), or its middle where its model has no such socket.
 func socket_point(id: int, name: String) -> Vector3:
