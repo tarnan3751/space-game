@@ -198,6 +198,10 @@ const LEAN := {"skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
 const GO_EASE := 4.0
 ## How little of a rock or a lean is left before the body layer stops looking at it.
 const GO_STILL := 0.01
+## An air unit with a fixed forward gun attacking: its nose pitched down at what it shoots (the
+## near face of its target, BattleView.HIT_HEIGHT up), at most this much (radians), per type, in
+## its attack's share.
+const ATTACK_PITCH := {"gunship": 0.8, "jet_trooper": 0.35}
 
 ## Plays a deploy's sound; BattleView gives it before setup().
 var audio: Audio
@@ -273,6 +277,7 @@ var _range := PackedFloat32Array()
 var _recoil := PackedVector4Array()
 var _rock := PackedFloat32Array()
 var _lean := PackedFloat32Array()
+var _attack_pitch := PackedFloat32Array()
 ## Per type: how long after a shot its body kicks (RECOIL's seconds, a burst's later rounds' too),
 ## past which, with no flinch, a unit skips the body layer; how near its target's centre a melee type
 ## starts to step in to stand at its face (STAND_RAMP past its reach) and a charging type to lean in
@@ -301,7 +306,8 @@ var _death_at := PackedFloat32Array()
 var _throw_at := PackedFloat32Array()
 var _throw_from := PackedVector2Array()
 var _bar := PackedFloat32Array()
-## Per unit: its aim's share, its bank, how many shots it has fired, when its last shot left (-1
+## Per unit: its aim's share (its attack's, for any type; an aiming type's rig reads it), its bank,
+## how many shots it has fired, when its last shot left (-1
 ## none), its instance state and transform as last drawn (Rig), and the shot it holds until it is
 ## ready (shoot()): when it was fired (-1 none), where to, at which building, with what impact.
 var _aim := PackedFloat32Array()
@@ -420,6 +426,7 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
 		_lean.append(float(LEAN.get(unit, 0.0)))
+		_attack_pitch.append(float(ATTACK_PITCH.get(unit, 0.0)))
 		var weapon := Weapons.of(unit)
 		_burst_for.append((weapon.burst - 1) * weapon.burst_gap + (weapon.burst_gap if weapon.burst > 1 else 0.0))
 		_burst_gap.append(weapon.burst_gap)
@@ -671,8 +678,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
 		var moving := 1.0 if walking else 0.0
 		_go[u] = lerpf(_go[u], moving, ease_go)
-		if _aims[t] == 1:
-			_aim[u] = move_toward(_aim[u], 1.0 if aiming and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
+		if _aims[t] == 1 or _attack_pitch[t] > 0.0:
+			var attacking := state == BattleArmy.ATTACKING and not dying
+			_aim[u] = move_toward(_aim[u], 1.0 if attacking and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
 		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
 		if _hovers[t] == 1 and delta > 0.0:
 			if aiming or _aim[u] > 0.0 or dying:
@@ -693,7 +701,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			placed = placed * _dive(t, minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0))
 		elif now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < FLINCH_SECONDS \
 				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0) \
-				or (_charges[t] == 1 and near and _go[u] > 0.0) \
+				or (_charges[t] == 1 and near and _go[u] > 0.0) or (_attack_pitch[t] > 0.0 and _aim[u] > 0.0) \
 				or (_hovers[t] == 1 and (absf(moving - _go[u]) > GO_STILL or (_lean[t] > 0.0 and _go[u] > GO_STILL))):
 			placed = placed * _body(u, t, now, moving)
 		var basis := placed.basis
@@ -704,7 +712,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		elif _fall[t] == Fall.WALKER:
 			x += Rig.HEAVY_BASE
 		var custom := Color(x, _gait[u] * _hop[t], flash, fade)
-		if _aim[u] > 0.0:
+		if _aims[t] == 1 and _aim[u] > 0.0:
 			custom = Color(_fire_phase(u, t, now) + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
 		_state[u] = custom
 		_drawn_as[u] = Transform3D(basis, origin)
@@ -746,7 +754,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 ## Its last shot's kick (RECOIL: pitched back about its feet, or a hovering or flying one's middle,
 ## and shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
 ## past its rest once; a lift rises and settles), a melee blow's lunge and its wind-up's rock back
-## (LUNGE, WIND_PITCH), a hit's flinch (FLINCH_SECONDS: a figure squashed
+## (LUNGE, WIND_PITCH), an air unit's dive at what it shoots (ATTACK_PITCH), a hit's flinch (FLINCH_SECONDS: a figure squashed
 ## and shoved, a machine shoved and pitched back, an aircraft dropped too), a hovering type's rock
 ## as it sets off and stops and its lean into its flight (ROCK, LEAN), and a charging type's lean as
 ## it runs in on its target (CHARGE_LEAN). The identity when none acts.
@@ -786,6 +794,11 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 					pitch -= FLINCH_PITCH * k
 	if _hovers[t] == 1:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
+	if _attack_pitch[t] > 0.0 and _aim[u] > 0.0:
+		var target := _sim.unit_target(u + 1)
+		if _centres.has(target):
+			var down := atan2(_middle[t] - BattleView.HIT_HEIGHT, maxf(_face_gap(_shown[u], target), 0.01))
+			pitch += minf(down, _attack_pitch[t]) * _aim[u]
 	if _leg[t] > 0.0 and _gait[u] > 0.0:
 		# The planted leg's tilt lifts its foot off the ground: the body comes down by as much.
 		var x := _phase[u]
