@@ -163,6 +163,18 @@ const FLINCH_DROP := 0.06
 ## stops), from how far its moving share lags behind its moving (eased at GO_EASE a second), and its
 ## lean into its flight at full speed (radians, nose down).
 const ROCK := {"jet_trooper": 0.15, "skimmer": 0.12, "hover_tank": 0.12, "gunship": 0.14, "bomber": 0.06}
+## A melee type's (the brawler's, Weapons.Kind.MELEE) blows: it is drawn standing at its target's
+## face, its fist's reach at a punch's full stretch short of it and STAND_INSET into the footprint,
+## stepping in over the last STAND_RAMP of its way to its reach (a view's offset, at most STAND_OFF,
+## eased at STAND_EASE world units a second; the sim's place is untouched); each blow lunges it LUNGE
+## forward and pitches it LUNGE_PITCH as the fist goes out, and its wind-up rocks it back WIND_PITCH.
+const STAND_OFF := 0.7
+const STAND_INSET := 0.2
+const STAND_RAMP := 1.5
+const STAND_EASE := 2.0
+const LUNGE := 0.08
+const LUNGE_PITCH := 0.12
+const WIND_PITCH := 0.06
 const LEAN := {"skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
 const GO_EASE := 4.0
 
@@ -222,6 +234,11 @@ var _box: Array[AABB] = []
 var _hull: Array[PackedVector3Array] = []
 var _hull_dead: Array[PackedVector3Array] = []
 var _charges := PackedByteArray()
+## Per type: whether it strikes in melee, its fist's reach forward at a punch's full stretch, and its
+## reach in the sim (world units).
+var _melee := PackedByteArray()
+var _reach := PackedFloat32Array()
+var _range := PackedFloat32Array()
 ## Per type, its body layer (_body): its shot's kick (RECOIL), its rock and lean (ROCK, LEAN) and the
 ## point its body pitches about (its feet on the ground, or a hovering or flying one's middle).
 var _recoil := PackedVector4Array()
@@ -259,6 +276,9 @@ var _held_at := PackedFloat32Array()
 ## began its dive (-1 none).
 var _go := PackedFloat32Array()
 var _dive_at := PackedFloat32Array()
+## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
+## and z).
+var _offset := PackedVector2Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -335,6 +355,11 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_hull_dead.append(_extremes(meshes.body, Color(0, 0, 0, 1)) if fall == Fall.FIGURE or fall == Fall.WALKER \
 			else _hull[_hull.size() - 1])
 		_charges.append(1 if _weapons[_weapons.size() - 1].kind == Weapons.Kind.CHARGE else 0)
+		var melee := _weapons[_weapons.size() - 1].kind == Weapons.Kind.MELEE and muzzle != null
+		_melee.append(1 if melee else 0)
+		_reach.append(Rig.posed(muzzle.position, muzzle.rig, muzzle.rig2,
+			Color(Rig.PUNCH_HOLD, -1.0, 0.0, 0.0)).z if melee else 0.0)
+		_range.append(int(catalog.unit_level_stats(unit, level).get("range_units", 0)) / 1000.0)
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
@@ -347,7 +372,7 @@ func aim_point(id: int) -> Vector3:
 	var u := id - 1
 	if u < 0 or u >= _count:
 		return Vector3.ZERO
-	var at := _cur[u]
+	var at := _cur[u] + _offset[u]
 	return Vector3(at.x, _middle[_type[u]], at.y)
 
 
@@ -357,7 +382,7 @@ func rest_point(id: int) -> Vector3:
 	var u := id - 1
 	if u < 0 or u >= _count:
 		return Vector3.ZERO
-	var at := _cur[u]
+	var at := _cur[u] + _offset[u]
 	return Vector3(at.x, _middle[_type[u]] - _altitude[_type[u]], at.y)
 
 
@@ -452,6 +477,7 @@ func after_step() -> void:
 		_blow[u] = 0
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
+		_offset[u] = Vector2.ZERO
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -547,6 +573,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			else:
 				at = _throw_from[u].lerp(_cur[u], k)
 				lift = THROW_HEIGHT * 4.0 * k * (1.0 - k)
+		if _melee[t] == 1:
+			_offset[u] = _offset[u].move_toward(_stand_off(u, t, at, dying), STAND_EASE * delta)
+			at += _offset[u]
 		var moved := at.distance_to(_shown[u])
 		_shown[u] = at
 		var state := _sim.unit_state(id)
@@ -629,7 +658,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 ## transform in its model's space, under its fall, that moves every part and the outline together.
 ## Its last shot's kick (RECOIL: pitched back about its feet, or a hovering or flying one's middle,
 ## and shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
-## past its rest once; a lift rises and settles), a hit's flinch (FLINCH_SECONDS: a figure squashed
+## past its rest once; a lift rises and settles), a melee blow's lunge and its wind-up's rock back
+## (LUNGE, WIND_PITCH), a hit's flinch (FLINCH_SECONDS: a figure squashed
 ## and shoved, a machine shoved and pitched back, an aircraft dropped too), a hovering type's rock
 ## as it sets off and stops and its lean into its flight (ROCK, LEAN), and a charging type's lean as
 ## it runs in on its target (CHARGE_LEAN). The identity when none acts.
@@ -670,6 +700,12 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 					pitch -= FLINCH_PITCH * k
 	if _hovers[t] == 1:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
+	if _melee[t] == 1 and _aim[u] > 0.0 and _fired_at[u] >= 0.0:
+		var since := now - _fired_at[u]
+		var strike := smoothstep(0.0, Rig.PUNCH_OUT, since) * (1.0 - smoothstep(Rig.PUNCH_HOLD, Rig.PUNCH_BACK, since))
+		var wind := clampf((_fire_phase(u, t, now) - Rig.STRIKE_SECONDS) / Rig.WIND_SHARE, 0.0, 1.0)
+		shove += LUNGE * strike * _aim[u]
+		pitch += (LUNGE_PITCH * strike - WIND_PITCH * wind) * _aim[u]
 	if _charges[t] == 1:
 		var target := _sim.unit_target(u + 1)
 		if _centres.has(target):
@@ -803,6 +839,25 @@ func _muzzle_at(u: int, basis: Basis, origin: Vector3) -> Vector3:
 	return origin + basis * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u])
 
 
+## Where melee unit `u` of type `t`, at the ground point `at`, is drawn standing off it (its offset):
+## towards its target's face, as far as its fist's reach at a punch's full stretch leaves short of it
+## and STAND_INSET in, at most STAND_OFF, stepped in over the last STAND_RAMP of its way to its reach;
+## none while it is `dying` or has no building as its target.
+func _stand_off(u: int, t: int, at: Vector2, dying: bool) -> Vector2:
+	var target := _sim.unit_target(u + 1)
+	if dying or not _centres.has(target):
+		return Vector2.ZERO
+	var gap := _face_gap(at, target)
+	if gap <= 0.0:
+		return Vector2.ZERO
+	var centre := _centres[target]
+	var half: float = _sizes.get(target, 1) * 0.5
+	var face := at.clamp(centre - Vector2(half, half), centre + Vector2(half, half))
+	var want := clampf(gap + STAND_INSET - _reach[t], 0.0, STAND_OFF) \
+		* clampf(1.0 - (gap - _range[t]) / STAND_RAMP, 0.0, 1.0)
+	return (face - at) / gap * want
+
+
 ## How far the ground point `at` is from building `building`'s footprint (world units, 0 inside it).
 func _face_gap(at: Vector2, building: int) -> float:
 	var centre := _centres[building]
@@ -837,6 +892,7 @@ func _resize(capacity: int) -> void:
 	_held_at.resize(capacity)
 	_go.resize(capacity)
 	_dive_at.resize(capacity)
+	_offset.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)

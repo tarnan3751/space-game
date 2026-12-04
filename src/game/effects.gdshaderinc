@@ -336,7 +336,15 @@ const float RIG_WIND_SHARE = 0.49;
 const float RIG_KICK_AIM = 0.12;
 const float RIG_KICK_SLIDE = 0.35;
 const float RIG_KICK_PAIR = 0.3;
-const float RIG_PUNCH_SECONDS = 0.6;
+// A punch (seconds from its blow): out to its full reach by RIG_PUNCH_OUT, held to RIG_PUNCH_HOLD,
+// back by RIG_PUNCH_BACK; the side whose turn it is starts cocked, and over the wind-up the other
+// side cocks for the next blow: pulled back RIG_COCK_SWING at the shoulder, RIG_COCK_BEND more at
+// the elbow.
+const float RIG_PUNCH_OUT = 0.06;
+const float RIG_PUNCH_HOLD = 0.125;
+const float RIG_PUNCH_BACK = 0.33;
+const float RIG_COCK_SWING = 0.44;
+const float RIG_COCK_BEND = 0.52;
 const float RIG_THRUST_FLUTTER = 0.2;
 const float RIG_THRUST_RATE = 9.0;
 const float RIG_THRUST_IDLE = 0.35;
@@ -368,8 +376,13 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	float s = sin(PI * state.x);
 	float aim = max(-state.y, 0.0);
 	float odd = state.x >= 2.0 ? 1.0 : 0.0;
-	float shot = min(state.x - 2.0 * odd, RIG_STRIKE_SECONDS);
-	float punch = aim * sin(PI * min(shot / RIG_PUNCH_SECONDS, 1.0));
+	float fire = state.x - 2.0 * odd;
+	float shot = min(fire, RIG_STRIKE_SECONDS);
+	float wind = clamp((fire - RIG_STRIKE_SECONDS) / RIG_WIND_SHARE, 0.0, 1.0);
+	float strike = smoothstep(0.0, RIG_PUNCH_OUT, shot);
+	float punch = aim * strike * (1.0 - smoothstep(RIG_PUNCH_HOLD, RIG_PUNCH_BACK, shot));
+	float cock_left = aim * mix(1.0 - strike, wind, odd);
+	float cock_right = aim * mix(wind, 1.0 - strike, odd);
 	float flying = state.y >= 0.0 && state.x >= RIG_BANK_BASE - 1.0 ? 1.0 : 0.0;
 	float battle = state.y < 0.0 ? 1.0 : flying;
 	float die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
@@ -390,17 +403,20 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * rig_kick(aim, shot, RIG_KICK_AIM)) * live - RIG_DIE_AIM * die;
 	}
 	if (channel == RIG_SHOULDER_L) {
-		return (RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd)) * live - RIG_DIE_SHOULDER_L * die;
+		return (RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd) + RIG_COCK_SWING * cock_left) * live
+			- RIG_DIE_SHOULDER_L * die;
 	}
 	if (channel == RIG_SHOULDER_R) {
-		return (-RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * odd) * live - RIG_DIE_SHOULDER_R * die;
+		return (-RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * odd + RIG_COCK_SWING * cock_right) * live
+			- RIG_DIE_SHOULDER_R * die;
 	}
 	if (channel == RIG_ELBOW_L) {
-		return (-RIG_ELBOW_BEND * walk * max(-s, 0.0) + RIG_PUNCH_REACH * punch * (1.0 - odd)) * live
-			+ RIG_DIE_ELBOW * die;
+		return (-RIG_ELBOW_BEND * walk * max(-s, 0.0) + RIG_PUNCH_REACH * punch * (1.0 - odd) - RIG_COCK_BEND * cock_left)
+			* live + RIG_DIE_ELBOW * die;
 	}
 	if (channel == RIG_ELBOW_R) {
-		return (-RIG_ELBOW_BEND * walk * max(s, 0.0) + RIG_PUNCH_REACH * punch * odd) * live + RIG_DIE_ELBOW * die;
+		return (-RIG_ELBOW_BEND * walk * max(s, 0.0) + RIG_PUNCH_REACH * punch * odd - RIG_COCK_BEND * cock_right) * live
+			+ RIG_DIE_ELBOW * die;
 	}
 	if (channel == RIG_WHEEL) {
 		return PI * state.x;

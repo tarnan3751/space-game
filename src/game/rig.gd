@@ -25,8 +25,10 @@ extends RefCounted
 ## The channel table. Each row is the same in effects.gdshaderinc (rig_amount and its callers);
 ## change both together. walk = max(y, 0), s = sin(PI x), aim = max(-y, 0), p = 1 for x >= 2
 ## else 0, f = x - 2 p, shot = min(f, STRIKE_SECONDS) (seconds since the shot), wind = clamp((f -
-## STRIKE_SECONDS) / WIND_SHARE, 0, 1), kick(span) = aim (1 - smoothstep(0, span, shot)), punch = aim
-## sin(PI min(shot / PUNCH_SECONDS, 1)), on the side whose turn it is (left on p 0, right on p 1),
+## STRIKE_SECONDS) / WIND_SHARE, 0, 1), kick(span) = aim (1 - smoothstep(0, span, shot)), strike =
+## smoothstep(0, PUNCH_OUT, shot), punch = aim strike (1 - smoothstep(PUNCH_HOLD, PUNCH_BACK, shot)) on
+## the side whose turn it is (left on p 0, right on p 1), cock = aim (1 - strike) on that side (it starts
+## cocked) and aim wind on the other (it winds up for the next blow),
 ## flying = 1 when x >= BANK_BASE - 1 and y >= 0 (a hovering model in battle) else 0, and
 ## battle = 1 when y < 0 or flying, else 0.
 ## Most channels turn about an axis through the pivot; SLIDE moves by the stamp's vector and
@@ -40,12 +42,15 @@ extends RefCounted
 ##   4   KNEE_R         X      KNEE_BEND walk max(s, 0) + DIE_KNEE die
 ##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick(KICK_AIM)) live - DIE_AIM die: the arms
 ##                             and the gun raised to aim, kicked up by each shot, flung up dying
-##   6   SHOULDER_L     X      (ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left))
-##                             live - DIE_SHOULDER_L die
-##   7   SHOULDER_R     X      (-ARM_SWING walk s - PUNCH_SWING punch(right)) live - DIE_SHOULDER_R die
-##   8   ELBOW_L        X      (-ELBOW_BEND walk max(-s, 0) + PUNCH_REACH punch(left)) live + DIE_ELBOW
-##                             die: bent further as the arm swings forward, straightened by a punch
-##   9   ELBOW_R        X      (-ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right)) live + DIE_ELBOW die
+##   6   SHOULDER_L     X      (ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left)
+##                             + COCK_SWING cock(left)) live - DIE_SHOULDER_L die
+##   7   SHOULDER_R     X      (-ARM_SWING walk s - PUNCH_SWING punch(right) + COCK_SWING cock(right))
+##                             live - DIE_SHOULDER_R die
+##   8   ELBOW_L        X      (-ELBOW_BEND walk max(-s, 0) + PUNCH_REACH punch(left) - COCK_BEND
+##                             cock(left)) live + DIE_ELBOW die: bent further as the arm swings forward,
+##                             straightened by a punch, bent further cocked
+##   9   ELBOW_R        X      (-ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right) - COCK_BEND
+##                             cock(right)) live + DIE_ELBOW die
 ##   10  WHEEL          X      PI x: a turn every cycle, so the phase's wrap at 2 never jumps
 ##   12  BANK           Z      (x - BANK_BASE) flying (a hovering model's roll into a turn)
 ##   13  SLIDE          move   the stamp's vector times kick(KICK_SLIDE): a barrel's recoil
@@ -124,7 +129,14 @@ const WIND_SECONDS := 0.25
 const KICK_AIM := 0.12
 const KICK_SLIDE := 0.35
 const KICK_PAIR := 0.3
-const PUNCH_SECONDS := 0.6
+## A punch (seconds from its blow): out to its full reach by PUNCH_OUT, held to PUNCH_HOLD, back by
+## PUNCH_BACK, fast out and slower back; the cock, the arm pulled back COCK_SWING at the shoulder and
+## COCK_BEND more at the elbow.
+const PUNCH_OUT := 0.06
+const PUNCH_HOLD := 0.125
+const PUNCH_BACK := 0.33
+const COCK_SWING := 0.44
+const COCK_BEND := 0.52
 ## THRUST: the flicker's reach and rate (a second), and how much shorter a flame is at full aim.
 const THRUST_FLUTTER := 0.2
 const THRUST_RATE := 9.0
@@ -161,8 +173,13 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 	var s := sin(PI * state.r)
 	var aim := maxf(-state.g, 0.0)
 	var odd := 1.0 if state.r >= 2.0 else 0.0
-	var shot := minf(state.r - 2.0 * odd, STRIKE_SECONDS)
-	var punch := aim * sin(PI * minf(shot / PUNCH_SECONDS, 1.0))
+	var fire := state.r - 2.0 * odd
+	var shot := minf(fire, STRIKE_SECONDS)
+	var wind := clampf((fire - STRIKE_SECONDS) / WIND_SHARE, 0.0, 1.0)
+	var strike := smoothstep(0.0, PUNCH_OUT, shot)
+	var punch := aim * strike * (1.0 - smoothstep(PUNCH_HOLD, PUNCH_BACK, shot))
+	var cock_left := aim * lerpf(1.0 - strike, wind, odd)
+	var cock_right := aim * lerpf(wind, 1.0 - strike, odd)
 	var flying := 1.0 if state.g >= 0.0 and state.r >= BANK_BASE - 1.0 else 0.0
 	var battle := 1.0 if state.g < 0.0 else flying
 	var die := smoothstep(0.0, DIE_SPAN, state.a)
@@ -179,13 +196,17 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		AIM:
 			return -(AIM_RAISE * aim + RECOIL_KICK * _kick(aim, shot, KICK_AIM)) * live - DIE_AIM * die
 		SHOULDER_L:
-			return (ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd)) * live - DIE_SHOULDER_L * die
+			return (ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd) + COCK_SWING * cock_left) * live \
+				- DIE_SHOULDER_L * die
 		SHOULDER_R:
-			return (-ARM_SWING * walk * s - PUNCH_SWING * punch * odd) * live - DIE_SHOULDER_R * die
+			return (-ARM_SWING * walk * s - PUNCH_SWING * punch * odd + COCK_SWING * cock_right) * live \
+				- DIE_SHOULDER_R * die
 		ELBOW_L:
-			return (-ELBOW_BEND * walk * maxf(-s, 0.0) + PUNCH_REACH * punch * (1.0 - odd)) * live + DIE_ELBOW * die
+			return (-ELBOW_BEND * walk * maxf(-s, 0.0) + PUNCH_REACH * punch * (1.0 - odd) - COCK_BEND * cock_left) \
+				* live + DIE_ELBOW * die
 		ELBOW_R:
-			return (-ELBOW_BEND * walk * maxf(s, 0.0) + PUNCH_REACH * punch * odd) * live + DIE_ELBOW * die
+			return (-ELBOW_BEND * walk * maxf(s, 0.0) + PUNCH_REACH * punch * odd - COCK_BEND * cock_right) * live \
+				+ DIE_ELBOW * die
 		WHEEL:
 			return PI * state.r
 		BANK:
