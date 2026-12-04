@@ -54,18 +54,38 @@ extends Node3D
 ## battle over the Cost ceilings (docs/reference/art-style.md), since every instance of a
 ## MultiMesh is drawn wherever the camera looks.
 
-## How long a death lasts: a figure's, and a machine's or an aircraft's (A3's effects read
-## death_seconds()).
-const FIGURE_DEATH := 0.45
+## How long a death lasts, until the body is gone: a figure's, and a machine's or an aircraft's
+## (BattleView's effects read death_seconds()).
+const FIGURE_DEATH := 0.75
 const MACHINE_DEATH := 0.6
-## The shares of a death the fall takes and the shrink at its end take.
-const FALL_SHARE := 0.6
-const SHRINK_SHARE := 0.15
-## A figure's topple backwards (80 degrees), a walker's pitch forward (30), a ground machine's roll
-## over its side (110 for the light dune runner, 35 for the rest), and an aircraft's spin (turns),
-## nose-down pitch (25) and roll (30) on its way down.
+## The share of a death the fall takes (an aircraft's is the whole of it: it is gone as it hits the
+## ground, under its crash's blast); the body lies where it fell for the rest, and is gone at its end.
+const FALL_SHARE := 0.45
+## A figure's topple (80 degrees, backwards along the screen's width: _fall_way) as it is knocked
+## back KNOCK_BACK, and its bounce as it
+## lands (BOUNCE high, over BOUNCE_SHARE of the death); a walker's drop where it stands, pitched
+## forward (12 degrees) and rolled to one side (6) as its legs fold, squashed LAND_SQUASH as it lands
+## (over BOUNCE_SHARE); a ground machine's roll over its side (110 for the light dune runner, 35 for
+## the rest), a hovering one's drop first, over HOVER_FAIL of its fall, as its hover fails; and an
+## aircraft's spin (turns), nose-down pitch (25) and roll (30) on its way down.
 const TOPPLE := 1.3963
-const KNEEL_PITCH := 0.5236
+const KNOCK_BACK := 0.16
+const BOUNCE := 0.05
+const BOUNCE_SHARE := 0.12
+const WALKER_PITCH := 0.2094
+const WALKER_ROLL := 0.1047
+const LAND_SQUASH := 0.1
+const HOVER_FAIL := 0.35
+## A charging unit's (the breacher's, Weapons.Kind.CHARGE) run-in, its lean forward as it closes on
+## its target (CHARGE_LEAN at the face, from CHARGE_RUN_IN world units out), and its dive onto it on
+## its blow: CHARGE_DIVE seconds, pitching CHARGE_PITCH (70 degrees) as it leaps CHARGE_REACH forward
+## and CHARGE_HOP up, its body gone at its end, under its blast (BattleView holds the blast as long).
+const CHARGE_LEAN := 0.35
+const CHARGE_RUN_IN := 1.5
+const CHARGE_DIVE := 0.12
+const CHARGE_PITCH := 1.2217
+const CHARGE_REACH := 0.3
+const CHARGE_HOP := 0.12
 ## How far over the ground a fallen model's lowest extreme point is kept (its extreme points are a
 ## few vertices, so a vertex between them may lie a little lower).
 const GROUND_MARGIN := 0.03
@@ -149,8 +169,10 @@ const GO_EASE := 4.0
 var audio: Audio
 var _sim: BattleSim
 var _grid: Vector2i
-## Each building's centre on the ground (world x and z), for a unit facing its target.
+## Each building's centre on the ground (world x and z), for a unit facing its target, and its
+## footprint's size in cells, for how far a unit stands from its face.
 var _centres: Dictionary[int, Vector2] = {}
+var _sizes: Dictionary[int, int] = {}
 
 ## Per unit type in the battle (its index in the sim's list of types): the MultiMeshes, the
 ## buffer they share, how many are drawn this frame, the gait's share while it walks, a step's
@@ -189,13 +211,16 @@ var _air := PackedByteArray()
 var _air_count := 0
 ## Per type: how it dies (Fall), how long that takes, how far a machine rolls, its model's bounds
 ## (the lowest point, over which an aircraft and a hovering machine come down) and its extreme
-## points (_extremes), which a falling model is kept above the ground by.
+## points (_extremes) as built and posed dead (the death's pose at its end, Rig), which a falling
+## model is kept above the ground by; whether it charges (the breacher).
 enum Fall { FIGURE, WALKER, MACHINE, AIRCRAFT }
 var _fall := PackedInt32Array()
 var _death_seconds := PackedFloat32Array()
 var _roll := PackedFloat32Array()
 var _box: Array[AABB] = []
 var _hull: Array[PackedVector3Array] = []
+var _hull_dead: Array[PackedVector3Array] = []
+var _charges := PackedByteArray()
 ## Per type, its body layer (_body): its shot's kick (RECOIL), its rock and lean (ROCK, LEAN) and the
 ## point its body pitches about (its feet on the ground, or a hovering or flying one's middle).
 var _recoil := PackedVector4Array()
@@ -229,8 +254,10 @@ var _fired_at := PackedFloat32Array()
 var _state := PackedColorArray()
 var _drawn_as: Array[Transform3D] = []
 var _held_at := PackedFloat32Array()
-## Per unit: its moving share for its body's rock and lean, eased at GO_EASE.
+## Per unit: its moving share for its body's rock and lean, eased at GO_EASE; when a charging unit
+## began its dive (-1 none).
 var _go := PackedFloat32Array()
+var _dive_at := PackedFloat32Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -240,12 +267,13 @@ var _held_impact := PackedFloat32Array()
 
 ## Call once, before adding to the tree: a MultiMesh pair for each type of `army` (unit: count),
 ## in the tier of its level in `levels`, for the battle `sim` on a field of `grid`; `centres` are
-## the buildings' centres. `area` bounds every instance.
+## the buildings' centres and `sizes` their footprints' sizes. `area` bounds every instance.
 func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionary, grid: Vector2i,
-		centres: Dictionary[int, Vector2], area: AABB) -> void:
+		centres: Dictionary[int, Vector2], sizes: Dictionary[int, int], area: AABB) -> void:
 	_sim = sim
 	_grid = grid
 	_centres = centres
+	_sizes = sizes
 	var names := PackedStringArray()
 	for unit: String in army:
 		if catalog.has_unit(unit) and int(army[unit]) > 0:
@@ -302,6 +330,10 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_roll.append(float(DEATH_ROLL.get(unit, DEATH_ROLL_DEFAULT)))
 		_box.append(box)
 		_hull.append(_extremes(meshes.body))
+		# Only a walking type's legs fold dying, so only its lowest point moves.
+		_hull_dead.append(_extremes(meshes.body, Color(0, 0, 0, 1)) if fall == Fall.FIGURE or fall == Fall.WALKER \
+			else _hull[_hull.size() - 1])
+		_charges.append(1 if _weapons[_weapons.size() - 1].kind == Weapons.Kind.CHARGE else 0)
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
@@ -418,6 +450,7 @@ func after_step() -> void:
 		_held_at[u] = -1.0
 		_blow[u] = 0
 		_go[u] = 0.0
+		_dive_at[u] = -1.0
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -430,11 +463,34 @@ func hit(id: int, now: float) -> void:
 		_flash_at[id - 1] = now
 
 
-## How long unit `id`'s death lasts, in seconds (its class's: FIGURE_DEATH or MACHINE_DEATH).
+## How long unit `id`'s death lasts, in seconds, until its body is gone (its class's: FIGURE_DEATH
+## or MACHINE_DEATH; a charging unit's its dive, CHARGE_DIVE).
 func death_seconds(id: int) -> float:
 	if id < 1 or id > _count:
 		return MACHINE_DEATH
+	if _dive_at[id - 1] >= 0.0:
+		return CHARGE_DIVE
 	return _death_seconds[_type[id - 1]]
+
+
+## Unit `id` (a charging type) set off its charge at `now`: it dives onto its target over
+## CHARGE_DIVE, and is gone at its end (its death, which the sim brings on the same tick).
+func charge(id: int, now: float) -> void:
+	if id >= 1 and id <= _count:
+		_dive_at[id - 1] = now
+
+
+## Whether unit `id` is diving onto its target (charge()).
+func charging(id: int) -> bool:
+	return id >= 1 and id <= _count and _dive_at[id - 1] >= 0.0
+
+
+## Unit `id`'s body's middle as last drawn (its model's middle through its drawn transform, its fall
+## and its flight in it): where an effect that covers the body goes.
+func body_point(id: int) -> Vector3:
+	if id < 1 or id > _count:
+		return Vector3.ZERO
+	return _drawn_as[id - 1] * _box[_type[id - 1]].get_center()
 
 
 ## Unit `id` died: it falls and fades from `now`.
@@ -477,7 +533,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 	for u: int in _count:
 		var t := _type[u]
 		var dying := _death_at[u] >= 0.0
-		var fade := clampf((now - _death_at[u]) / _death_seconds[t], 0.0, 1.0) if dying else 0.0
+		var fade := clampf((now - _death_at[u]) / death_seconds(u + 1), 0.0, 1.0) if dying else 0.0
 		if fade >= 1.0:
 			continue
 		var id := u + 1
@@ -574,8 +630,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 ## Its last shot's kick (RECOIL: pitched back about its feet, or a hovering or flying one's middle,
 ## and shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
 ## past its rest once; a lift rises and settles), a hit's flinch (FLINCH_SECONDS: a figure squashed
-## and shoved, a machine shoved and pitched back, an aircraft dropped too), and a hovering type's rock
-## as it sets off and stops and its lean into its flight (ROCK, LEAN). The identity when none acts.
+## and shoved, a machine shoved and pitched back, an aircraft dropped too), a hovering type's rock
+## as it sets off and stops and its lean into its flight (ROCK, LEAN), and a charging type's lean as
+## it runs in on its target (CHARGE_LEAN). The identity when none acts.
 func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	var pitch := 0.0
 	var shove := 0.0
@@ -613,6 +670,10 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 					pitch -= FLINCH_PITCH * k
 	if _hovers[t] == 1:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
+	if _charges[t] == 1:
+		var target := _sim.unit_target(u + 1)
+		if _centres.has(target):
+			pitch += CHARGE_LEAN * _go[u] * clampf(1.0 - _face_gap(_shown[u], target) / CHARGE_RUN_IN, 0.0, 1.0)
 	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0:
 		return Transform3D.IDENTITY
 	var basis := Basis(Vector3.RIGHT, pitch)
@@ -631,42 +692,82 @@ func drawn() -> int:
 
 
 ## Unit `u` of type `t` `fade` of the way through its death, in its model's space: fallen as its
-## class falls (Fall), shrunk away at the end, a hovering or flying one brought down to the ground
-## (from its flight's lift, _altitude, too), and lifted so the lowest of its extreme points (_hull)
-## is never below the ground.
+## class falls (Fall) over FALL_SHARE of it (an aircraft over all of it), faster as it goes, a
+## hovering or flying one brought down to the ground (from its flight's lift, _altitude, too), and
+## lifted so the lowest of its extreme points is never below the ground: those as built and those
+## posed dead, in the share the rig has posed it dead (Rig.DIE_SPAN). A charging unit dives (_dive).
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
-	var fall := minf(fade / FALL_SHARE, 1.0)
-	fall *= fall
-	var size := maxf(1.0 - smoothstep(1.0 - SHRINK_SHARE, 1.0, fade), 0.01)
+	if _dive_at[u] >= 0.0:
+		return _dive(t, fade)
+	var share := 1.0 if _fall[t] == Fall.AIRCRAFT else FALL_SHARE
+	var lin := minf(fade / share, 1.0)
+	var fall := lin * lin
+	var landed := clampf((fade - share) / BOUNCE_SHARE, 0.0, 1.0) if fade > share else 0.0
 	var box := _box[t]
 	var pivot := Vector3.ZERO
 	var turn := Basis.IDENTITY
+	var shift := Vector3.ZERO
 	var drop := 0.0
+	var side := 1.0 if u % 2 == 0 else -1.0
 	match _fall[t]:
 		Fall.FIGURE:
-			turn = Basis(Vector3.RIGHT, -TOPPLE * fall)
+			var away := _fall_way(u, t)
+			turn = Basis(Vector3(away.z, 0.0, -away.x), TOPPLE * fall)
+			shift = away * KNOCK_BACK * lin
 		Fall.WALKER:
-			pivot = Vector3(0.0, 0.0, box.end.z)
-			turn = Basis(Vector3.RIGHT, KNEEL_PITCH * fall)
+			turn = Basis(Vector3.RIGHT, WALKER_PITCH * fall) * Basis(Vector3.BACK, side * WALKER_ROLL * fall)
 			drop = box.size.y * fall
+			if landed > 0.0:
+				turn = turn * Basis.from_scale(Vector3(1.0, 1.0 - LAND_SQUASH * sin(PI * landed), 1.0))
 		Fall.MACHINE:
-			var side := 1.0 if u % 2 == 0 else -1.0
-			pivot = Vector3(side * box.end.x, 0.0, 0.0)
-			turn = Basis(Vector3.BACK, -side * _roll[t] * fall)
+			var roll := fall
 			drop = box.position.y * fall
+			if _hovers[t] == 1:
+				drop = box.position.y * smoothstep(0.0, HOVER_FAIL, lin)
+				roll = clampf((lin - HOVER_FAIL) / (1.0 - HOVER_FAIL), 0.0, 1.0)
+				roll *= roll
+			pivot = Vector3(side * box.end.x, 0.0, 0.0)
+			turn = Basis(Vector3.BACK, -side * _roll[t] * roll)
 		Fall.AIRCRAFT:
 			pivot = box.get_center()
 			turn = Basis(Vector3.UP, TAU * SPIRAL_TURNS * fall) * Basis(Vector3.RIGHT, DIVE_PITCH * fall) \
 				* Basis(Vector3.BACK, DIVE_ROLL * fall)
 			drop = box.end.y * fall
-	var fallen := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * size), Vector3.ZERO) \
-		* Transform3D(turn, pivot - turn * pivot)
-	var lowest := INF
-	for point: Vector3 in _hull[t]:
-		lowest = minf(lowest, (fallen * point).y)
+	var fallen := Transform3D(turn, pivot - turn * pivot + shift)
+	var dead := smoothstep(0.0, Rig.DIE_SPAN, fade)
+	var lowest := lerpf(_lowest(fallen, _hull[t]), _lowest(fallen, _hull_dead[t]), dead)
 	var altitude := _altitude[t]
 	fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
+	if _fall[t] == Fall.FIGURE:
+		fallen.origin.y += BOUNCE * sin(PI * landed)
 	return fallen
+
+
+## The way figure `u` of type `t` falls, in its model's space: along the screen's width (the
+## battle camera's fixed yaw, IsoCamera.YAW_DEG), so it lies across the screen and reads as fallen,
+## on the side behind it rather than before it.
+func _fall_way(u: int, t: int) -> Vector3:
+	var across := Basis(Vector3.UP, deg_to_rad(IsoCamera.YAW_DEG)) * Vector3.RIGHT
+	var facing := Basis(Vector3.UP, _yaw[u] + _aim_yaw[t] * _aim[u])
+	var away := facing.inverse() * across
+	return -away if away.z > 0.0 else away
+
+
+## A charging unit of type `t` `k` of the way through its dive (CHARGE_DIVE): pitched forward about
+## its feet onto its target, leaping forward and up on an arc.
+func _dive(t: int, k: float) -> Transform3D:
+	var turn := Basis(Vector3.RIGHT, CHARGE_PITCH * smoothstep(0.0, 1.0, k))
+	var dived := Transform3D(turn, Vector3(0.0, CHARGE_HOP * sin(PI * k), CHARGE_REACH * k))
+	dived.origin.y += maxf(0.0, GROUND_MARGIN - _lowest(dived, _hull[t]))
+	return dived
+
+
+## The lowest of `points` (a model's extreme points) moved by `by`.
+static func _lowest(by: Transform3D, points: PackedVector3Array) -> float:
+	var lowest := INF
+	for point: Vector3 in points:
+		lowest = minf(lowest, (by * point).y)
+	return lowest
 
 
 ## The socket unit `u`'s last counted shot leaves (`_shots` is stepped before it is read): its
@@ -686,6 +787,13 @@ func _muzzle_at(u: int, basis: Basis, origin: Vector3) -> Vector3:
 	if socket == null:
 		return Vector3(origin.x, _middle[_type[u]], origin.z)
 	return origin + basis * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u])
+
+
+## How far the ground point `at` is from building `building`'s footprint (world units, 0 inside it).
+func _face_gap(at: Vector2, building: int) -> float:
+	var centre := _centres[building]
+	var half: float = _sizes.get(building, 1) * 0.5
+	return at.distance_to(at.clamp(centre - Vector2(half, half), centre + Vector2(half, half)))
 
 
 ## The ground point (world x and z) of a field point.
@@ -714,6 +822,7 @@ func _resize(capacity: int) -> void:
 	_state.resize(capacity)
 	_held_at.resize(capacity)
 	_go.resize(capacity)
+	_dive_at.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)
@@ -744,9 +853,20 @@ static func _muzzle_yaw(muzzle: LowPolyMesh.Socket) -> float:
 
 
 ## The vertices of a mesh furthest along each of the 26 directions to a cube's faces, edges and
-## corners: whichever way the model is turned, its lowest vertex is one of these or close to it.
-static func _extremes(mesh: Mesh) -> PackedVector3Array:
-	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+## corners, posed by the rig for the instance state `state` (Rig.posed; as built at a zero state):
+## whichever way the model is turned, its lowest vertex is one of these or close to it.
+static func _extremes(mesh: Mesh, state: Color = Color(0, 0, 0, 0)) -> PackedVector3Array:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if state != Color(0, 0, 0, 0) and arrays[Mesh.ARRAY_CUSTOM1] != null:
+		var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+		var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
+		vertices = vertices.duplicate()
+		for i: int in vertices.size():
+			var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
+			var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
+			if rig.w != 0.0 or rig2.w != 0.0:
+				vertices[i] = Rig.posed(vertices[i], rig, rig2, state)
 	var points := PackedVector3Array()
 	for x: int in range(-1, 2):
 		for y: int in range(-1, 2):

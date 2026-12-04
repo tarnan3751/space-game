@@ -131,10 +131,13 @@ const LOB_TURN := 1.5
 ## longest a shot is held (seconds of battle).
 const AIM_READY := 0.12
 const AIM_HOLD := 0.4
-## A wreck's fireball, its share of the way through the death (as the hull starts to shrink away,
-## so the blast covers it going), the chunks it throws, the type whose wreck is a big blast, and how
-## long its smoke column rises; the socket a death's effects follow.
-const WRECK_BLAST := 0.85
+## A wreck's fireball (WRECK_SIZE times the death's size, on the body, BattleUnits.body_point; a big
+## blast for WRECK_BIG, a medium one for the rest) goes off WRECK_COVER of its blast's life
+## (BattleEffects.BLAST_SECONDS) before the death's end, when the body is gone (MACHINE_DEATH), so the
+## fireball is near its widest as the body goes under it; the chunks it throws and how long its
+## smoke column rises; the socket a death's effects follow.
+const WRECK_COVER := 0.34
+const WRECK_SIZE := 1.6
 const WRECK_CHUNKS := 4
 const WRECK_BIG := "titan"
 const WRECK_SMOKE_SECONDS := 1.5
@@ -144,6 +147,12 @@ const DEATH_SOCKET := "muzzle"
 const PUNCH_DELAY := 0.06
 const PUNCH_RING := 1.5
 const PUNCH_FLASH := 0.3
+## A figure's exit (a death with nothing of its own, Weapons.Death.NONE): a cloud of dust POOF_PUFFS
+## puffs POOF_SIZE across over where its body lies, POOF_SHARE of the way through its death, so the
+## body is gone under it at its end.
+const POOF_SHARE := 0.8
+const POOF_PUFFS := 3
+const POOF_SIZE := 0.22
 ## The effects' tints and sizes: the laser turret's shots and the ranger's (the rig scenario tells
 ## them apart by these), the impact a defence's shot makes on a unit at least, a mine's blast, a
 ## gravity well's pull, a fall's dust.
@@ -462,7 +471,7 @@ func setup(battle_catalog: Catalog, setup_data: Dictionary, iso_camera: IsoCamer
 	_heal_at.resize(army_size)
 	units = BattleUnits.new()
 	units.audio = audio
-	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centres, area)
+	units.setup(sim, catalog, attacker.get("army", {}), attacker.get("unit_levels", {}), grid, _centres, _sizes, area)
 	add_child(units)
 
 	input = WorldInput.new()
@@ -949,9 +958,11 @@ func _unit_hit(unit: int, building: int, x: int, y: int) -> void:
 			_blows[unit] = building
 			_blow_at[unit] = _clock + PUNCH_DELAY
 		Weapons.Kind.CHARGE:
+			# The unit dived onto it as it closed in (BattleUnits.charge); its body is gone under this.
 			var size := maxf(weapon.impact_size, splash)
 			var side := near + (from - near).normalized() * BattleEffects.stand_off(weapon, size)
 			var at := Vector3(side.x, 0.3, side.y)
+			units.charge(unit, _clock)
 			effects.land(weapon, at, size, _clock)
 			effects.debris(at, 4, 0.5, 0.1, _clock, MaterialKit.WALL, MaterialKit.HULL_DARK)
 			_on_arrived(building, 0, true)
@@ -985,12 +996,13 @@ func _land_blows() -> void:
 
 ## Unit `unit` died: by its weapon record's death, past the body's own fall (BattleUnits, over
 ## its death_seconds): a wreck's fireball as it rolls, smoke and a scorch left; a crash's smoke
-## trailing from it as it spirals down (_trail_crashes) and its blast where it comes to rest; a
-## small blast at the end; a figure nothing more.
+## trailing from it as it spirals down (_trail_crashes) and its blast as it hits the ground; a
+## small blast as it hits the ground; a figure a cloud of dust over where it lies (but a charging
+## unit, gone under its own blast).
 func _death(unit: int) -> void:
 	var weapon := Weapons.of(sim.unit_type(unit))
 	effects.sound(Sounds.DEATH[weapon.death], _clock)
-	if weapon.death == Weapons.Death.NONE:
+	if weapon.death == Weapons.Death.NONE and units.charging(unit):
 		return
 	_dying[unit] = _clock
 	if weapon.death == Weapons.Death.CRASH:
@@ -1001,9 +1013,12 @@ func _death(unit: int) -> void:
 ## BattleUnits.socket_point, which turns with the body as it rolls or spirals; once its fall is
 ## over, where the fall left it), at the height of its model's middle as built
 ## (BattleUnits.rest_point, without an aircraft's flight lift), which sizes them too: a wreck's
-## fireball and glow WRECK_BLAST of the way through its death, then at its end a scorch where it
-## came to rest and dark smoke; a crash's blast, glow and scorch where it comes to rest; a small
-## blast at the end of the rest.
+## fireball on its body (BattleUnits.body_point) and glow WRECK_COVER of its blast before its end,
+## at its widest as the body is gone under it, then at its end a scorch where it
+## came to rest and dark smoke; a crash's blast, glow and scorch where it hits the ground, at the
+## end of its fall, its body gone under it; a small blast there, on its body, for the rest; a
+## figure's dust POOF_SHARE of the way through, over its body (BattleUnits.body_point), which is
+## gone under it at the end.
 func _finish_deaths() -> void:
 	if _dying.is_empty():
 		return
@@ -1017,11 +1032,20 @@ func _finish_deaths() -> void:
 		at.y = middle.y
 		var ground := Vector3(at.x, 0.0, at.z)
 		var size := clampf(middle.y * 1.4, 0.45, 1.4)
-		if weapon.death == Weapons.Death.WRECK and since >= seconds * WRECK_BLAST and not _wrecked.has(unit):
+		if weapon.death == Weapons.Death.NONE and since >= seconds * POOF_SHARE and not _wrecked.has(unit):
 			_wrecked[unit] = true
-			# On the hull, not its gun, so it covers the hull going; its chunks in the unit's own colours.
-			effects.blast(middle, size, 2 if weapon.type == WRECK_BIG else 1, _clock)
-			effects.debris(middle, WRECK_CHUNKS, size * 0.6, 0.1, _clock, MaterialKit.HULL_LIGHT, MaterialKit.ARMY)
+			var body := units.body_point(unit)
+			for k: int in POOF_PUFFS:
+				effects.puff(Vector3(body.x, 0.15, body.z) + Parts.around(POOF_SIZE * 0.6, 120.0 * k + 30.0, 0.05),
+					POOF_SIZE, Weapons.DUST, _clock, 0.5, 0.25)
+		var wreck := 2 if weapon.type == WRECK_BIG else 1
+		if weapon.death == Weapons.Death.WRECK and since >= seconds - BattleEffects.BLAST_SECONDS[wreck] * WRECK_COVER \
+				and not _wrecked.has(unit):
+			_wrecked[unit] = true
+			# On the body as it lies (its roll in it), its chunks in the unit's own colours.
+			var body := units.body_point(unit)
+			effects.blast(body, size * WRECK_SIZE, wreck, _clock)
+			effects.debris(body, WRECK_CHUNKS, size * 0.6, 0.1, _clock, MaterialKit.HULL_LIGHT, MaterialKit.ARMY)
 			effects.sound(Sounds.DEATH_END[weapon.death], _clock)
 			effects.glow(ground, size * 1.2, Weapons.BLAST_RIM, _clock, 0.4)
 		if since < seconds:
@@ -1037,7 +1061,8 @@ func _finish_deaths() -> void:
 				effects.blast(ground + Vector3.UP * 0.2, size, 1, _clock, true)
 				effects.glow(ground, size * 1.4, Weapons.BLAST_RIM, _clock, 0.4)
 			Weapons.Death.BLAST:
-				effects.blast(at, size * 0.6, 0, _clock)
+				var body := units.body_point(unit)
+				effects.blast(Vector3(body.x, maxf(body.y, 0.2), body.z), size * 0.6, 0, _clock)
 	for unit: int in _done:
 		_dying.erase(unit)
 		_wrecked.erase(unit)

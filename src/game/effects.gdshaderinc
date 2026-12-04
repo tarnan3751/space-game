@@ -255,13 +255,15 @@ int move_after_flags(int flags) {
 // a half sine and lands squashed by GAIT_SQUASH, leaning forward (+Z) by GAIT_LEAN and swaying
 // GAIT_SWAY to either side in turn, each a shear growing with the vertex's height, so the feet
 // stay planted while the head moves most. The hit flash whitens the colour by FLASH_WHITE at its
-// height (toon.gdshader); the fade thins the outline (ink.gdshader) and a hologram's alpha
-// (holo.gdshader), while BattleUnits shrinks the instance itself.
+// height (toon.gdshader); the fade thins the outline over its last INK_FADE_FROM to 1 (ink.gdshader,
+// so a fallen body keeps its line until it is gone) and a hologram's alpha (holo.gdshader), and
+// poses a rigged model in its death (RIG: the die term), while BattleUnits fells the instance.
 const float GAIT_HOP = 0.09;
 const float GAIT_SQUASH = 0.1;
 const float GAIT_LEAN = 0.16;
 const float GAIT_SWAY = 0.05;
 const float FLASH_WHITE = 0.75;
+const float INK_FADE_FROM = 0.85;
 
 vec3 effect_gait(vec3 vertex, vec4 custom) {
 	if (custom.y <= 0.0) {
@@ -280,7 +282,10 @@ vec3 effect_gait(vec3 vertex, vec4 custom) {
 // (CUSTOM1: pivot xyz, channel) and then by the joint it hangs from (CUSTOM2), each by the amount
 // its channel takes from the instance's state: x the gait's phase while y >= 0 (a hovering
 // model's bank plus RIG_BANK_BASE, so a zero state is not a flight), the fire phase plus 2 on an
-// odd shot while y < 0; y the gait's share while >= 0 and minus the aim's share while < 0. Most
+// odd shot while y < 0; y the gait's share while >= 0 and minus the aim's share while < 0; w the
+// death's fade, whose first RIG_DIE_SPAN poses the model dying (die, 0 to 1): the figures' hips
+// and knees fold and their arms fling up (the aim, the arms' swing and the punch fade out under
+// it), a walker's legs fold under it to a kneel, a flame goes out. Most
 // channels turn about an axis through the pivot; SLIDE, SLIDE_L and SLIDE_R move by the stamp's
 // vector, THRUST scales about its pivot (flickering only in battle). The channel table
 // is Rig's (src/game/rig.gd), which mirrors these functions for the CPU: change both together. A
@@ -331,6 +336,19 @@ const float RIG_THRUST_RATE = 9.0;
 const float RIG_THRUST_IDLE = 0.35;
 const float RIG_BANK_BASE = 4.0;
 const float RIG_MARCH_RATE = 0.6;
+// The death's pose (die): its share of the fade, and radians at its end: the figures' hips (left,
+// right; forward) and knees, the aim group's fling (up), each arm's fling at the shoulder and the
+// elbows' straightening; a walker's hips (forward) and knees.
+const float RIG_DIE_SPAN = 0.4;
+const float RIG_DIE_HIP_L = 0.5;
+const float RIG_DIE_HIP_R = 0.85;
+const float RIG_DIE_KNEE = 1.25;
+const float RIG_DIE_AIM = 2.3;
+const float RIG_DIE_SHOULDER_L = 2.4;
+const float RIG_DIE_SHOULDER_R = 1.7;
+const float RIG_DIE_ELBOW = 0.7;
+const float RIG_DIE_HEAVY_HIP = 0.6;
+const float RIG_DIE_HEAVY_KNEE = 1.1;
 
 // How far `channel` moves for `state`: radians for a turning channel, the share of the vector for
 // a slide, the scale for THRUST (whose pivot's x is `pivot_x`).
@@ -344,32 +362,35 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	float punch = aim * sin(PI * min(fire / RIG_PUNCH_SPAN, 1.0));
 	float flying = state.y >= 0.0 && state.x >= RIG_BANK_BASE - 1.0 ? 1.0 : 0.0;
 	float battle = state.y < 0.0 ? 1.0 : flying;
+	float die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
+	float live = 1.0 - die;
 	if (channel == RIG_HIP_L) {
-		return -RIG_HIP_SWING * walk * s;
+		return -RIG_HIP_SWING * walk * s - RIG_DIE_HIP_L * die;
 	}
 	if (channel == RIG_HIP_R) {
-		return RIG_HIP_SWING * walk * s;
+		return RIG_HIP_SWING * walk * s - RIG_DIE_HIP_R * die;
 	}
 	if (channel == RIG_KNEE_L) {
-		return RIG_KNEE_BEND * walk * max(-s, 0.0);
+		return RIG_KNEE_BEND * walk * max(-s, 0.0) + RIG_DIE_KNEE * die;
 	}
 	if (channel == RIG_KNEE_R) {
-		return RIG_KNEE_BEND * walk * max(s, 0.0);
+		return RIG_KNEE_BEND * walk * max(s, 0.0) + RIG_DIE_KNEE * die;
 	}
 	if (channel == RIG_AIM) {
-		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * kick);
+		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * kick) * live - RIG_DIE_AIM * die;
 	}
 	if (channel == RIG_SHOULDER_L) {
-		return RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd);
+		return (RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd)) * live - RIG_DIE_SHOULDER_L * die;
 	}
 	if (channel == RIG_SHOULDER_R) {
-		return -RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * odd;
+		return (-RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * odd) * live - RIG_DIE_SHOULDER_R * die;
 	}
 	if (channel == RIG_ELBOW_L) {
-		return -RIG_ELBOW_BEND * walk * max(-s, 0.0) + RIG_PUNCH_REACH * punch * (1.0 - odd);
+		return (-RIG_ELBOW_BEND * walk * max(-s, 0.0) + RIG_PUNCH_REACH * punch * (1.0 - odd)) * live
+			+ RIG_DIE_ELBOW * die;
 	}
 	if (channel == RIG_ELBOW_R) {
-		return -RIG_ELBOW_BEND * walk * max(s, 0.0) + RIG_PUNCH_REACH * punch * odd;
+		return (-RIG_ELBOW_BEND * walk * max(s, 0.0) + RIG_PUNCH_REACH * punch * odd) * live + RIG_DIE_ELBOW * die;
 	}
 	if (channel == RIG_WHEEL) {
 		return PI * state.x;
@@ -393,20 +414,20 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return kick * odd;
 	}
 	if (channel == RIG_HIP_HEAVY_L) {
-		return -RIG_HEAVY_HIP * walk * s;
+		return -RIG_HEAVY_HIP * walk * s - RIG_DIE_HEAVY_HIP * die;
 	}
 	if (channel == RIG_HIP_HEAVY_R) {
-		return RIG_HEAVY_HIP * walk * s;
+		return RIG_HEAVY_HIP * walk * s - RIG_DIE_HEAVY_HIP * die;
 	}
 	if (channel == RIG_KNEE_HEAVY_L) {
-		return RIG_HEAVY_KNEE * walk * max(-s, 0.0);
+		return RIG_HEAVY_KNEE * walk * max(-s, 0.0) + RIG_DIE_HEAVY_KNEE * die;
 	}
 	if (channel == RIG_KNEE_HEAVY_R) {
-		return RIG_HEAVY_KNEE * walk * max(s, 0.0);
+		return RIG_HEAVY_KNEE * walk * max(s, 0.0) + RIG_DIE_HEAVY_KNEE * die;
 	}
 	if (channel == RIG_THRUST) {
-		return 1.0 + RIG_THRUST_FLUTTER * battle * sin(TAU * (RIG_THRUST_RATE * anim_time + 0.37 * pivot_x))
-			- RIG_THRUST_IDLE * aim;
+		return (1.0 + RIG_THRUST_FLUTTER * battle * sin(TAU * (RIG_THRUST_RATE * anim_time + 0.37 * pivot_x))
+			- RIG_THRUST_IDLE * aim) * live;
 	}
 	return 0.0;
 }

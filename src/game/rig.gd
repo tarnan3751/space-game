@@ -13,8 +13,11 @@ extends RefCounted
 ## radians, so a level flight is told from the zero state of a model drawn outside a battle; while
 ## y < 0, x is the fire phase f (0 at a shot, 1 by the next) plus 2 for an odd shot (the parity p,
 ## so a twin weapon's two sides take turns); y the gait's share while >= 0, minus the aim's share
-## while < 0. Any instance outside a battle's MultiMeshes reads zeros: every channel at rest, the
-## model as built.
+## while < 0; w the death's fade, whose first DIE_SPAN poses the model dying (die = smoothstep(0,
+## DIE_SPAN, w), 0 to 1, and live = 1 - die): the figures' hips and knees fold and their arms fling
+## up, the aim, the arms' swing and the punch fading out under it; a walker's legs fold to a kneel;
+## a flame goes out. Any instance outside a battle's MultiMeshes reads zeros: every channel at rest,
+## the model as built.
 ##
 ## The channel table. Each row is the same in effects.gdshaderinc (rig_amount and its callers);
 ## change both together. walk = max(y, 0), s = sin(PI x), aim = max(-y, 0), p = 1 for x >= 2
@@ -26,17 +29,19 @@ extends RefCounted
 ## THRUST scales about the pivot.
 ##
 ##   id  channel        kind   angle or amount
-##   1   HIP_L          X      -HIP_SWING walk s: the left thigh forward while s > 0
-##   2   HIP_R          X      +HIP_SWING walk s
-##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0): the left knee bends while its leg is behind
-##   4   KNEE_R         X      KNEE_BEND walk max(s, 0)
-##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick): the arms and the gun raised to aim,
-##                             kicked up by each shot
-##   6   SHOULDER_L     X      ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left)
-##   7   SHOULDER_R     X      -ARM_SWING walk s - PUNCH_SWING punch(right)
-##   8   ELBOW_L        X      -ELBOW_BEND walk max(-s, 0) + PUNCH_REACH punch(left): bent further
-##                             as the arm swings forward, straightened by a punch
-##   9   ELBOW_R        X      -ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right)
+##   1   HIP_L          X      -HIP_SWING walk s - DIE_HIP_L die: the left thigh forward while s > 0
+##   2   HIP_R          X      +HIP_SWING walk s - DIE_HIP_R die
+##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0) + DIE_KNEE die: the left knee bends while its
+##                             leg is behind
+##   4   KNEE_R         X      KNEE_BEND walk max(s, 0) + DIE_KNEE die
+##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick) live - DIE_AIM die: the arms and the
+##                             gun raised to aim, kicked up by each shot, flung up dying
+##   6   SHOULDER_L     X      (ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left))
+##                             live - DIE_SHOULDER_L die
+##   7   SHOULDER_R     X      (-ARM_SWING walk s - PUNCH_SWING punch(right)) live - DIE_SHOULDER_R die
+##   8   ELBOW_L        X      (-ELBOW_BEND walk max(-s, 0) + PUNCH_REACH punch(left)) live + DIE_ELBOW
+##                             die: bent further as the arm swings forward, straightened by a punch
+##   9   ELBOW_R        X      (-ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right)) live + DIE_ELBOW die
 ##   10  WHEEL          X      PI x: a turn every cycle, so the phase's wrap at 2 never jumps
 ##   12  BANK           Z      (x - BANK_BASE) flying (a hovering model's roll into a turn)
 ##   13  SLIDE          move   the stamp's vector times kick: a barrel's recoil
@@ -44,13 +49,15 @@ extends RefCounted
 ##   15  BAY_R          Z      -BAY_OPEN smoothstep(0, 1, aim)
 ##   16  SLIDE_L        move   the stamp's vector times kick on p 0: the left gun of a pair
 ##   17  SLIDE_R        move   the stamp's vector times kick on p 1
-##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk s: a walker's hips, as HIP_L at half the swing
-##   19  HIP_HEAVY_R    X      HEAVY_HIP walk s
-##   20  KNEE_HEAVY_L   X      HEAVY_KNEE walk max(-s, 0)
-##   21  KNEE_HEAVY_R   X      HEAVY_KNEE walk max(s, 0)
-##   22  THRUST         scale  1 + THRUST_FLUTTER battle sin(TAU (THRUST_RATE anim_time + 0.37 pivot.x))
-##                             - THRUST_IDLE aim: a flame flickering in battle (still outside one, as
-##                             every row is at a zero state), shorter while it hovers to fire
+##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk s - DIE_HEAVY_HIP die: a walker's hips, as HIP_L at half
+##                             the swing
+##   19  HIP_HEAVY_R    X      HEAVY_HIP walk s - DIE_HEAVY_HIP die
+##   20  KNEE_HEAVY_L   X      HEAVY_KNEE walk max(-s, 0) + DIE_HEAVY_KNEE die
+##   21  KNEE_HEAVY_R   X      HEAVY_KNEE walk max(s, 0) + DIE_HEAVY_KNEE die
+##   22  THRUST         scale  (1 + THRUST_FLUTTER battle sin(TAU (THRUST_RATE anim_time + 0.37 pivot.x))
+##                             - THRUST_IDLE aim) live: a flame flickering in battle (still outside one,
+##                             as every row is at a zero state), shorter while it hovers to fire, out
+##                             as it dies
 ##
 ## A vertex carrying Surf.MARCH (a building's figure, LowPolyMesh.flags) reads the state
 ## (2 fract(MARCH_RATE anim_time), 1) in place of a zero one: it walks on the clock, the same as the
@@ -114,6 +121,19 @@ const THRUST_IDLE := 0.35
 const BANK_BASE := 4.0
 ## MARCH: walk cycles a second on the clock (two steps each).
 const MARCH_RATE := 0.6
+## The death's pose: its share of the fade, and radians at its end: the figures' hips (left, right;
+## forward) and knees, the aim group's fling (up), each arm's fling at the shoulder and the elbows'
+## straightening; a walker's hips (forward) and knees.
+const DIE_SPAN := 0.4
+const DIE_HIP_L := 0.5
+const DIE_HIP_R := 0.85
+const DIE_KNEE := 1.25
+const DIE_AIM := 2.3
+const DIE_SHOULDER_L := 2.4
+const DIE_SHOULDER_R := 1.7
+const DIE_ELBOW := 0.7
+const DIE_HEAVY_HIP := 0.6
+const DIE_HEAVY_KNEE := 1.1
 
 
 ## A rig stamp (LowPolyMesh.rig, rig2): `channel` about `pivot` in the model's space (for SLIDE,
@@ -134,25 +154,27 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 	var punch := aim * sin(PI * minf(fire / PUNCH_SPAN, 1.0))
 	var flying := 1.0 if state.g >= 0.0 and state.r >= BANK_BASE - 1.0 else 0.0
 	var battle := 1.0 if state.g < 0.0 else flying
+	var die := smoothstep(0.0, DIE_SPAN, state.a)
+	var live := 1.0 - die
 	match channel:
 		HIP_L:
-			return -HIP_SWING * walk * s
+			return -HIP_SWING * walk * s - DIE_HIP_L * die
 		HIP_R:
-			return HIP_SWING * walk * s
+			return HIP_SWING * walk * s - DIE_HIP_R * die
 		KNEE_L:
-			return KNEE_BEND * walk * maxf(-s, 0.0)
+			return KNEE_BEND * walk * maxf(-s, 0.0) + DIE_KNEE * die
 		KNEE_R:
-			return KNEE_BEND * walk * maxf(s, 0.0)
+			return KNEE_BEND * walk * maxf(s, 0.0) + DIE_KNEE * die
 		AIM:
-			return -(AIM_RAISE * aim + RECOIL_KICK * kick)
+			return -(AIM_RAISE * aim + RECOIL_KICK * kick) * live - DIE_AIM * die
 		SHOULDER_L:
-			return ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd)
+			return (ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd)) * live - DIE_SHOULDER_L * die
 		SHOULDER_R:
-			return -ARM_SWING * walk * s - PUNCH_SWING * punch * odd
+			return (-ARM_SWING * walk * s - PUNCH_SWING * punch * odd) * live - DIE_SHOULDER_R * die
 		ELBOW_L:
-			return -ELBOW_BEND * walk * maxf(-s, 0.0) + PUNCH_REACH * punch * (1.0 - odd)
+			return (-ELBOW_BEND * walk * maxf(-s, 0.0) + PUNCH_REACH * punch * (1.0 - odd)) * live + DIE_ELBOW * die
 		ELBOW_R:
-			return -ELBOW_BEND * walk * maxf(s, 0.0) + PUNCH_REACH * punch * odd
+			return (-ELBOW_BEND * walk * maxf(s, 0.0) + PUNCH_REACH * punch * odd) * live + DIE_ELBOW * die
 		WHEEL:
 			return PI * state.r
 		BANK:
@@ -168,16 +190,16 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		SLIDE_R:
 			return kick * odd
 		HIP_HEAVY_L:
-			return -HEAVY_HIP * walk * s
+			return -HEAVY_HIP * walk * s - DIE_HEAVY_HIP * die
 		HIP_HEAVY_R:
-			return HEAVY_HIP * walk * s
+			return HEAVY_HIP * walk * s - DIE_HEAVY_HIP * die
 		KNEE_HEAVY_L:
-			return HEAVY_KNEE * walk * maxf(-s, 0.0)
+			return HEAVY_KNEE * walk * maxf(-s, 0.0) + DIE_HEAVY_KNEE * die
 		KNEE_HEAVY_R:
-			return HEAVY_KNEE * walk * maxf(s, 0.0)
+			return HEAVY_KNEE * walk * maxf(s, 0.0) + DIE_HEAVY_KNEE * die
 		THRUST:
-			return 1.0 + THRUST_FLUTTER * battle * sin(TAU * (THRUST_RATE * Motion.clock() + 0.37 * pivot_x)) \
-				- THRUST_IDLE * aim
+			return (1.0 + THRUST_FLUTTER * battle * sin(TAU * (THRUST_RATE * Motion.clock() + 0.37 * pivot_x))
+				- THRUST_IDLE * aim) * live
 	return 0.0
 
 

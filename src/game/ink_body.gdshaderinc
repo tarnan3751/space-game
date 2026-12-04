@@ -20,7 +20,8 @@
 // the body's shader does (effects.gdshaderinc: MOVE, held by move_hold as the body is, RIG, BOB and
 // JITTER) before the push, so an outline never comes off a moving, bobbing or jittering part. Parts that flicker are never
 // outlined. A battle's MultiMesh instance (INSTANCE_CUSTOM) moves its outline with its gait, and
-// its fade thins the line to nothing.
+// its fade thins the line to nothing over its end (INK_FADE_FROM to 1), so a fallen body keeps its
+// line until it is gone.
 
 #include "res://src/game/effects.gdshaderinc"
 
@@ -32,7 +33,7 @@ varying float site_y;
 
 void vertex() {
 	float width = ink_px * 2.0 / (720.0 * abs(PROJECTION_MATRIX[1][1])) * (1.0 - UV.x)
-		* (1.0 - INSTANCE_CUSTOM.w);
+		* (1.0 - smoothstep(INK_FADE_FROM, 1.0, INSTANCE_CUSTOM.w));
 	float scale = length(MODEL_MATRIX[0].xyz);
 	int flags = surf_flags(UV2);
 	float phase = surf_phase(COLOR);
