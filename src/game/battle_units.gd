@@ -79,19 +79,23 @@ const WALKER_ROLL := 0.1047
 const LAND_SQUASH := 0.1
 const HOVER_FAIL := 0.35
 ## A charging unit's (the breacher's, Weapons.Kind.CHARGE) run-in, its lean forward as it closes on
-## its target (CHARGE_LEAN at the face, from CHARGE_RUN_IN world units out), and its dive onto it on
-## its blow: CHARGE_DIVE seconds, pitching CHARGE_PITCH (70 degrees) as it leaps CHARGE_REACH forward
-## and CHARGE_HOP up, its body gone at its end, under its blast (BattleView holds the blast as long).
+## its target (CHARGE_LEAN at the face, from CHARGE_RUN_IN world units out), and its dive onto it:
+## begun as it comes within CHARGE_DIVE seconds of its speed of its reach, so its blow (the sim's,
+## whose blast BattleView draws at once) comes as the dive ends; CHARGE_DIVE seconds, pitching
+## CHARGE_PITCH (70 degrees) as it leaps CHARGE_REACH forward and CHARGE_HOP up, its body gone
+## under its blast.
 const CHARGE_LEAN := 0.35
 const CHARGE_RUN_IN := 1.5
 const CHARGE_DIVE := 0.12
 const CHARGE_PITCH := 1.2217
 const CHARGE_REACH := 0.3
 const CHARGE_HOP := 0.12
+## Every how many vertices one is posed for a model's extreme points posed dead (_dead_extremes).
+const DEAD_SAMPLE := 3
 ## How far over the ground a fallen model's lowest extreme point is kept (its extreme points are a
 ## few vertices, so a vertex between them may lie a little lower).
 const GROUND_MARGIN := 0.03
-const DEATH_ROLL := {"dune_runner": 1.9199}
+const DEATH_ROLL := {"dune_runner": 1.9199, "hover_tank": 1.2217}
 const DEATH_ROLL_DEFAULT := 0.6109
 const SPIRAL_TURNS := 1.5
 const DIVE_PITCH := 0.4363
@@ -161,7 +165,7 @@ const KICK_SQUASH := 0.2
 const FLINCH_SQUASH := 0.2
 const FLINCH_SHOVE := 0.1
 const FLINCH_PITCH := 0.1
-const FLINCH_DROP := 0.06
+const FLINCH_DROP := 0.1
 ## A hovering type's rock as it sets off and stops (radians, nose down as it sets off, up as it
 ## stops), from how far its moving share lags behind its moving (eased at GO_EASE a second), and its
 ## lean into its flight at full speed (radians, nose down).
@@ -180,6 +184,8 @@ const LUNGE_PITCH := 0.12
 const WIND_PITCH := 0.06
 const LEAN := {"skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
 const GO_EASE := 4.0
+## How little of a rock or a lean is left before the body layer stops looking at it.
+const GO_STILL := 0.01
 
 ## Plays a deploy's sound; BattleView gives it before setup().
 var audio: Audio
@@ -238,6 +244,8 @@ var _roll := PackedFloat32Array()
 var _box: Array[AABB] = []
 var _hull: Array[PackedVector3Array] = []
 var _hull_dead: Array[PackedVector3Array] = []
+## The extreme points posed dead, by mesh, kept from battle to battle (_dead_extremes).
+static var _dead_hulls: Dictionary[Mesh, PackedVector3Array] = {}
 var _charges := PackedByteArray()
 ## Per type: whether it strikes in melee, its fist's reach forward at a punch's full stretch, and its
 ## reach in the sim (world units).
@@ -249,6 +257,16 @@ var _range := PackedFloat32Array()
 var _recoil := PackedVector4Array()
 var _rock := PackedFloat32Array()
 var _lean := PackedFloat32Array()
+## Per type: how long after a shot its body kicks (RECOIL's seconds, a burst's later rounds' too),
+## past which, with no flinch, a unit skips the body layer; how near its target's centre a melee type
+## starts to step in to stand at its face (STAND_RAMP past its reach) and a charging type to lean in
+## (CHARGE_RUN_IN), from a corner of the biggest footprint; its speed (world units a second).
+var _kick_for := PackedFloat32Array()
+## Per type: how long a burst's later rounds keep coming after a shot (0 for one round), and their gap.
+var _burst_for := PackedFloat32Array()
+var _burst_gap := PackedFloat32Array()
+var _near_from := PackedFloat32Array()
+var _speed := PackedFloat32Array()
 var _pivot := PackedVector3Array()
 
 ## Per unit (id - 1), as many as the sim has deployed: its type, its place at the last two ticks
@@ -281,6 +299,9 @@ var _held_at := PackedFloat32Array()
 ## began its dive (-1 none).
 var _go := PackedFloat32Array()
 var _dive_at := PackedFloat32Array()
+## Per unit: its fall once it lies still (fallen, posed dead and landed), kept, and whether it does.
+var _lain: Array[Transform3D] = []
+var _lies := PackedByteArray()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
 ## and z).
 var _offset := PackedVector2Array()
@@ -300,6 +321,9 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 	_grid = grid
 	_centres = centres
 	_sizes = sizes
+	var widest := 1
+	for size: int in sizes.values():
+		widest = maxi(widest, size)
 	var names := PackedStringArray()
 	for unit: String in army:
 		if catalog.has_unit(unit) and int(army[unit]) > 0:
@@ -362,7 +386,7 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_box.append(box)
 		_hull.append(_extremes(meshes.body))
 		# Only a walking type's legs fold dying, so only its lowest point moves.
-		_hull_dead.append(_extremes(meshes.body, Color(0, 0, 0, 1)) if fall == Fall.FIGURE or fall == Fall.WALKER \
+		_hull_dead.append(_dead_extremes(meshes.body) if fall == Fall.FIGURE or fall == Fall.WALKER \
 			else _hull[_hull.size() - 1])
 		_charges.append(1 if _weapons[_weapons.size() - 1].kind == Weapons.Kind.CHARGE else 0)
 		var melee := _weapons[_weapons.size() - 1].kind == Weapons.Kind.MELEE and muzzle != null
@@ -370,10 +394,16 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_reach.append(Rig.posed(muzzle.position, muzzle.rig, muzzle.rig2,
 			Color(Rig.PUNCH_HOLD, -1.0, 0.0, 0.0)).z if melee else 0.0)
 		_range.append(int(catalog.unit_level_stats(unit, level).get("range_units", 0)) / 1000.0)
+		_near_from.append((_range[_range.size() - 1] + STAND_RAMP if melee else CHARGE_RUN_IN) + widest * 0.7072)
+		_speed.append(catalog.unit_speed(unit) / 1000.0)
 		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
 		_recoil.append(recoil)
 		_rock.append(float(ROCK.get(unit, 0.0)))
 		_lean.append(float(LEAN.get(unit, 0.0)))
+		var weapon := Weapons.of(unit)
+		_burst_for.append((weapon.burst - 1) * weapon.burst_gap + (weapon.burst_gap if weapon.burst > 1 else 0.0))
+		_burst_gap.append(weapon.burst_gap)
+		_kick_for.append(recoil.w + _burst_for[_burst_for.size() - 1])
 		_pivot.append(box.get_center() if hovers or not ground else Vector3.ZERO)
 
 
@@ -488,6 +518,7 @@ func after_step() -> void:
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
 		_offset[u] = Vector2.ZERO
+		_lies[u] = 0
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -510,10 +541,11 @@ func death_seconds(id: int) -> float:
 	return _death_seconds[_type[id - 1]]
 
 
-## Unit `id` (a charging type) set off its charge at `now`: it dives onto its target over
-## CHARGE_DIVE, and is gone at its end (its death, which the sim brings on the same tick).
+## Unit `id` (a charging type) set off its charge at `now`: it dives onto its target from then, unless
+## it began its dive as it closed in (draw()), and is gone under its blast (its death, which the sim
+## brings on the same tick).
 func charge(id: int, now: float) -> void:
-	if id >= 1 and id <= _count:
+	if id >= 1 and id <= _count and _dive_at[id - 1] < 0.0:
 		_dive_at[id - 1] = now
 
 
@@ -533,7 +565,8 @@ func body_point(id: int) -> Vector3:
 ## Unit `id` died: it falls and fades from `now`.
 func die(id: int, now: float) -> void:
 	if id >= 1 and id <= _count and _death_at[id - 1] < 0.0:
-		_death_at[id - 1] = now
+		# A diving unit's death runs from its dive, which its blow ends.
+		_death_at[id - 1] = _dive_at[id - 1] if _dive_at[id - 1] >= 0.0 else now
 		if _air[_type[id - 1]] == 1:
 			_air_count -= 1
 
@@ -570,9 +603,12 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 	for u: int in _count:
 		var t := _type[u]
 		var dying := _death_at[u] >= 0.0
-		var fade := clampf((now - _death_at[u]) / death_seconds(u + 1), 0.0, 1.0) if dying else 0.0
-		if fade >= 1.0:
-			continue
+		var fade := 0.0
+		if dying:
+			fade = (now - _death_at[u]) / (CHARGE_DIVE if _dive_at[u] >= 0.0 else _death_seconds[t])
+			if fade >= 1.0:
+				continue
+			fade = maxf(fade, 0.0)
 		var id := u + 1
 		var at := _prev[u].lerp(_cur[u], alpha)
 		var lift := 0.0
@@ -583,12 +619,19 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			else:
 				at = _throw_from[u].lerp(_cur[u], k)
 				lift = THROW_HEIGHT * 4.0 * k * (1.0 - k)
+		var state := _sim.unit_state(id)
+		var target := _sim.unit_target(id)
+		var near := _centres.has(target) and at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
 		if _melee[t] == 1:
-			_offset[u] = _offset[u].move_toward(_stand_off(u, t, at, dying), STAND_EASE * delta)
+			# Held as it dies, so a body falling at the wall stays there.
+			if not dying and (near or _offset[u] != Vector2.ZERO):
+				_offset[u] = _offset[u].move_toward(_stand_off(t, target, at), STAND_EASE * delta)
 			at += _offset[u]
+		elif _charges[t] == 1 and near and _dive_at[u] < 0.0 and not dying and state == BattleArmy.WALKING \
+				and _face_gap(at, target) <= _range[t] + _speed[t] * CHARGE_DIVE:
+			_dive_at[u] = now
 		var moved := at.distance_to(_shown[u])
 		_shown[u] = at
-		var state := _sim.unit_state(id)
 		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
 		var walking := moved > WALKING and lift == 0.0 and not dying and not aiming
 		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
@@ -598,7 +641,6 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			_aim[u] = move_toward(_aim[u], 1.0 if aiming and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
 		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
 		var facing := Vector2.ZERO
-		var target := _sim.unit_target(id)
 		if state == BattleArmy.ATTACKING and _centres.has(target):
 			facing = _centres[target] - at
 		else:
@@ -622,7 +664,12 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			Vector3(at.x, lift + _altitude[t], at.y))
 		if dying:
 			placed = placed * _fallen(u, t, fade)
-		else:
+		elif _dive_at[u] >= 0.0:
+			placed = placed * _dive(t, minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0))
+		elif now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < FLINCH_SECONDS \
+				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0) \
+				or (_charges[t] == 1 and near and _go[u] > 0.0) \
+				or (_hovers[t] == 1 and (absf(moving - _go[u]) > GO_STILL or (_lean[t] > 0.0 and _go[u] > GO_STILL))):
 			placed = placed * _body(u, t, now, moving)
 		var basis := placed.basis
 		var origin := placed.origin
@@ -686,9 +733,8 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 	var recoil := _recoil[t]
 	if recoil.w > 0.0 and _fired_at[u] >= 0.0:
 		var since := now - _fired_at[u]
-		var weapon := _weapons[t]
-		if weapon.burst > 1 and since < weapon.burst * weapon.burst_gap:
-			since = fmod(since, weapon.burst_gap)
+		if since < _burst_for[t]:
+			since = fmod(since, _burst_gap[t])
 		if since < recoil.w:
 			var x := since / recoil.w
 			var k := (1.0 - x) * (1.0 - x)
@@ -769,6 +815,8 @@ func drawn() -> int:
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	if _dive_at[u] >= 0.0:
 		return _dive(t, fade)
+	if _lies[u] == 1:
+		return _lain[u]
 	var share := 1.0 if _fall[t] == Fall.AIRCRAFT else FALL_SHARE
 	var lin := minf(fade / share, 1.0)
 	var fall := lin * lin
@@ -805,11 +853,14 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 			drop = box.end.y * fall
 	var fallen := Transform3D(turn, pivot - turn * pivot + shift)
 	var dead := smoothstep(0.0, Rig.DIE_SPAN, fade)
-	var lowest := lerpf(_lowest(fallen, _hull[t]), _lowest(fallen, _hull_dead[t]), dead)
+	var lowest := _lowest(fallen, _hull_dead[t] if dead >= 0.5 else _hull[t])
 	var altitude := _altitude[t]
 	fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
 	if _fall[t] == Fall.FIGURE:
 		fallen.origin.y += BOUNCE * sin(PI * landed)
+	if landed >= 1.0 and dead >= 1.0:
+		_lain[u] = fallen
+		_lies[u] = 1
 	return fallen
 
 
@@ -859,13 +910,13 @@ func _muzzle_at(u: int, basis: Basis, origin: Vector3) -> Vector3:
 	return origin + basis * Rig.posed(socket.position, socket.rig, socket.rig2, _state[u])
 
 
-## Where melee unit `u` of type `t`, at the ground point `at`, is drawn standing off it (its offset):
+## Where a melee unit of type `t`, at the ground point `at`, with `target` its target, is drawn
+## standing off it (its offset):
 ## towards its target's face, as far as its fist's reach at a punch's full stretch leaves short of it
 ## and STAND_INSET in, at most STAND_OFF, stepped in over the last STAND_RAMP of its way to its reach;
-## none while it is `dying` or has no building as its target.
-func _stand_off(u: int, t: int, at: Vector2, dying: bool) -> Vector2:
-	var target := _sim.unit_target(u + 1)
-	if dying or not _centres.has(target):
+## none while it has no building as its target.
+func _stand_off(t: int, target: int, at: Vector2) -> Vector2:
+	if not _centres.has(target):
 		return Vector2.ZERO
 	var gap := _face_gap(at, target)
 	if gap <= 0.0:
@@ -912,6 +963,8 @@ func _resize(capacity: int) -> void:
 	_held_at.resize(capacity)
 	_go.resize(capacity)
 	_dive_at.resize(capacity)
+	_lain.resize(capacity)
+	_lies.resize(capacity)
 	_offset.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
@@ -942,21 +995,35 @@ static func _muzzle_yaw(muzzle: LowPolyMesh.Socket) -> float:
 	return -atan2(ahead.x, ahead.z)
 
 
-## The vertices of a mesh furthest along each of the 26 directions to a cube's faces, edges and
-## corners, posed by the rig for the instance state `state` (Rig.posed; as built at a zero state):
-## whichever way the model is turned, its lowest vertex is one of these or close to it.
-static func _extremes(mesh: Mesh, state: Color = Color(0, 0, 0, 0)) -> PackedVector3Array:
+## A mesh's extreme points (_extremes) posed dead (the rig's death pose at its end, Rig), from every
+## DEAD_SAMPLE-th vertex: worked out once a mesh and kept (_dead_hulls), since they depend on the
+## mesh alone.
+static func _dead_extremes(mesh: Mesh) -> PackedVector3Array:
+	if _dead_hulls.has(mesh):
+		return _dead_hulls[mesh]
 	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	if state != Color(0, 0, 0, 0) and arrays[Mesh.ARRAY_CUSTOM1] != null:
-		var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
-		var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
-		vertices = vertices.duplicate()
-		for i: int in vertices.size():
-			var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
-			var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
-			if rig.w != 0.0 or rig2.w != 0.0:
-				vertices[i] = Rig.posed(vertices[i], rig, rig2, state)
+	var all: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var vertices := PackedVector3Array()
+	var inner: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+	var outer: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM2]
+	var dead := Color(0, 0, 0, 1)
+	for i: int in range(0, all.size(), DEAD_SAMPLE):
+		var rig := Vector4(inner[i * 4], inner[i * 4 + 1], inner[i * 4 + 2], inner[i * 4 + 3])
+		var rig2 := Vector4(outer[i * 4], outer[i * 4 + 1], outer[i * 4 + 2], outer[i * 4 + 3])
+		vertices.append(Rig.posed(all[i], rig, rig2, dead) if rig.w != 0.0 or rig2.w != 0.0 else all[i])
+	var points := _extremes_of(vertices)
+	_dead_hulls[mesh] = points
+	return points
+
+
+## The vertices of a mesh furthest along each of the 26 directions to a cube's faces, edges and
+## corners: whichever way the model is turned, its lowest vertex is one of these or close to it.
+static func _extremes(mesh: Mesh) -> PackedVector3Array:
+	return _extremes_of(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+
+
+## The points of `vertices` furthest along each of the 26 directions (_extremes).
+static func _extremes_of(vertices: PackedVector3Array) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for x: int in range(-1, 2):
 		for y: int in range(-1, 2):
