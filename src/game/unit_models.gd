@@ -268,12 +268,13 @@ static func crew_look(tier: int) -> Figures.Look:
 
 
 ## A glow of `tier`: the glow layer in GLOW_TINTS[tier], unlit, smooth, with `flags` added (PULSE
-## for flames, BLINK for a lamp) and PULSE at Chrome, so its cyan is livelier; from Obsidian up
-## steady, PULSE taken off, since its dip to 0.55 turned a small glow to paint; not outlined unless
+## for flames, BLINK for a lamp) and PULSE at Chrome, so its cyan is livelier; at Obsidian its magenta
+## pulses where the caller asks (its trough at 0.78 stays a saturated magenta); at Crown steady,
+## PULSE taken off, since its white-hot dipped reads as a grey-beige paint; not outlined unless
 ## `outline` (a glow under 0.06 across). Made once per look and shared.
 static func glow(tier: int, flags: int = 0, outline: bool = true) -> Surf:
 	var all := Surf.UNLIT | flags | (Surf.PULSE if tier == Parts.Tier.CHROME and (flags & Surf.BLINK) == 0 else 0)
-	if tier >= Parts.Tier.OBSIDIAN:
+	if tier == Parts.Tier.CROWN:
 		all &= ~Surf.PULSE
 	var key := "%d/%d/%s" % [tier, all, outline]
 	_glows_lock.lock()

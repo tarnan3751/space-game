@@ -916,7 +916,7 @@ sockets (**Sockets**), which the battle fires its shots from.
   | Base | `HULL_LIGHT` (cream) | `HULL_MID` | `HULL_MID` | `ENERGY` cyan |
   | Gold | cream | `HULL_MID` | `GOLD_TRIM` | cyan |
   | Chrome | `CHROME` | `HULL_MID` | `CYAN_STRIP` (glowing, PULSE) | cyan, PULSE |
-  | Obsidian | `UnitModels.OBSIDIAN` | violet veins | `OBSIDIAN_TRIM` (violet light strips) | `FF6CF0`, steady |
+  | Obsidian | `UnitModels.OBSIDIAN` | violet veins | `OBSIDIAN_TRIM` (violet light strips) | `FF6CF0`, PULSE where asked |
   | Crown | `UnitModels.OBSIDIAN` | violet veins | gold filigree (`CROWN_TRIM`) | `FFF6DC` (white-hot), steady |
 
   A unit's obsidian (`UnitModels.OBSIDIAN`, `OBSIDIAN_ROUND`) is the buildings' at
@@ -933,13 +933,15 @@ sockets (**Sockets**), which the battle fires its shots from.
   violet, unlit and steady, Obsidian's light strip as `CYAN_STRIP` is Chrome's (chrome trim on
   the obsidian read as grey). `CROWN_TRIM` is gold filigree on the bands layer at five repeats a
   unit, finer than the buildings' so a small plate still shows a band. The two top tiers' glows
-  are saturated and steady (`glow()` takes PULSE off from Obsidian up, whatever the caller asks):
+  are saturated, Crown's steady (`glow()` takes PULSE off at Crown, whatever the caller asks, since
+  its white-hot at PULSE's trough, 0.78, reads as a grey-beige; Obsidian's magenta pulses where the
+  caller asks, its trough still a saturated magenta):
   a hot magenta at Obsidian, which parts from the field's blue-violet by its hue, and a white-hot
   just warmed towards gold at Crown, the hottest light of the ladder (a gold glow was the very
   yellow of Crown's gold trim, so a muzzle bell merged with the gold shroud or collar round it). The near-white violets they
   replace (`DCC4FF`, `EAD6FF`), dimmed to 0.55 by PULSE, read as grey paint on a muzzle, and the
   buildings' violets (`ANTIMATTER`, `C9A2FF`) sink into the field and read as holes. Chrome's cyan
-  glows pulse. A flame adds PULSE (from Obsidian up it stays steady), a lamp BLINK.
+  glows pulse. A flame adds PULSE (at Crown it stays steady), a lamp BLINK.
   **The deck rule:** every machine carries one camera-facing top plate,
   `UnitModels.deck(m, size, pos, tier, rot)`, so no tier reads as a dark lump from the camera: a
   thin plate of `veined(tier)` (the hull to Chrome, the veins from Obsidian) with, from Gold up, a
