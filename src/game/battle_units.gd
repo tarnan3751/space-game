@@ -129,6 +129,9 @@ const BANK_EASE := 10.0
 ## The way a unit faces as it is deployed, before it turns onto its course (towards the camera's
 ## right): so every unit, an aircraft too, turns onto its course, banking if it hovers.
 const DEPLOY_YAW := PI * 0.25
+## Where a unit's gait starts, by its id: the id times the golden ratio's fraction, wrapped (steps),
+## so units deployed together never hop in step, and a replay walks them the same.
+const PHASE_SPREAD := 0.618034
 ## A thrown unit's flight.
 const THROW_SECONDS := 0.45
 const THROW_HEIGHT := 1.6
@@ -504,7 +507,7 @@ func after_step() -> void:
 		_cur[u] = at
 		_shown[u] = at
 		_yaw[u] = DEPLOY_YAW
-		_phase[u] = 0.0
+		_phase[u] = fmod((u + 1) * PHASE_SPREAD, 1.0) * 2.0
 		_gait[u] = 0.0
 		_flash_at[u] = -1.0
 		_death_at[u] = -1.0
