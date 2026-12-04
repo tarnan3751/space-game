@@ -22,7 +22,8 @@ extends Node3D
 ## WHEEL_STRIDE, half its wheels' turn, so its wheels (Rig.WHEEL) roll with the ground. Positions are
 ## interpolated here only, between the sim's last two ticks (after_step keeps both); the sim is
 ## read, never changed. A walking ground unit hops (the gait) at a step per STRIDE of its height
-## walked; a wheeled one only jolts (WHEELED); a hovering or flying one bobs by its own surface
+## walked (a walker at a step its legs reach, its x Rig.HEAVY_BASE more, which the shaders walk
+## without a hop); a wheeled one only jolts (GAIT_SHARE); a hovering or flying one bobs by its own surface
 ## flags. A unit turns smoothly towards where it last moved, or towards the building it attacks.
 ## A unit's shots (shoot()) are drawn by its type's weapon record (Weapons, BattleEffects.fire),
 ## leaving the record's sockets in turn, one a shot (the shot's index, from 0, picks it: a twin
@@ -101,11 +102,13 @@ const HIT_SECONDS := 0.12
 const GAIT_EASE := 8.0
 const TURN_RATE := 12.0
 ## A step's length as a share of the model's height, and the least movement a frame that counts
-## as walking (world units).
+## as walking (world units). A walker's step is its legs' instead: twice its hip's height times the
+## sine of its hips' swing (Rig.HEAVY_HIP at its gait's share), so the planted foot keeps its place.
 const STRIDE := 0.45
 const WALKING := 0.0005
-## The gait's share for a ground unit on wheels: a jolt rather than a hop.
-const WHEELED := {"dune_runner": 0.3}
+## The gait's share at full stride per ground type, 1 for any other: a jolt rather than a hop for a
+## unit on wheels; a shorter swing for the titan, so its step fits its legs and its weight.
+const GAIT_SHARE := {"dune_runner": 0.3, "titan": 0.7}
 ## A wheeled type's step (world units): half its wheels' circumference, since Rig.WHEEL turns them
 ## half a turn a step.
 const WHEEL_STRIDE := {"dune_runner": PI * UnitModels.VehicleModels.RUNNER_WHEEL}
@@ -205,6 +208,8 @@ var _drawn := PackedInt32Array()
 var _drawn_last := PackedInt32Array()
 var _hop := PackedFloat32Array()
 var _stride := PackedFloat32Array()
+## Per type, a walker's hips' height (its legs' length; 0 for any other type).
+var _leg := PackedFloat32Array()
 var _altitude := PackedFloat32Array()
 var _top := PackedFloat32Array()
 var _middle := PackedFloat32Array()
@@ -331,14 +336,13 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		var ground := catalog.unit_class(unit) == "ground"
 		_air.append(0 if ground else 1)
 		_bank_max.append(BANK_MAX_GROUND if ground else BANK_MAX)
-		_hop.append(0.0 if hovers or not ground else float(WHEELED.get(unit, 1.0)))
+		_hop.append(0.0 if hovers or not ground else float(GAIT_SHARE.get(unit, 1.0)))
 		var altitude := 0.0
 		if not ground:
 			altitude = float(FLIGHT_MIDDLE.get(unit, box.get_center().y)) - box.get_center().y
 		_altitude.append(altitude)
 		_top.append(box.end.y + altitude)
 		_middle.append(box.get_center().y + altitude)
-		_stride.append(float(WHEEL_STRIDE.get(unit, STRIDE * box.size.y)))
 		var fall := Fall.MACHINE
 		if not ground:
 			fall = Fall.AIRCRAFT
@@ -347,6 +351,12 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		elif _has_channel(meshes.body, Rig.HIP_HEAVY_L):
 			fall = Fall.WALKER
 		_fall.append(fall)
+		var leg := _pivot_height(meshes.body, Rig.HIP_HEAVY_L) if fall == Fall.WALKER else 0.0
+		_leg.append(leg)
+		if fall == Fall.WALKER:
+			_stride.append(2.0 * leg * sin(Rig.HEAVY_HIP * _hop[_hop.size() - 1]))
+		else:
+			_stride.append(float(WHEEL_STRIDE.get(unit, STRIDE * box.size.y)))
 		_death_seconds.append(FIGURE_DEATH if fall == Fall.FIGURE else MACHINE_DEATH)
 		_roll.append(float(DEATH_ROLL.get(unit, DEATH_ROLL_DEFAULT)))
 		_box.append(box)
@@ -616,7 +626,12 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			placed = placed * _body(u, t, now, moving)
 		var basis := placed.basis
 		var origin := placed.origin
-		var custom := Color(Rig.BANK_BASE + _bank[u] if _hovers[t] == 1 else _phase[u], _gait[u] * _hop[t], flash, fade)
+		var x := _phase[u]
+		if _hovers[t] == 1:
+			x = Rig.BANK_BASE + _bank[u]
+		elif _fall[t] == Fall.WALKER:
+			x += Rig.HEAVY_BASE
+		var custom := Color(x, _gait[u] * _hop[t], flash, fade)
 		if _aim[u] > 0.0:
 			custom = Color(_fire_phase(u, t, now) + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
 		_state[u] = custom
@@ -700,6 +715,11 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 					pitch -= FLINCH_PITCH * k
 	if _hovers[t] == 1:
 		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
+	if _leg[t] > 0.0 and _gait[u] > 0.0:
+		# The planted leg's tilt lifts its foot off the ground: the body comes down by as much.
+		var x := _phase[u]
+		var planted := Rig.heavy_step(x) if fposmod(x - 0.5, 2.0) < 1.0 else Rig.heavy_step(x + 1.0)
+		rise -= _leg[t] * (1.0 - cos(Rig.HEAVY_HIP * _gait[u] * _hop[t] * planted))
 	if _melee[t] == 1 and _aim[u] > 0.0 and _fired_at[u] >= 0.0:
 		var since := now - _fired_at[u]
 		var strike := smoothstep(0.0, Rig.PUNCH_OUT, since) * (1.0 - smoothstep(Rig.PUNCH_HOLD, Rig.PUNCH_BACK, since))
@@ -950,6 +970,19 @@ static func _extremes(mesh: Mesh, state: Color = Color(0, 0, 0, 0)) -> PackedVec
 						best = v
 				points.append(best)
 	return points
+
+
+## The height of the pivot of the first part of a mesh rigged on `channel` as its own joint (0 for
+## none): a walker's hip joint's on Rig.HIP_HEAVY_L.
+static func _pivot_height(mesh: Mesh, channel: int) -> float:
+	var arrays := mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_CUSTOM1] == null:
+		return 0.0
+	var joints: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM1]
+	for i: int in range(3, joints.size(), 4):
+		if roundi(joints[i]) == channel:
+			return joints[i - 2]
+	return 0.0
 
 
 ## Whether any part of a mesh is rigged on `channel`, as its own joint or its parent's.

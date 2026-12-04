@@ -254,7 +254,10 @@ int move_after_flags(int flags) {
 // The gait (effect_gait) is the Clash hop: once a step the model lifts GAIT_HOP off the ground on
 // a half sine and lands squashed by GAIT_SQUASH, leaning forward (+Z) by GAIT_LEAN and swaying
 // GAIT_SWAY to either side in turn, each a shear growing with the vertex's height, so the feet
-// stay planted while the head moves most. The hit flash whitens the colour by FLASH_WHITE at its
+// stay planted while the head moves most. A walker's gait (its x GAIT_HEAVY_BASE more than its
+// phase, so a walker is told apart: BattleUnits) does not hop: its weight lands at each footfall,
+// the model squashed by GAIT_HEAVY_SQUASH as its legs reach their full stretch, and it leans and
+// sways less (GAIT_HEAVY_LEAN, GAIT_HEAVY_SWAY). The hit flash whitens the colour by FLASH_WHITE at its
 // height (toon.gdshader); the fade thins the outline over its last INK_FADE_FROM to 1 (ink.gdshader,
 // so a fallen body keeps its line until it is gone) and a hologram's alpha (holo.gdshader), and
 // poses a rigged model in its death (RIG: the die term), while BattleUnits fells the instance.
@@ -262,6 +265,11 @@ const float GAIT_HOP = 0.09;
 const float GAIT_SQUASH = 0.1;
 const float GAIT_LEAN = 0.16;
 const float GAIT_SWAY = 0.05;
+const float GAIT_HEAVY_BASE = 8.0;
+const float GAIT_HEAVY_FROM = 6.0;
+const float GAIT_HEAVY_SQUASH = 0.04;
+const float GAIT_HEAVY_LEAN = 0.06;
+const float GAIT_HEAVY_SWAY = 0.03;
 const float FLASH_WHITE = 0.75;
 const float INK_FADE_FROM = 0.85;
 
@@ -272,6 +280,12 @@ vec3 effect_gait(vec3 vertex, vec4 custom) {
 	float stride = sin(PI * custom.x);
 	float lift = abs(stride);
 	vec3 moved = vertex;
+	if (custom.x >= GAIT_HEAVY_FROM) {
+		moved.y = vertex.y * (1.0 - GAIT_HEAVY_SQUASH * custom.y * pow(lift, 6.0));
+		moved.z += vertex.y * GAIT_HEAVY_LEAN * custom.y;
+		moved.x += vertex.y * GAIT_HEAVY_SWAY * custom.y * stride;
+		return moved;
+	}
 	moved.y = vertex.y * (1.0 - GAIT_SQUASH * custom.y * (1.0 - lift)) + GAIT_HOP * custom.y * lift;
 	moved.z += vertex.y * GAIT_LEAN * custom.y;
 	moved.x += vertex.y * GAIT_SWAY * custom.y * stride;
@@ -364,6 +378,19 @@ const float RIG_DIE_ELBOW = 0.7;
 const float RIG_DIE_HEAVY_HIP = 0.6;
 const float RIG_DIE_HEAVY_KNEE = 1.1;
 
+// A walker's left thigh's reach forward at the gait's phase `x` (1 forward, -1 back; the right's is
+// at x + 1): planted from x 0.5 to 1.5, it goes back at an even pace, so the foot on the ground keeps
+// its place as the body moves over it; then it swings forward on a curve that leaves and meets that
+// pace, a little past either end.
+float rig_heavy_step(float x) {
+	float u = mod(x - 0.5, 2.0);
+	if (u < 1.0) {
+		return 1.0 - 2.0 * u;
+	}
+	float t = u - 1.0;
+	return -(((8.0 * t - 12.0) * t + 2.0) * t + 1.0);
+}
+
 // A shot's kick at `aim`'s share, `shot` seconds after it, easing back over `span` seconds.
 float rig_kick(float aim, float shot, float span) {
 	return aim * (1.0 - smoothstep(0.0, span, shot));
@@ -383,7 +410,7 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	float punch = aim * strike * (1.0 - smoothstep(RIG_PUNCH_HOLD, RIG_PUNCH_BACK, shot));
 	float cock_left = aim * mix(1.0 - strike, wind, odd);
 	float cock_right = aim * mix(wind, 1.0 - strike, odd);
-	float flying = state.y >= 0.0 && state.x >= RIG_BANK_BASE - 1.0 ? 1.0 : 0.0;
+	float flying = state.y >= 0.0 && state.x >= RIG_BANK_BASE - 1.0 && state.x < GAIT_HEAVY_FROM ? 1.0 : 0.0;
 	float battle = state.y < 0.0 ? 1.0 : flying;
 	float die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
 	float live = 1.0 - die;
@@ -440,16 +467,16 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return rig_kick(aim, shot, RIG_KICK_PAIR) * odd;
 	}
 	if (channel == RIG_HIP_HEAVY_L) {
-		return -RIG_HEAVY_HIP * walk * s - RIG_DIE_HEAVY_HIP * die;
+		return -RIG_HEAVY_HIP * walk * rig_heavy_step(state.x) - RIG_DIE_HEAVY_HIP * die;
 	}
 	if (channel == RIG_HIP_HEAVY_R) {
-		return RIG_HEAVY_HIP * walk * s - RIG_DIE_HEAVY_HIP * die;
+		return -RIG_HEAVY_HIP * walk * rig_heavy_step(state.x + 1.0) - RIG_DIE_HEAVY_HIP * die;
 	}
 	if (channel == RIG_KNEE_HEAVY_L) {
-		return RIG_HEAVY_KNEE * walk * max(-s, 0.0) + RIG_DIE_HEAVY_KNEE * die;
+		return RIG_HEAVY_KNEE * walk * max(cos(PI * state.x), 0.0) + RIG_DIE_HEAVY_KNEE * die;
 	}
 	if (channel == RIG_KNEE_HEAVY_R) {
-		return RIG_HEAVY_KNEE * walk * max(s, 0.0) + RIG_DIE_HEAVY_KNEE * die;
+		return RIG_HEAVY_KNEE * walk * max(-cos(PI * state.x), 0.0) + RIG_DIE_HEAVY_KNEE * die;
 	}
 	if (channel == RIG_THRUST) {
 		return (1.0 + RIG_THRUST_FLUTTER * battle * sin(TAU * (RIG_THRUST_RATE * anim_time + 0.37 * pivot_x))

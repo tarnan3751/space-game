@@ -29,7 +29,8 @@ extends RefCounted
 ## smoothstep(0, PUNCH_OUT, shot), punch = aim strike (1 - smoothstep(PUNCH_HOLD, PUNCH_BACK, shot)) on
 ## the side whose turn it is (left on p 0, right on p 1), cock = aim (1 - strike) on that side (it starts
 ## cocked) and aim wind on the other (it winds up for the next blow),
-## flying = 1 when x >= BANK_BASE - 1 and y >= 0 (a hovering model in battle) else 0, and
+## flying = 1 when BANK_BASE - 1 <= x < HEAVY_FROM and y >= 0 (a hovering model in battle) else 0,
+## a walker's x being its phase plus HEAVY_BASE (the shaders' gait does not hop it), and
 ## battle = 1 when y < 0 or flying, else 0.
 ## Most channels turn about an axis through the pivot; SLIDE moves by the stamp's vector and
 ## THRUST scales about the pivot.
@@ -58,11 +59,12 @@ extends RefCounted
 ##   15  BAY_R          Z      -BAY_OPEN smoothstep(0, 1, aim)
 ##   16  SLIDE_L        move   the stamp's vector times kick(KICK_PAIR) on p 0: the left gun of a pair
 ##   17  SLIDE_R        move   the stamp's vector times kick(KICK_PAIR) on p 1
-##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk s - DIE_HEAVY_HIP die: a walker's hips, as HIP_L at half
-##                             the swing
-##   19  HIP_HEAVY_R    X      HEAVY_HIP walk s - DIE_HEAVY_HIP die
-##   20  KNEE_HEAVY_L   X      HEAVY_KNEE walk max(-s, 0) + DIE_HEAVY_KNEE die
-##   21  KNEE_HEAVY_R   X      HEAVY_KNEE walk max(s, 0) + DIE_HEAVY_KNEE die
+##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk heavy_step(x) - DIE_HEAVY_HIP die: a walker's hips at half
+##                             the swing, the planted leg going back at an even pace (heavy_step)
+##   19  HIP_HEAVY_R    X      -HEAVY_HIP walk heavy_step(x + 1) - DIE_HEAVY_HIP die
+##   20  KNEE_HEAVY_L   X      HEAVY_KNEE walk max(cos(PI x), 0) + DIE_HEAVY_KNEE die: a walker's knee
+##                             bends as its leg swings forward, most as it passes under the hip
+##   21  KNEE_HEAVY_R   X      HEAVY_KNEE walk max(-cos(PI x), 0) + DIE_HEAVY_KNEE die
 ##   22  THRUST         scale  (1 + THRUST_FLUTTER battle sin(TAU (THRUST_RATE anim_time + 0.37 pivot.x))
 ##                             - THRUST_IDLE aim) live: a flame flickering in battle (still outside one,
 ##                             as every row is at a zero state), shorter while it hovers to fire, out
@@ -141,8 +143,12 @@ const COCK_BEND := 0.52
 const THRUST_FLUTTER := 0.2
 const THRUST_RATE := 9.0
 const THRUST_IDLE := 0.35
-## What a hovering model's x carries besides its bank (BattleUnits): a zero state is not a flight.
+## What a hovering model's x carries besides its bank (BattleUnits): a zero state is not a flight;
+## what a walker's carries besides its gait's phase (effects.gdshaderinc's GAIT_HEAVY_BASE), and
+## from where an x is a walker's.
 const BANK_BASE := 4.0
+const HEAVY_BASE := 8.0
+const HEAVY_FROM := 6.0
 ## MARCH: walk cycles a second on the clock (two steps each).
 const MARCH_RATE := 0.6
 ## The death's pose: its share of the fade, and radians at its end: the figures' hips (left, right;
@@ -180,7 +186,7 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 	var punch := aim * strike * (1.0 - smoothstep(PUNCH_HOLD, PUNCH_BACK, shot))
 	var cock_left := aim * lerpf(1.0 - strike, wind, odd)
 	var cock_right := aim * lerpf(wind, 1.0 - strike, odd)
-	var flying := 1.0 if state.g >= 0.0 and state.r >= BANK_BASE - 1.0 else 0.0
+	var flying := 1.0 if state.g >= 0.0 and state.r >= BANK_BASE - 1.0 and state.r < HEAVY_FROM else 0.0
 	var battle := 1.0 if state.g < 0.0 else flying
 	var die := smoothstep(0.0, DIE_SPAN, state.a)
 	var live := 1.0 - die
@@ -222,17 +228,29 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		SLIDE_R:
 			return _kick(aim, shot, KICK_PAIR) * odd
 		HIP_HEAVY_L:
-			return -HEAVY_HIP * walk * s - DIE_HEAVY_HIP * die
+			return -HEAVY_HIP * walk * heavy_step(state.r) - DIE_HEAVY_HIP * die
 		HIP_HEAVY_R:
-			return HEAVY_HIP * walk * s - DIE_HEAVY_HIP * die
+			return -HEAVY_HIP * walk * heavy_step(state.r + 1.0) - DIE_HEAVY_HIP * die
 		KNEE_HEAVY_L:
-			return HEAVY_KNEE * walk * maxf(-s, 0.0) + DIE_HEAVY_KNEE * die
+			return HEAVY_KNEE * walk * maxf(cos(PI * state.r), 0.0) + DIE_HEAVY_KNEE * die
 		KNEE_HEAVY_R:
-			return HEAVY_KNEE * walk * maxf(s, 0.0) + DIE_HEAVY_KNEE * die
+			return HEAVY_KNEE * walk * maxf(-cos(PI * state.r), 0.0) + DIE_HEAVY_KNEE * die
 		THRUST:
 			return (1.0 + THRUST_FLUTTER * battle * sin(TAU * (THRUST_RATE * Motion.clock() + 0.37 * pivot_x))
 				- THRUST_IDLE * aim) * live
 	return 0.0
+
+
+## A walker's left thigh's reach forward at the gait's phase `x` (1 forward, -1 back; the right's is at
+## x + 1): planted from x 0.5 to 1.5, it goes back at an even pace, so the foot on the ground keeps
+## its place as the body moves over it; then it swings forward on a curve that leaves and meets that
+## pace, a little past either end.
+static func heavy_step(x: float) -> float:
+	var u := fposmod(x - 0.5, 2.0)
+	if u < 1.0:
+		return 1.0 - 2.0 * u
+	var t := u - 1.0
+	return -(((8.0 * t - 12.0) * t + 2.0) * t + 1.0)
 
 
 ## A shot's kick at `aim`'s share, `shot` seconds after it, easing back over `span` seconds.
