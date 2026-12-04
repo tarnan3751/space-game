@@ -194,7 +194,7 @@ const STAND_EASE := 2.0
 const LUNGE := 0.08
 const LUNGE_PITCH := 0.12
 const WIND_PITCH := 0.06
-const LEAN := {"skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
+const LEAN := {"jet_trooper": 0.44, "skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
 const GO_EASE := 4.0
 ## How little of a rock or a lean is left before the body layer stops looking at it.
 const GO_STILL := 0.01
