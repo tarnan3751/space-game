@@ -41,8 +41,9 @@ extends RefCounted
 ##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0) + DIE_KNEE die: the left knee bends while its
 ##                             leg is behind
 ##   4   KNEE_R         X      KNEE_BEND walk max(s, 0) + DIE_KNEE die
-##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick(KICK_AIM)) live - DIE_AIM die: the arms
-##                             and the gun raised to aim, kicked up by each shot, flung up dying
+##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick(KICK_AIM) - SETTLE aim wind) live -
+##                             DIE_AIM die: the arms and the gun raised to aim, settling as a shot
+##                             comes, kicked up by each, flung up dying
 ##   6   SHOULDER_L     X      (ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left)
 ##                             + COCK_SWING cock(left)) live - DIE_SHOULDER_L die
 ##   7   SHOULDER_R     X      (-ARM_SWING walk s - PUNCH_SWING punch(right) + COCK_SWING cock(right))
@@ -54,11 +55,13 @@ extends RefCounted
 ##                             cock(right)) live + DIE_ELBOW die
 ##   10  WHEEL          X      PI x: a turn every cycle, so the phase's wrap at 2 never jumps
 ##   12  BANK           Z      (x - BANK_BASE) flying (a hovering model's roll into a turn)
-##   13  SLIDE          move   the stamp's vector times kick(KICK_SLIDE): a barrel's recoil
+##   13  SLIDE          move   the stamp's vector times kick(KICK_SLIDE) - PREROLL aim wind: a barrel's
+##                             recoil, eased forward into battery as a shot comes
 ##   14  BAY_L          Z      BAY_OPEN smoothstep(0, 1, aim): a bay door hinged on its left edge
 ##   15  BAY_R          Z      -BAY_OPEN smoothstep(0, 1, aim)
-##   16  SLIDE_L        move   the stamp's vector times kick(KICK_PAIR) on p 0: the left gun of a pair
-##   17  SLIDE_R        move   the stamp's vector times kick(KICK_PAIR) on p 1
+##   16  SLIDE_L        move   the stamp's vector times kick(KICK_PAIR) - PREROLL aim wind on p 0: the
+##                             left gun of a pair
+##   17  SLIDE_R        move   the stamp's vector times kick(KICK_PAIR) - PREROLL aim wind on p 1
 ##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk heavy_step(x) - DIE_HEAVY_HIP die: a walker's hips at half
 ##                             the swing, the planted leg going back at an even pace (heavy_step)
 ##   19  HIP_HEAVY_R    X      -HEAVY_HIP walk heavy_step(x + 1) - DIE_HEAVY_HIP die
@@ -131,6 +134,10 @@ const WIND_SECONDS := 0.25
 const KICK_AIM := 0.12
 const KICK_SLIDE := 0.35
 const KICK_PAIR := 0.3
+## The wind-up's pre-roll before a shot: a barrel eases forward this share of its kick, an aimed
+## group settles this much (radians, down).
+const PREROLL := 0.15
+const SETTLE := 0.05
 ## A punch (seconds from its blow): out to its full reach by PUNCH_OUT, held to PUNCH_HOLD, back by
 ## PUNCH_BACK, fast out and slower back; the cock, the arm pulled back COCK_SWING at the shoulder and
 ## COCK_BEND more at the elbow.
@@ -200,7 +207,7 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		KNEE_R:
 			return KNEE_BEND * walk * maxf(s, 0.0) + DIE_KNEE * die
 		AIM:
-			return -(AIM_RAISE * aim + RECOIL_KICK * _kick(aim, shot, KICK_AIM)) * live - DIE_AIM * die
+			return -(AIM_RAISE * aim + RECOIL_KICK * _kick(aim, shot, KICK_AIM) - SETTLE * aim * wind) * live - DIE_AIM * die
 		SHOULDER_L:
 			return (ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd) + COCK_SWING * cock_left) * live \
 				- DIE_SHOULDER_L * die
@@ -218,15 +225,15 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		BANK:
 			return (state.r - BANK_BASE) * flying
 		SLIDE:
-			return _kick(aim, shot, KICK_SLIDE)
+			return _kick(aim, shot, KICK_SLIDE) - PREROLL * aim * wind
 		BAY_L:
 			return BAY_OPEN * smoothstep(0.0, 1.0, aim)
 		BAY_R:
 			return -BAY_OPEN * smoothstep(0.0, 1.0, aim)
 		SLIDE_L:
-			return _kick(aim, shot, KICK_PAIR) * (1.0 - odd)
+			return (_kick(aim, shot, KICK_PAIR) - PREROLL * aim * wind) * (1.0 - odd)
 		SLIDE_R:
-			return _kick(aim, shot, KICK_PAIR) * odd
+			return (_kick(aim, shot, KICK_PAIR) - PREROLL * aim * wind) * odd
 		HIP_HEAVY_L:
 			return -HEAVY_HIP * walk * heavy_step(state.r) - DIE_HEAVY_HIP * die
 		HIP_HEAVY_R:

@@ -36,7 +36,7 @@ void vertex() {
 	clock = effect_clock(flags, MODEL_MATRIX);
 	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, UV.y, VERTEX, NORMAL);
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, VERTEX, NORMAL);
-	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM), NORMAL, UV.y, move_after_flags(flags), phase,
+	VERTEX = effect_vertex(effect_gait(VERTEX, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz), NORMAL, UV.y, move_after_flags(flags), phase,
 		MODEL_MATRIX, clock);
 	hit_flash = INSTANCE_CUSTOM.z;
 #ifdef GHOST_OVER

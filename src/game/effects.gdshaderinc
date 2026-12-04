@@ -257,7 +257,10 @@ int move_after_flags(int flags) {
 // stay planted while the head moves most. A walker's gait (its x GAIT_HEAVY_BASE more than its
 // phase, so a walker is told apart: BattleUnits) does not hop: its weight lands at each footfall,
 // the model squashed by GAIT_HEAVY_SQUASH as its legs reach their full stretch, and it leans and
-// sways less (GAIT_HEAVY_LEAN, GAIT_HEAVY_SWAY). The hit flash whitens the colour by FLASH_WHITE at its
+// sways less (GAIT_HEAVY_LEAN, GAIT_HEAVY_SWAY). While a unit aims (y < 0) it breathes, so it
+// never stands frozen between shots: it swells GAIT_BREATH of each vertex's height on a sine of
+// GAIT_BREATH_RATE a second and sways GAIT_BREATH_SWAY at half that rate, in its aim's share, each
+// unit on a phase of its own from where it stands (`origin`, on `clock`). The hit flash whitens the colour by FLASH_WHITE at its
 // height (toon.gdshader); the fade thins the outline over its last INK_FADE_FROM to 1 (ink.gdshader,
 // so a fallen body keeps its line until it is gone) and a hologram's alpha (holo.gdshader), and
 // poses a rigged model in its death (RIG: the die term), while BattleUnits fells the instance.
@@ -270,11 +273,21 @@ const float GAIT_HEAVY_FROM = 6.0;
 const float GAIT_HEAVY_SQUASH = 0.04;
 const float GAIT_HEAVY_LEAN = 0.06;
 const float GAIT_HEAVY_SWAY = 0.03;
+const float GAIT_BREATH = 0.02;
+const float GAIT_BREATH_RATE = 0.9;
+const float GAIT_BREATH_SWAY = 0.012;
 const float FLASH_WHITE = 0.75;
 const float INK_FADE_FROM = 0.85;
 
-vec3 effect_gait(vec3 vertex, vec4 custom) {
-	if (custom.y <= 0.0) {
+vec3 effect_gait(vec3 vertex, vec4 custom, float clock, vec3 origin) {
+	if (custom.y < 0.0) {
+		float breath = TAU * GAIT_BREATH_RATE * clock + dot(origin.xz, vec2(0.731, 0.419));
+		vec3 breathed = vertex;
+		breathed.y = vertex.y * (1.0 - GAIT_BREATH * custom.y * sin(breath));
+		breathed.x -= vertex.y * GAIT_BREATH_SWAY * custom.y * sin(0.5 * breath);
+		return breathed;
+	}
+	if (custom.y == 0.0) {
 		return vertex;
 	}
 	float stride = sin(PI * custom.x);
@@ -350,6 +363,10 @@ const float RIG_WIND_SHARE = 0.49;
 const float RIG_KICK_AIM = 0.12;
 const float RIG_KICK_SLIDE = 0.35;
 const float RIG_KICK_PAIR = 0.3;
+// The wind-up's pre-roll before a shot: a barrel eases forward this share of its kick, an aimed
+// group settles this much (radians, down).
+const float RIG_PREROLL = 0.15;
+const float RIG_SETTLE = 0.05;
 // A punch (seconds from its blow): out to its full reach by RIG_PUNCH_OUT, held to RIG_PUNCH_HOLD,
 // back by RIG_PUNCH_BACK; the side whose turn it is starts cocked, and over the wind-up the other
 // side cocks for the next blow: pulled back RIG_COCK_SWING at the shoulder, RIG_COCK_BEND more at
@@ -427,7 +444,8 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return RIG_KNEE_BEND * walk * max(s, 0.0) + RIG_DIE_KNEE * die;
 	}
 	if (channel == RIG_AIM) {
-		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * rig_kick(aim, shot, RIG_KICK_AIM)) * live - RIG_DIE_AIM * die;
+		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * rig_kick(aim, shot, RIG_KICK_AIM) - RIG_SETTLE * aim * wind) * live
+			- RIG_DIE_AIM * die;
 	}
 	if (channel == RIG_SHOULDER_L) {
 		return (RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd) + RIG_COCK_SWING * cock_left) * live
@@ -452,7 +470,7 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return (state.x - RIG_BANK_BASE) * flying;
 	}
 	if (channel == RIG_SLIDE) {
-		return rig_kick(aim, shot, RIG_KICK_SLIDE);
+		return rig_kick(aim, shot, RIG_KICK_SLIDE) - RIG_PREROLL * aim * wind;
 	}
 	if (channel == RIG_BAY_L) {
 		return RIG_BAY_OPEN * smoothstep(0.0, 1.0, aim);
@@ -461,10 +479,10 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return -RIG_BAY_OPEN * smoothstep(0.0, 1.0, aim);
 	}
 	if (channel == RIG_SLIDE_L) {
-		return rig_kick(aim, shot, RIG_KICK_PAIR) * (1.0 - odd);
+		return (rig_kick(aim, shot, RIG_KICK_PAIR) - RIG_PREROLL * aim * wind) * (1.0 - odd);
 	}
 	if (channel == RIG_SLIDE_R) {
-		return rig_kick(aim, shot, RIG_KICK_PAIR) * odd;
+		return (rig_kick(aim, shot, RIG_KICK_PAIR) - RIG_PREROLL * aim * wind) * odd;
 	}
 	if (channel == RIG_HIP_HEAVY_L) {
 		return -RIG_HEAVY_HIP * walk * rig_heavy_step(state.x) - RIG_DIE_HEAVY_HIP * die;

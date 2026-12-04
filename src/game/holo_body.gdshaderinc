@@ -39,7 +39,7 @@ void vertex() {
 	effect_move(flags, CUSTOM0, CUSTOM3, move_clock(MOVE_HOLD, clock), clock, phase, UV.y, rigged, NORMAL);
 	vec3 normal = NORMAL;
 	effect_rig(flags, CUSTOM1, CUSTOM2, INSTANCE_CUSTOM, clock, rigged, normal);
-	vec3 spun = effect_gait(rigged, INSTANCE_CUSTOM);
+	vec3 spun = effect_gait(rigged, INSTANCE_CUSTOM, clock, MODEL_MATRIX[3].xyz);
 	VERTEX = effect_vertex(spun, normal, UV.y, move_after_flags(flags), phase, MODEL_MATRIX, clock);
 	world_y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
 	fade = INSTANCE_CUSTOM.w;
