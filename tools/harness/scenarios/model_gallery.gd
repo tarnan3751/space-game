@@ -51,12 +51,19 @@ const CLOSE_UP_SIZE := 20.0
 const DETAIL_SIZE := 10.0
 ## The widest stretch of a row (cells) one close-up shows: a row is shot in even parts no wider.
 const ROW_PART_CELLS := 20
-## The defences' and traps' level rows (_defence_levels): levels a row, cells between levels, the
-## play camera's size they are shot at, and the trap close-ups' camera size a cell of footprint.
+## The level rows (_level_rows) of the categories in LEVEL_ROW_CATEGORIES: levels a row, cells
+## between levels, the play camera's size they are shot at, and the trap close-ups' camera size a
+## cell of footprint. The core's and the resources' rows are framed ROW_LIFT_SHARE of their
+## tallest model higher, also shot at the widest zoom, and their levels close up, each alone, at
+## CLOSE_SIZE a cell of footprint or a share of its top, whichever is larger (CLOSE_TOP_SHARE).
+const LEVEL_ROW_CATEGORIES := ["core", "resources", "defense", "traps"]
 const LEVELS_PER_ROW := 5
 const LEVEL_GAP := 3
 const PLAY_SIZE := 24.0
 const TRAP_CLOSE_SIZE := 2.2
+const CLOSE_SIZE := 2.4
+const CLOSE_TOP_SHARE := 1.25
+const ROW_LIFT_SHARE := 0.4
 ## Seconds the overview is held before the frame rate is read. Performance.TIME_FPS counts the
 ## last whole second, so only after two does it cover a second with the page already settled.
 const SETTLE_SECONDS := 2.1
@@ -149,20 +156,22 @@ func run(main: MainScript) -> void:
 			await screenshot(name)
 		gallery.queue_free()
 		await frames(1)
-	await _defence_levels(main)
+	await _level_rows(main)
 
 
-## Each defence's and trap's levels apart from any other model, so none hides another: a row of
-## at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot at the play camera
-## (PLAY_SIZE) as "<type>-levels"; and each trap at its first, middle and top level close up
-## (TRAP_CLOSE_SIZE, under the camera's own closest zoom, so its parts can be told apart), as
-## "<type>-<level>-close".
-func _defence_levels(main: MainScript) -> void:
+## Each core, resource, defence and trap type's levels apart from any other model, so none hides
+## another: a row of at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot at
+## the play camera (PLAY_SIZE) as "<type>-levels"; each trap at its first, middle and top level
+## close up (TRAP_CLOSE_SIZE, under the camera's own closest zoom, so its parts can be told
+## apart), as "<type>-<level>-close"; and each core and resource type's rows also at the widest
+## zoom (OVERVIEW_SIZE) as "<type>-levels-wide", and every level of it alone, whole and centred,
+## as "<type>-<level>-close" (_close).
+func _level_rows(main: MainScript) -> void:
 	var catalog: Catalog = main.state.catalog
 	var grid: Vector2i = catalog.grid_size
 	for type: String in catalog.types():
 		var category := catalog.category_of(type)
-		if type == WALL_TYPE or (category != "defense" and category != "traps"):
+		if type == WALL_TYPE or not LEVEL_ROW_CATEGORIES.has(category):
 			continue
 		var size := catalog.size_of(type)
 		var levels := catalog.max_level(type)
@@ -180,9 +189,17 @@ func _defence_levels(main: MainScript) -> void:
 			view.position = main.base_view.cell_to_world(origin + Vector2i(index % LEVELS_PER_ROW, index / LEVELS_PER_ROW) * step, size)
 			holder.add_child(view)
 			views.append(view)
-		# The block's middle: between its first view and the far corner of its last row's span.
+		# The block's middle: between its first view and the far corner of its last row's span; for
+		# the core and the resources lifted by a share of the tallest model (ROW_LIFT_SHARE), so the
+		# far levels' tops clear the top bar.
 		var far := views[columns - 1].position + views[(rows - 1) * LEVELS_PER_ROW].position - views[0].position
-		zoom_to(main, PLAY_SIZE, (views[0].position + far) * 0.5)
+		var middle := (views[0].position + far) * 0.5
+		if category == "core" or category == "resources":
+			var tallest := 0.0
+			for view: BuildingView in views:
+				tallest = maxf(tallest, view.site_height())
+			middle.y += tallest * ROW_LIFT_SHARE
+		zoom_to(main, PLAY_SIZE, middle)
 		await frames(4)
 		await screenshot("%s-levels" % type)
 		if category == "traps":
@@ -190,8 +207,31 @@ func _defence_levels(main: MainScript) -> void:
 				frame_world(main, TRAP_CLOSE_SIZE * size, views[level - 1].position + Vector3(0, 0.3, 0))
 				await frames(4)
 				await screenshot("%s-%d-close" % [type, level])
+		elif category == "core" or category == "resources":
+			zoom_to(main, OVERVIEW_SIZE, middle)
+			await frames(4)
+			await screenshot("%s-levels-wide" % type)
+			for view: BuildingView in views:
+				await _close(main, view)
 		holder.queue_free()
 		await frames(1)
+
+
+## One level close up and alone (the others hidden meanwhile), whole and centred: framed on its
+## middle height at CLOSE_SIZE a cell of footprint or CLOSE_TOP_SHARE of its top, whichever is
+## larger, shot as "<type>-<level>-close".
+func _close(main: MainScript, view: BuildingView) -> void:
+	var holder := view.get_parent()
+	for other: Node in holder.get_children():
+		(other as Node3D).visible = other == view
+	var top := view.site_height()
+	frame_world(main, maxf(CLOSE_SIZE * view.footprint_size, top * CLOSE_TOP_SHARE), view.position + Vector3(0, top * 0.45, 0))
+	var shown: Array[BuildingView] = [view]
+	_check_clear_of_hud(main, shown, "%s %d close" % [view.building_type, view.building_level])
+	await frames(4)
+	await screenshot("%s-%d-close" % [view.building_type, view.building_level])
+	for other: Node in holder.get_children():
+		(other as Node3D).visible = true
 
 
 ## Every type in the catalog: {"type", "category", "levels", "size"}.

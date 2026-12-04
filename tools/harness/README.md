@@ -359,10 +359,15 @@ zoom (camera size 10), where outlines, bands and textures can be read; all are f
 `camera.zoom_at` and `camera.pan`. Each close-up and detail shot checks, in both modes, that
 every model in it has its footprint's corners and its top on the screen and outside the Build
 button. The frame rate is only meaningful when
-nothing else is loading the machine. After the pages, each defence's and trap's levels (the wall
-aside) stand on the field alone, five to a row, three cells apart, so no model hides another, shot
-at the play camera (size 24) as `<type>-levels`; and each trap at its first, middle and top level
-close up (camera size 2.2 a cell of footprint, closer than a player zooms) as `<type>-<level>-close`.
+nothing else is loading the machine. After the pages, the levels of each core, resource, defence
+and trap type (the wall aside) stand on the field alone, five to a row, three cells apart, so no
+model hides another, shot at the play camera (size 24) as `<type>-levels` (the core's and the
+resources' framed 0.4 of their tallest model higher, so the far levels clear the top bar); each trap
+at its first, middle and top level close up (camera size 2.2 a cell of footprint, closer than a
+player zooms) as `<type>-<level>-close`; and each core and resource type's rows again at the widest
+zoom (size 44) as `<type>-levels-wide`, and every one of its levels alone (the others hidden),
+whole and centred on its middle height at 2.4 a cell of footprint or 1.25 times its top, whichever
+is larger, as `<type>-<level>-close`, each checked on the screen and clear of the Build button.
 In both modes it checks every model, built for its level's tier (`BuildingModels.tier_of`): one
 body `MeshInstance3D` and up to `Parts.max_moving(tier)` more (the moving parts that stay nodes:
 three at most, four at Crown; the folded ones are in the body), each with an outline instance beside it on `MaterialKit.ink()` that casts
