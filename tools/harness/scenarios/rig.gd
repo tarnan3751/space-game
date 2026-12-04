@@ -8,8 +8,9 @@ extends HarnessScenario
 ## two moments; turned in profile, facing the screen's left, so the stride and the raise show.
 ## Checks on the CPU, through Rig's mirror of the shaders' angles, posing every vertex of the mesh
 ## (its CUSTOM1 and CUSTOM2): at each walking phase the forward leg is the one the phase says and
-## no point dips below the ground; the muzzle socket points LOW_READY (30 degrees down) as built,
-## within AIM_SLACK of level fully aimed, and kicked up by a shot.
+## no point dips below the ground; the muzzle socket points up across the chest as built (port arms,
+## more than PORT_UP up and to the left), within AIM_SLACK of level and forward fully aimed, and
+## kicked up by a shot.
 ##
 ## Part 1b, the roster: every unit type's model drawn as built at a zero state (outside a battle,
 ## every row at rest, a flame's flicker too), and posed through Rig at ROSTER_STATES (walking at
@@ -47,6 +48,7 @@ const SPACING := 1.0
 const PROFILE := -90.0
 const GROUND_SLACK := 0.005
 const AIM_SLACK := 0.12
+const PORT_UP := 0.8
 const AIM_TOLERANCE := 10.0
 ## How far a turret's bolt may start from the muzzle socket it left: the shake of a hit
 ## (BattleView.SHAKE) moves the turret after its shot, either way.
@@ -156,7 +158,8 @@ func _poses(main: MainScript) -> void:
 	check(socket != null, "the ranger has a muzzle socket")
 	if socket == null or inner.size() != vertices.size() * 4:
 		return
-	check(roundi(socket.rig.w) == Rig.AIM, "its muzzle is on the aim group")
+	check(roundi(socket.rig.w) == Rig.PORT and roundi(socket.rig2.w) == Rig.AIM,
+		"its muzzle turns on its grip (PORT) under the aim group")
 
 	for spec: Array in POSES:
 		var state := Color(spec[1], spec[2], 0, 0)
@@ -185,7 +188,9 @@ func _poses(main: MainScript) -> void:
 			"walking, right leg forward":
 				check(right_z > left_z + 0.05, "%s: the right leg is ahead" % spec[0])
 			"standing":
-				check(absf(direction.normalized().y + 0.5) < 0.05, "standing: the rifle points 30 degrees down")
+				var carried := direction.normalized()
+				check(carried.y > PORT_UP and carried.x > 0.2, "standing: the rifle is carried up across the chest (%s)"
+					% carried)
 			"aimed":
 				check(absf(direction.y) < AIM_SLACK and direction.z > 0.9, "aimed: the rifle is level and forward")
 			"shot, at the kick":

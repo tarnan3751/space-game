@@ -36,10 +36,11 @@ extends RefCounted
 ## THRUST scales about the pivot.
 ##
 ##   id  channel        kind   angle or amount
-##   1   HIP_L          X      -HIP_SWING walk s - DIE_HIP_L die: the left thigh forward while s > 0
+##   1   HIP_L          X      -HIP_SWING walk s - BRACE_HIP_L aim - DIE_HIP_L die: the left thigh
+##                             forward while s > 0, and as it aims (a shooter's stagger)
 ##   2   HIP_R          X      +HIP_SWING walk s - DIE_HIP_R die
-##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0) + DIE_KNEE die: the left knee bends while its
-##                             leg is behind
+##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0) + BRACE_KNEE aim + DIE_KNEE die: the left knee
+##                             bends while its leg is behind, and as it aims
 ##   4   KNEE_R         X      KNEE_BEND walk max(s, 0) + DIE_KNEE die
 ##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick(KICK_AIM) - SETTLE aim wind) live -
 ##                             DIE_AIM die: the arms and the gun raised to aim, settling as a shot
@@ -74,6 +75,8 @@ extends RefCounted
 ##                             - THRUST_IDLE aim) live: a flame flickering in battle (still outside one,
 ##                             as every row is at a zero state), shorter while it hovers to fire, out
 ##                             as it dies
+##   23  PORT           X      PORT_DROP aim live + DIE_PORT die: a gun carried at port arms, about its
+##                             grip under the aim group, brought down level to aim, along the body dying
 ##
 ## A vertex carrying Surf.MARCH (a building's figure, LowPolyMesh.flags) reads the state
 ## (2 fract(MARCH_RATE anim_time), 1) in place of a zero one: it walks on the clock, the same as the
@@ -105,20 +108,21 @@ const HIP_HEAVY_R := 19
 const KNEE_HEAVY_L := 20
 const KNEE_HEAVY_R := 21
 const THRUST := 22
+const PORT := 23
 
 ## The channels that read the aim's share or the fire phase: a model with any of them aims while
 ## it attacks (BattleUnits).
 const AIMING: Array[int] = [AIM, SHOULDER_L, SHOULDER_R, ELBOW_L, ELBOW_R, SLIDE, BAY_L, BAY_R, SLIDE_L,
-	SLIDE_R, THRUST]
+	SLIDE_R, THRUST, PORT]
 
 ## Radians, as effects.gdshaderinc has them: the hips' swing either way (44 degrees), the knee's
-## bend (70), the aim's raise (30, a low-ready gun brought level) and a shot's kick (16); an arm's
+## bend (70), the aim's raise (30, the arms brought up to aim) and a shot's kick (24); an arm's
 ## counter-swing (35) and its elbow's bend (30); a punch's swing forward at the shoulder (50) and
 ## its reach at the elbow (80); a bay door's opening (80); a walker's hips (22) and knees (40).
 const HIP_SWING := 0.7679
 const KNEE_BEND := 1.2217
 const AIM_RAISE := 0.5236
-const RECOIL_KICK := 0.2793
+const RECOIL_KICK := 0.4189
 const ARM_SWING := 0.6109
 const ELBOW_BEND := 0.5236
 const PUNCH_SWING := 0.8727
@@ -140,6 +144,16 @@ const KICK_PAIR := 0.3
 ## group settles this much (radians, down).
 const PREROLL := 0.15
 const SETTLE := 0.05
+## A gun carried at port arms (PORT, about its grip, under the aim group) is brought down this far
+## as it aims, so it ends level (the ranger's blaster: 61 degrees up as carried, plus AIM_RAISE);
+## and a figure braces as it aims: its left thigh forward and its left knee bent, the right leg
+## straight under it (one swung back would dig its toe into the ground).
+const PORT_DROP := 1.582
+## A carried gun's turn on its grip as its figure dies, so with the arms flung it ends along the
+## fallen body, past its head, not propping it up.
+const DIE_PORT := 1.8
+const BRACE_HIP_L := 0.3
+const BRACE_KNEE := 0.35
 ## A punch (seconds from its blow): out to its full reach by PUNCH_OUT, held to PUNCH_HOLD, back by
 ## PUNCH_BACK, fast out and slower back; the cock, the arm pulled back COCK_SWING at the shoulder and
 ## COCK_BEND more at the elbow.
@@ -201,11 +215,11 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 	var live := 1.0 - die
 	match channel:
 		HIP_L:
-			return -HIP_SWING * walk * s - DIE_HIP_L * die
+			return -HIP_SWING * walk * s - BRACE_HIP_L * aim - DIE_HIP_L * die
 		HIP_R:
 			return HIP_SWING * walk * s - DIE_HIP_R * die
 		KNEE_L:
-			return KNEE_BEND * walk * maxf(-s, 0.0) + DIE_KNEE * die
+			return KNEE_BEND * walk * maxf(-s, 0.0) + BRACE_KNEE * aim + DIE_KNEE * die
 		KNEE_R:
 			return KNEE_BEND * walk * maxf(s, 0.0) + DIE_KNEE * die
 		AIM:
@@ -244,6 +258,8 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 			return HEAVY_KNEE * walk * maxf(cos(PI * state.r), 0.0) + DIE_HEAVY_KNEE * die
 		KNEE_HEAVY_R:
 			return HEAVY_KNEE * walk * maxf(-cos(PI * state.r), 0.0) + DIE_HEAVY_KNEE * die
+		PORT:
+			return PORT_DROP * aim * live + DIE_PORT * die
 		THRUST:
 			return (1.0 + THRUST_FLUTTER * battle * sin(TAU * (THRUST_RATE * Motion.clock() + 0.37 * pivot_x))
 				- THRUST_IDLE * aim) * live

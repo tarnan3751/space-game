@@ -346,11 +346,12 @@ const int RIG_HIP_HEAVY_R = 19;
 const int RIG_KNEE_HEAVY_L = 20;
 const int RIG_KNEE_HEAVY_R = 21;
 const int RIG_THRUST = 22;
-// Radians, as Rig has them: 44, 70, 30 and 16 degrees; 35 and 30; 50 and 80; 80; 22 and 40.
+const int RIG_PORT = 23;
+// Radians, as Rig has them: 44, 70, 30 and 24 degrees; 35 and 30; 50 and 80; 80; 22 and 40.
 const float RIG_HIP_SWING = 0.7679;
 const float RIG_KNEE_BEND = 1.2217;
 const float RIG_AIM_RAISE = 0.5236;
-const float RIG_RECOIL_KICK = 0.2793;
+const float RIG_RECOIL_KICK = 0.4189;
 const float RIG_ARM_SWING = 0.6109;
 const float RIG_ELBOW_BEND = 0.5236;
 const float RIG_PUNCH_SWING = 0.8727;
@@ -367,6 +368,15 @@ const float RIG_KICK_PAIR = 0.3;
 // group settles this much (radians, down).
 const float RIG_PREROLL = 0.15;
 const float RIG_SETTLE = 0.05;
+// A gun carried at port arms (PORT, about its grip, under the aim group) is brought down this far
+// as it aims, so it ends level; and a figure braces as it aims: its left thigh forward and its left
+// knee bent, the right leg straight under it (radians).
+const float RIG_PORT_DROP = 1.582;
+// A carried gun's turn on its grip as its figure dies, so with the arms flung it ends along the
+// fallen body, past its head, not propping it up.
+const float RIG_DIE_PORT = 1.8;
+const float RIG_BRACE_HIP_L = 0.3;
+const float RIG_BRACE_KNEE = 0.35;
 // A punch (seconds from its blow): out to its full reach by RIG_PUNCH_OUT, held to RIG_PUNCH_HOLD,
 // back by RIG_PUNCH_BACK; the side whose turn it is starts cocked, and over the wind-up the other
 // side cocks for the next blow: pulled back RIG_COCK_SWING at the shoulder, RIG_COCK_BEND more at
@@ -432,13 +442,13 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	float die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
 	float live = 1.0 - die;
 	if (channel == RIG_HIP_L) {
-		return -RIG_HIP_SWING * walk * s - RIG_DIE_HIP_L * die;
+		return -RIG_HIP_SWING * walk * s - RIG_BRACE_HIP_L * aim - RIG_DIE_HIP_L * die;
 	}
 	if (channel == RIG_HIP_R) {
 		return RIG_HIP_SWING * walk * s - RIG_DIE_HIP_R * die;
 	}
 	if (channel == RIG_KNEE_L) {
-		return RIG_KNEE_BEND * walk * max(-s, 0.0) + RIG_DIE_KNEE * die;
+		return RIG_KNEE_BEND * walk * max(-s, 0.0) + RIG_BRACE_KNEE * aim + RIG_DIE_KNEE * die;
 	}
 	if (channel == RIG_KNEE_R) {
 		return RIG_KNEE_BEND * walk * max(s, 0.0) + RIG_DIE_KNEE * die;
@@ -495,6 +505,9 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	}
 	if (channel == RIG_KNEE_HEAVY_R) {
 		return RIG_HEAVY_KNEE * walk * max(-cos(PI * state.x), 0.0) + RIG_DIE_HEAVY_KNEE * die;
+	}
+	if (channel == RIG_PORT) {
+		return RIG_PORT_DROP * aim * live + RIG_DIE_PORT * die;
 	}
 	if (channel == RIG_THRUST) {
 		return (1.0 + RIG_THRUST_FLUTTER * battle * sin(TAU * (RIG_THRUST_RATE * anim_time + 0.37 * pivot_x))

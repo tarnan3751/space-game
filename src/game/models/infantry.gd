@@ -11,12 +11,13 @@ extends RefCounted
 ## trooper's wings and the brawler's shoulder plates (_plate); the suits keep the colonist's paint.
 
 ## The ranger's blaster, held across the chest: how far it reaches behind the grip hand and past
-## it to the muzzle, the way it points (forward and 30 degrees down, raised level when it aims:
-## Rig.AIM, and carried 15 degrees across the body to its left; BattleUnits turns the ranger by as
+## it to the muzzle, the way it points as carried (port arms: up across the chest to the left, 61
+## degrees over level, brought down level as it aims: Rig.PORT about the grip under Rig.AIM, which
+## raises the arms; it then points 21 degrees to the left, and BattleUnits turns the ranger by as
 ## much while it aims) and how far along it the fore hand holds it from the grip.
 const STOCK_LENGTH := 0.1
 const BARREL_LENGTH := 0.32
-const LOW_READY := Vector3(0.2241, -0.5, 0.8365)
+const PORT_ARMS := Vector3(0.35, 0.8, 0.45)
 const FORE_SPAN := 0.05
 
 ## The breacher's colonist scale (0.85 tall) and the brawler's automaton scale (about 1.0 tall to
@@ -46,10 +47,10 @@ static var FLAME := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, S
 static var ORANGE_SMALL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY)
 
 
-## The ranger: the colonist with a fat comic blaster held across its chest, pointing forward and
-## down, and a pack over its backpack, rigged (Figures.walk_rig): its legs walk, and its arms and
-## the blaster are one group on Rig.AIM, raised to aim and kicked by each shot; the blaster's muzzle
-## is its `muzzle` socket.
+## The ranger: the colonist with a fat comic blaster carried at port arms, up across its chest, and
+## a pack over its backpack, rigged (Figures.walk_rig): its legs walk, its arms and the blaster are
+## one group on Rig.AIM, raised to aim and kicked by each shot, and the blaster turns on its grip on
+## Rig.PORT under them, brought down level to aim; the blaster's muzzle is its `muzzle` socket.
 static func build_ranger(p: Parts) -> void:
 	var m := p.body
 	var pose := _low_ready()
@@ -59,9 +60,11 @@ static func build_ranger(p: Parts) -> void:
 	var ink := m.ink
 	m.ink = Figures.FIGURE_INK
 	var grip := _hand(j, 1, 1.0)
-	m.rig = rigging.shoulders[1]
-	_rifle(m, grip, grip + LOW_READY.normalized() * FORE_SPAN, p.tier)
+	m.rig = Rig.part(Rig.PORT, grip)
+	m.rig2 = rigging.shoulders[1]
+	_rifle(m, grip, grip + PORT_ARMS.normalized() * FORE_SPAN, p.tier)
 	m.rig = Vector4.ZERO
+	m.rig2 = Vector4.ZERO
 	_ranger_pack(m, j.waist, _torso_top(j, 1.0))
 	m.ink = ink
 
@@ -150,8 +153,8 @@ static func build_brawler(p: Parts) -> void:
 
 ## The blaster's carry, on the neutral pose (Figures.neutral) the rig walks from: the right hand at
 ## the grip in front of the chest, its elbow bent hard, the left forearm across the chest to the
-## fore end beside it, so the blaster lies against the cream torso, pointing forward and down
-## (LOW_READY), and breaks the figure's outline from the front and the back.
+## fore end beside it, so the blaster stands against the cream torso, pointing up across it to the
+## left (PORT_ARMS), and breaks the figure's outline from the front and the back.
 static func _low_ready() -> Figures.Pose:
 	var pose := Figures.neutral()
 	pose.shoulder_swing = PackedFloat32Array([58.0, 15.0])
