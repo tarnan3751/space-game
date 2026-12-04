@@ -11,7 +11,8 @@ extends Node3D
 ## heading's change a second) times BANK_GAIN, at most BANK_MAX, eased at BANK_EASE. A type whose mesh carries a channel that
 ## reads the aim (Rig.AIMING: the ranger's arms, a gun's slide, the brawler's punch, the bomber's bay)
 ## aims while it attacks: its gait eases out, then its aim's share rises to 1 (AIM_EASE), and while
-## it shows y is minus that share and x the fire phase, 0 at a shot and 1 by the next, plus 2 after
+## it shows y is minus that share and x the fire phase (_fire_phase: the seconds since its shot, then
+## the wind-up to its next, Rig), plus 2 after
 ## an odd shot (the shot's index, from 0, mod 2: the parity a twin weapon's sides take turns on,
 ## `muzzle` the left on even shots, `muzzle_2` the right on odd ones; Rig); leaving the attack, the
 ## aim eases out before the gait or the bank comes back, so nothing snaps. While it aims, a type
@@ -588,8 +589,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		var origin := placed.origin
 		var custom := Color(Rig.BANK_BASE + _bank[u] if _hovers[t] == 1 else _phase[u], _gait[u] * _hop[t], flash, fade)
 		if _aim[u] > 0.0:
-			var fire := clampf((now - _fired_at[u]) / _fire_seconds[t], 0.0, 1.0) if _fired_at[u] >= 0.0 else 1.0
-			custom = Color(fire + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
+			custom = Color(_fire_phase(u, t, now) + 2.0 * ((_shots[u] + 1) % 2), -_aim[u], flash, fade)
 		_state[u] = custom
 		_drawn_as[u] = Transform3D(basis, origin)
 		_buffers[t].put(_drawn[t], basis, origin, Color.WHITE, custom)
@@ -681,6 +681,20 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		basis = basis * Basis.from_scale(Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
 	var pivot := _pivot[t]
 	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
+
+
+## Unit `u` of type `t`'s fire phase at `now` (Rig): the seconds since its last shot, up to
+## Rig.STRIKE_SECONDS, then over the Rig.WIND_SECONDS before its next is due (its type's seconds
+## between shots after the last) Rig.STRIKE_SECONDS plus Rig.WIND_SHARE times the wind-up's share;
+## Rig.STRIKE_SECONDS, at rest, before its first.
+func _fire_phase(u: int, t: int, now: float) -> float:
+	if _fired_at[u] < 0.0:
+		return Rig.STRIKE_SECONDS
+	var since := now - _fired_at[u]
+	if since < Rig.STRIKE_SECONDS:
+		return since
+	var wind := clampf(1.0 - (_fire_seconds[t] - since) / Rig.WIND_SECONDS, 0.0, 1.0)
+	return Rig.STRIKE_SECONDS + Rig.WIND_SHARE * wind
 
 
 ## How many units are drawn this frame, every type.

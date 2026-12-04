@@ -282,7 +282,9 @@ vec3 effect_gait(vec3 vertex, vec4 custom) {
 // (CUSTOM1: pivot xyz, channel) and then by the joint it hangs from (CUSTOM2), each by the amount
 // its channel takes from the instance's state: x the gait's phase while y >= 0 (a hovering
 // model's bank plus RIG_BANK_BASE, so a zero state is not a flight), the fire phase plus 2 on an
-// odd shot while y < 0; y the gait's share while >= 0 and minus the aim's share while < 0; w the
+// odd shot while y < 0 (the seconds since the shot up to RIG_STRIKE_SECONDS, then that plus
+// RIG_WIND_SHARE times the wind-up to the next); y the gait's share while >= 0 and minus the aim's
+// share while < 0; w the
 // death's fade, whose first RIG_DIE_SPAN poses the model dying (die, 0 to 1): the figures' hips
 // and knees fold and their arms fling up (the aim, the arms' swing and the punch fade out under
 // it), a walker's legs fold under it to a kneel, a flame goes out. Most
@@ -329,8 +331,12 @@ const float RIG_PUNCH_REACH = 1.3963;
 const float RIG_BAY_OPEN = 1.3963;
 const float RIG_HEAVY_HIP = 0.384;
 const float RIG_HEAVY_KNEE = 0.6981;
-const float RIG_RECOIL_SPAN = 0.3;
-const float RIG_PUNCH_SPAN = 0.5;
+const float RIG_STRIKE_SECONDS = 0.5;
+const float RIG_WIND_SHARE = 0.49;
+const float RIG_KICK_AIM = 0.12;
+const float RIG_KICK_SLIDE = 0.35;
+const float RIG_KICK_PAIR = 0.3;
+const float RIG_PUNCH_SECONDS = 0.6;
 const float RIG_THRUST_FLUTTER = 0.2;
 const float RIG_THRUST_RATE = 9.0;
 const float RIG_THRUST_IDLE = 0.35;
@@ -350,6 +356,11 @@ const float RIG_DIE_ELBOW = 0.7;
 const float RIG_DIE_HEAVY_HIP = 0.6;
 const float RIG_DIE_HEAVY_KNEE = 1.1;
 
+// A shot's kick at `aim`'s share, `shot` seconds after it, easing back over `span` seconds.
+float rig_kick(float aim, float shot, float span) {
+	return aim * (1.0 - smoothstep(0.0, span, shot));
+}
+
 // How far `channel` moves for `state`: radians for a turning channel, the share of the vector for
 // a slide, the scale for THRUST (whose pivot's x is `pivot_x`).
 float rig_amount(int channel, vec4 state, float pivot_x) {
@@ -357,9 +368,8 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 	float s = sin(PI * state.x);
 	float aim = max(-state.y, 0.0);
 	float odd = state.x >= 2.0 ? 1.0 : 0.0;
-	float fire = state.x - 2.0 * odd;
-	float kick = aim * (1.0 - smoothstep(0.0, RIG_RECOIL_SPAN, fire));
-	float punch = aim * sin(PI * min(fire / RIG_PUNCH_SPAN, 1.0));
+	float shot = min(state.x - 2.0 * odd, RIG_STRIKE_SECONDS);
+	float punch = aim * sin(PI * min(shot / RIG_PUNCH_SECONDS, 1.0));
 	float flying = state.y >= 0.0 && state.x >= RIG_BANK_BASE - 1.0 ? 1.0 : 0.0;
 	float battle = state.y < 0.0 ? 1.0 : flying;
 	float die = smoothstep(0.0, RIG_DIE_SPAN, state.w);
@@ -377,7 +387,7 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return RIG_KNEE_BEND * walk * max(s, 0.0) + RIG_DIE_KNEE * die;
 	}
 	if (channel == RIG_AIM) {
-		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * kick) * live - RIG_DIE_AIM * die;
+		return -(RIG_AIM_RAISE * aim + RIG_RECOIL_KICK * rig_kick(aim, shot, RIG_KICK_AIM)) * live - RIG_DIE_AIM * die;
 	}
 	if (channel == RIG_SHOULDER_L) {
 		return (RIG_ARM_SWING * walk * s - RIG_PUNCH_SWING * punch * (1.0 - odd)) * live - RIG_DIE_SHOULDER_L * die;
@@ -399,7 +409,7 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return (state.x - RIG_BANK_BASE) * flying;
 	}
 	if (channel == RIG_SLIDE) {
-		return kick;
+		return rig_kick(aim, shot, RIG_KICK_SLIDE);
 	}
 	if (channel == RIG_BAY_L) {
 		return RIG_BAY_OPEN * smoothstep(0.0, 1.0, aim);
@@ -408,10 +418,10 @@ float rig_amount(int channel, vec4 state, float pivot_x) {
 		return -RIG_BAY_OPEN * smoothstep(0.0, 1.0, aim);
 	}
 	if (channel == RIG_SLIDE_L) {
-		return kick * (1.0 - odd);
+		return rig_kick(aim, shot, RIG_KICK_PAIR) * (1.0 - odd);
 	}
 	if (channel == RIG_SLIDE_R) {
-		return kick * odd;
+		return rig_kick(aim, shot, RIG_KICK_PAIR) * odd;
 	}
 	if (channel == RIG_HIP_HEAVY_L) {
 		return -RIG_HEAVY_HIP * walk * s - RIG_DIE_HEAVY_HIP * die;

@@ -41,7 +41,7 @@ const POSES: Array[Array] = [
 	["aim half raised", 1.0, -0.5],
 	["aimed", 1.0, -1.0],
 	["shot, at the kick", 0.0, -1.0],
-	["shot, easing back", 0.12, -1.0],
+	["shot, easing back", 0.06, -1.0],
 ]
 const SPACING := 1.0
 const PROFILE := -90.0

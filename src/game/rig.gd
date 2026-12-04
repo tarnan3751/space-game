@@ -11,8 +11,11 @@ extends RefCounted
 ## instance's state (INSTANCE_CUSTOM, effects.gdshaderinc): x the gait's phase in steps (two a
 ## cycle) while y >= 0, or on a hovering model (which never hops) BANK_BASE plus its bank in
 ## radians, so a level flight is told from the zero state of a model drawn outside a battle; while
-## y < 0, x is the fire phase f (0 at a shot, 1 by the next) plus 2 for an odd shot (the parity p,
-## so a twin weapon's two sides take turns); y the gait's share while >= 0, minus the aim's share
+## y < 0, x is the fire phase f plus 2 for an odd shot (the parity p, so a twin weapon's two sides
+## take turns): f is the seconds since the last shot, up to STRIKE_SECONDS (its strike: a kick, a
+## punch, in seconds, so a gun recoils the same however fast it fires), then STRIKE_SECONDS plus
+## WIND_SHARE times the wind-up (0 to 1 over the WIND_SECONDS before its next shot is due, so a
+## strike can be anticipated: BattleUnits); y the gait's share while >= 0, minus the aim's share
 ## while < 0; w the death's fade, whose first DIE_SPAN poses the model dying (die = smoothstep(0,
 ## DIE_SPAN, w), 0 to 1, and live = 1 - die): the figures' hips and knees fold and their arms fling
 ## up, the aim, the arms' swing and the punch fading out under it; a walker's legs fold to a kneel;
@@ -21,8 +24,9 @@ extends RefCounted
 ##
 ## The channel table. Each row is the same in effects.gdshaderinc (rig_amount and its callers);
 ## change both together. walk = max(y, 0), s = sin(PI x), aim = max(-y, 0), p = 1 for x >= 2
-## else 0, f = x - 2 p, kick = aim (1 - smoothstep(0, RECOIL_SPAN, f)), punch = aim
-## sin(PI min(f / PUNCH_SPAN, 1)), on the side whose turn it is (left on p 0, right on p 1),
+## else 0, f = x - 2 p, shot = min(f, STRIKE_SECONDS) (seconds since the shot), wind = clamp((f -
+## STRIKE_SECONDS) / WIND_SHARE, 0, 1), kick(span) = aim (1 - smoothstep(0, span, shot)), punch = aim
+## sin(PI min(shot / PUNCH_SECONDS, 1)), on the side whose turn it is (left on p 0, right on p 1),
 ## flying = 1 when x >= BANK_BASE - 1 and y >= 0 (a hovering model in battle) else 0, and
 ## battle = 1 when y < 0 or flying, else 0.
 ## Most channels turn about an axis through the pivot; SLIDE moves by the stamp's vector and
@@ -34,8 +38,8 @@ extends RefCounted
 ##   3   KNEE_L         X      KNEE_BEND walk max(-s, 0) + DIE_KNEE die: the left knee bends while its
 ##                             leg is behind
 ##   4   KNEE_R         X      KNEE_BEND walk max(s, 0) + DIE_KNEE die
-##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick) live - DIE_AIM die: the arms and the
-##                             gun raised to aim, kicked up by each shot, flung up dying
+##   5   AIM            X      -(AIM_RAISE aim + RECOIL_KICK kick(KICK_AIM)) live - DIE_AIM die: the arms
+##                             and the gun raised to aim, kicked up by each shot, flung up dying
 ##   6   SHOULDER_L     X      (ARM_SWING walk s (the arm's counter-swing) - PUNCH_SWING punch(left))
 ##                             live - DIE_SHOULDER_L die
 ##   7   SHOULDER_R     X      (-ARM_SWING walk s - PUNCH_SWING punch(right)) live - DIE_SHOULDER_R die
@@ -44,11 +48,11 @@ extends RefCounted
 ##   9   ELBOW_R        X      (-ELBOW_BEND walk max(s, 0) + PUNCH_REACH punch(right)) live + DIE_ELBOW die
 ##   10  WHEEL          X      PI x: a turn every cycle, so the phase's wrap at 2 never jumps
 ##   12  BANK           Z      (x - BANK_BASE) flying (a hovering model's roll into a turn)
-##   13  SLIDE          move   the stamp's vector times kick: a barrel's recoil
+##   13  SLIDE          move   the stamp's vector times kick(KICK_SLIDE): a barrel's recoil
 ##   14  BAY_L          Z      BAY_OPEN smoothstep(0, 1, aim): a bay door hinged on its left edge
 ##   15  BAY_R          Z      -BAY_OPEN smoothstep(0, 1, aim)
-##   16  SLIDE_L        move   the stamp's vector times kick on p 0: the left gun of a pair
-##   17  SLIDE_R        move   the stamp's vector times kick on p 1
+##   16  SLIDE_L        move   the stamp's vector times kick(KICK_PAIR) on p 0: the left gun of a pair
+##   17  SLIDE_R        move   the stamp's vector times kick(KICK_PAIR) on p 1
 ##   18  HIP_HEAVY_L    X      -HEAVY_HIP walk s - DIE_HEAVY_HIP die: a walker's hips, as HIP_L at half
 ##                             the swing
 ##   19  HIP_HEAVY_R    X      HEAVY_HIP walk s - DIE_HEAVY_HIP die
@@ -110,9 +114,17 @@ const PUNCH_REACH := 1.3963
 const BAY_OPEN := 1.3963
 const HEAVY_HIP := 0.384
 const HEAVY_KNEE := 0.6981
-## The share of the fire phase a shot's kick takes to ease back, and a punch to go out and back.
-const RECOIL_SPAN := 0.3
-const PUNCH_SPAN := 0.5
+## The fire phase: how long a shot's strike runs (seconds), the share of the phase after it the
+## wind-up takes, and how long before the next shot is due the wind-up starts (BattleUnits). The
+## seconds a shot's kick takes to ease back: the aim group's (a rifle), a barrel's, a pair's; and a
+## punch's to go out and back.
+const STRIKE_SECONDS := 0.5
+const WIND_SHARE := 0.49
+const WIND_SECONDS := 0.25
+const KICK_AIM := 0.12
+const KICK_SLIDE := 0.35
+const KICK_PAIR := 0.3
+const PUNCH_SECONDS := 0.6
 ## THRUST: the flicker's reach and rate (a second), and how much shorter a flame is at full aim.
 const THRUST_FLUTTER := 0.2
 const THRUST_RATE := 9.0
@@ -149,9 +161,8 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 	var s := sin(PI * state.r)
 	var aim := maxf(-state.g, 0.0)
 	var odd := 1.0 if state.r >= 2.0 else 0.0
-	var fire := state.r - 2.0 * odd
-	var kick := aim * (1.0 - smoothstep(0.0, RECOIL_SPAN, fire))
-	var punch := aim * sin(PI * minf(fire / PUNCH_SPAN, 1.0))
+	var shot := minf(state.r - 2.0 * odd, STRIKE_SECONDS)
+	var punch := aim * sin(PI * minf(shot / PUNCH_SECONDS, 1.0))
 	var flying := 1.0 if state.g >= 0.0 and state.r >= BANK_BASE - 1.0 else 0.0
 	var battle := 1.0 if state.g < 0.0 else flying
 	var die := smoothstep(0.0, DIE_SPAN, state.a)
@@ -166,7 +177,7 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		KNEE_R:
 			return KNEE_BEND * walk * maxf(s, 0.0) + DIE_KNEE * die
 		AIM:
-			return -(AIM_RAISE * aim + RECOIL_KICK * kick) * live - DIE_AIM * die
+			return -(AIM_RAISE * aim + RECOIL_KICK * _kick(aim, shot, KICK_AIM)) * live - DIE_AIM * die
 		SHOULDER_L:
 			return (ARM_SWING * walk * s - PUNCH_SWING * punch * (1.0 - odd)) * live - DIE_SHOULDER_L * die
 		SHOULDER_R:
@@ -180,15 +191,15 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 		BANK:
 			return (state.r - BANK_BASE) * flying
 		SLIDE:
-			return kick
+			return _kick(aim, shot, KICK_SLIDE)
 		BAY_L:
 			return BAY_OPEN * smoothstep(0.0, 1.0, aim)
 		BAY_R:
 			return -BAY_OPEN * smoothstep(0.0, 1.0, aim)
 		SLIDE_L:
-			return kick * (1.0 - odd)
+			return _kick(aim, shot, KICK_PAIR) * (1.0 - odd)
 		SLIDE_R:
-			return kick * odd
+			return _kick(aim, shot, KICK_PAIR) * odd
 		HIP_HEAVY_L:
 			return -HEAVY_HIP * walk * s - DIE_HEAVY_HIP * die
 		HIP_HEAVY_R:
@@ -201,6 +212,11 @@ static func angle(channel: int, state: Color, pivot_x: float = 0.0) -> float:
 			return (1.0 + THRUST_FLUTTER * battle * sin(TAU * (THRUST_RATE * Motion.clock() + 0.37 * pivot_x))
 				- THRUST_IDLE * aim) * live
 	return 0.0
+
+
+## A shot's kick at `aim`'s share, `shot` seconds after it, easing back over `span` seconds.
+static func _kick(aim: float, shot: float, span: float) -> float:
+	return aim * (1.0 - smoothstep(0.0, span, shot))
 
 
 ## The axis a turning `channel` turns about, in the model's space.
