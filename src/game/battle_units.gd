@@ -117,6 +117,33 @@ const AIM_YAW_VERTICAL := 0.5236
 const AIM_READY := 0.9
 ## A deploy's sound (deploy_ground, deploy_air) varies its pitch this much, so a smear walks.
 const DEPLOY_JITTER := 0.1
+## The body layer (_body): a shot's kick on the whole body, per type, as (the pitch back, radians;
+## the shove back, world units; the lift, world units; the seconds it takes to ease home), from the
+## shot (a burst's each round). A hovering type springs past its rest once on the way home.
+const RECOIL := {
+	"ranger": Vector4(0.32, 0.2, 0.0, 0.14), "jet_trooper": Vector4(0.22, 0.1, 0.0, 0.22),
+	"dune_runner": Vector4(0.12, 0.06, 0.0, 0.1), "skimmer": Vector4(0.0, 0.12, 0.0, 0.18),
+	"siege_walker": Vector4(0.18, 0.12, 0.0, 0.32), "hover_tank": Vector4(0.25, 0.22, 0.0, 0.5),
+	"titan": Vector4(0.12, 0.12, 0.0, 0.42), "gunship": Vector4(0.2, 0.05, 0.0, 0.25),
+	"bomber": Vector4(0.08, 0.0, 0.22, 0.7),
+}
+## A hit's flinch over FLINCH_SECONDS, eased out: a figure squashes by FLINCH_SQUASH (and widens
+## half as much) and is shoved back FLINCH_SHOVE; a machine is shoved back and pitched back by
+## FLINCH_PITCH; an aircraft drops FLINCH_DROP as well.
+const FLINCH_SECONDS := 0.22
+## A figure's kick also squashes it this much (and widens it half as much), so it reads at the play
+## camera's 25 pixels.
+const KICK_SQUASH := 0.2
+const FLINCH_SQUASH := 0.2
+const FLINCH_SHOVE := 0.1
+const FLINCH_PITCH := 0.1
+const FLINCH_DROP := 0.06
+## A hovering type's rock as it sets off and stops (radians, nose down as it sets off, up as it
+## stops), from how far its moving share lags behind its moving (eased at GO_EASE a second), and its
+## lean into its flight at full speed (radians, nose down).
+const ROCK := {"jet_trooper": 0.15, "skimmer": 0.12, "hover_tank": 0.12, "gunship": 0.14, "bomber": 0.06}
+const LEAN := {"skimmer": 0.1, "hover_tank": 0.04, "gunship": 0.14}
+const GO_EASE := 4.0
 
 ## Plays a deploy's sound; BattleView gives it before setup().
 var audio: Audio
@@ -169,6 +196,12 @@ var _death_seconds := PackedFloat32Array()
 var _roll := PackedFloat32Array()
 var _box: Array[AABB] = []
 var _hull: Array[PackedVector3Array] = []
+## Per type, its body layer (_body): its shot's kick (RECOIL), its rock and lean (ROCK, LEAN) and the
+## point its body pitches about (its feet on the ground, or a hovering or flying one's middle).
+var _recoil := PackedVector4Array()
+var _rock := PackedFloat32Array()
+var _lean := PackedFloat32Array()
+var _pivot := PackedVector3Array()
 
 ## Per unit (id - 1), as many as the sim has deployed: its type, its place at the last two ticks
 ## and as last drawn (world x and z), its heading, gait phase and share, when its hit flash began,
@@ -196,6 +229,8 @@ var _fired_at := PackedFloat32Array()
 var _state := PackedColorArray()
 var _drawn_as: Array[Transform3D] = []
 var _held_at := PackedFloat32Array()
+## Per unit: its moving share for its body's rock and lean, eased at GO_EASE.
+var _go := PackedFloat32Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -267,6 +302,11 @@ func setup(sim: BattleSim, catalog: Catalog, army: Dictionary, levels: Dictionar
 		_roll.append(float(DEATH_ROLL.get(unit, DEATH_ROLL_DEFAULT)))
 		_box.append(box)
 		_hull.append(_extremes(meshes.body))
+		var recoil: Vector4 = RECOIL.get(unit, Vector4.ZERO)
+		_recoil.append(recoil)
+		_rock.append(float(ROCK.get(unit, 0.0)))
+		_lean.append(float(LEAN.get(unit, 0.0)))
+		_pivot.append(box.get_center() if hovers or not ground else Vector3.ZERO)
 
 
 ## The world point a unit's enemies' shots are aimed at: its middle.
@@ -377,6 +417,7 @@ func after_step() -> void:
 		_drawn_as[u] = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y))
 		_held_at[u] = -1.0
 		_blow[u] = 0
+		_go[u] = 0.0
 		var air := _air[_type[u]] == 1
 		if air:
 			_air_count += 1
@@ -432,6 +473,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 	var ease_bar := minf(1.0, BAR_EASE * delta)
 	var ease_aim := minf(1.0, AIM_EASE * delta)
 	var ease_bank := 1.0 - exp(-BANK_EASE * delta)
+	var ease_go := 1.0 - exp(-GO_EASE * delta)
 	for u: int in _count:
 		var t := _type[u]
 		var dying := _death_at[u] >= 0.0
@@ -454,6 +496,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		var aiming := _aims[t] == 1 and state == BattleArmy.ATTACKING and not dying
 		var walking := moved > WALKING and lift == 0.0 and not dying and not aiming
 		_gait[u] = move_toward(_gait[u], 1.0 if walking and _aim[u] == 0.0 else 0.0, ease_gait)
+		var moving := 1.0 if walking else 0.0
+		_go[u] = lerpf(_go[u], moving, ease_go)
 		if _aims[t] == 1:
 			_aim[u] = move_toward(_aim[u], 1.0 if aiming and _gait[u] == 0.0 and _bank[u] == 0.0 else 0.0, ease_aim)
 		_phase[u] = fmod(_phase[u] + moved / _stride[t], 2.0)
@@ -482,6 +526,8 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			Vector3(at.x, lift + _altitude[t], at.y))
 		if dying:
 			placed = placed * _fallen(u, t, fade)
+		else:
+			placed = placed * _body(u, t, now, moving)
 		var basis := placed.basis
 		var origin := placed.origin
 		var custom := Color(Rig.BANK_BASE + _bank[u] if _hovers[t] == 1 else _phase[u], _gait[u] * _hop[t], flash, fade)
@@ -521,6 +567,59 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		_outlines[t].visible_instance_count = _drawn[t]
 	if Profile.enabled:
 		Profile.since(&"units_upload", started)
+
+
+## Unit `u` of type `t`'s body layer at `now`, `moving` 1 while it walks or flies, else 0: a
+## transform in its model's space, under its fall, that moves every part and the outline together.
+## Its last shot's kick (RECOIL: pitched back about its feet, or a hovering or flying one's middle,
+## and shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
+## past its rest once; a lift rises and settles), a hit's flinch (FLINCH_SECONDS: a figure squashed
+## and shoved, a machine shoved and pitched back, an aircraft dropped too), and a hovering type's rock
+## as it sets off and stops and its lean into its flight (ROCK, LEAN). The identity when none acts.
+func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
+	var pitch := 0.0
+	var shove := 0.0
+	var rise := 0.0
+	var squash := 0.0
+	var recoil := _recoil[t]
+	if recoil.w > 0.0 and _fired_at[u] >= 0.0:
+		var since := now - _fired_at[u]
+		var weapon := _weapons[t]
+		if weapon.burst > 1 and since < weapon.burst * weapon.burst_gap:
+			since = fmod(since, weapon.burst_gap)
+		if since < recoil.w:
+			var x := since / recoil.w
+			var k := (1.0 - x) * (1.0 - x)
+			if _hovers[t] == 1:
+				k *= cos(2.5 * PI * x)
+			pitch -= recoil.x * k
+			shove -= recoil.y * k
+			if _fall[t] == Fall.FIGURE:
+				squash += KICK_SQUASH * k
+			rise += recoil.z * smoothstep(0.0, 0.25, x) * (1.0 - smoothstep(0.25, 1.0, x))
+	if _flash_at[u] >= 0.0:
+		var since := now - _flash_at[u]
+		if since >= 0.0 and since < FLINCH_SECONDS:
+			var k := 1.0 - since / FLINCH_SECONDS
+			k *= k
+			shove -= FLINCH_SHOVE * k
+			match _fall[t]:
+				Fall.FIGURE:
+					squash += FLINCH_SQUASH * k
+				Fall.AIRCRAFT:
+					rise -= FLINCH_DROP * k
+					pitch -= FLINCH_PITCH * k
+				_:
+					pitch -= FLINCH_PITCH * k
+	if _hovers[t] == 1:
+		pitch += _lean[t] * _go[u] + _rock[t] * (moving - _go[u])
+	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0:
+		return Transform3D.IDENTITY
+	var basis := Basis(Vector3.RIGHT, pitch)
+	if squash != 0.0:
+		basis = basis * Basis.from_scale(Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
+	var pivot := _pivot[t]
+	return Transform3D(basis, pivot - basis * pivot + Vector3(0.0, rise, shove))
 
 
 ## How many units are drawn this frame, every type.
@@ -614,6 +713,7 @@ func _resize(capacity: int) -> void:
 	_fired_at.resize(capacity)
 	_state.resize(capacity)
 	_held_at.resize(capacity)
+	_go.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)
