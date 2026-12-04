@@ -635,15 +635,16 @@ While a building is constructed or upgraded, a builder drone works over it
   bobbing together on phase 0.9, its rotor blurs unlit screen-layer discs turning at that phase,
   so the bay has no hologram surface). A 12-sided saucer on `HULL_LIGHT_ROUND`, a `GLASS` canopy, an `ENERGY` eye
   at its front (+Z), four `ROD` arms on the diagonals to `HULL_MID_ROUND` ducts, each banded in
-  hazard stripes round a rotor blur disc (`ROTOR`, a hologram: below), and a gunmetal tool arm
+  hazard stripes round a rotor blur disc (`ROTOR`, unlit: below), and a gunmetal tool arm
   under the nose ending in an `ENERGY` emitter lens (`EMITTER`). Flying (not parked), its
   saucer's top is army orange on the flat layer (`DroneModels.TOP`), its ducts' hazard bands are
   twice as bold (0.03 wide, 0.04 tall) and a dark disc closes each duct under its blur disc, so
   the player's builder is findable at a glance over a cream building; parked, it keeps the cream
   top and thin bands. It is built round its own centre
   at the bay's size and shown 1.4 times larger (`SCALE`), so it reads at the starting zoom.
-  `BuildingModels.create_drone()` builds and caches it like a model: a body, whose rotors are its
-  mesh's second surface (**Animation**, **Holograms**), and its outline.
+  `BuildingModels.create_drone()` builds and caches it like a model: a body, one opaque surface,
+  and its outline. Its emitter lens is 0.06 (`LENS`; the parked drone's 0.03), glowing and pulsing
+  (`EMITTER_GLOW`), where the beam leaves the arm.
 - **The flight** (constants on `ConstructionDrone`): it descends over 0.8 s, easing out, from 3.5
   above the orbit's height over the footprint's centre, then cycles. It orbits the centre at
   half the footprint plus 0.45, 1.4 high (higher over a tall site: the same clearance as the
@@ -720,33 +721,33 @@ materials change only on a step.
   rim, unlit, no shadow) spreading on the ground from 0.35 to 0.8 of the footprint over 0.45 s
   (`FINISH_SECONDS`) and freed. Transforms a frame and nothing more; input is never blocked. The
   base's `build_done` sound fires where it did, once a finish (`BaseView.building_finished`).
-- **The laser**: a white-hot core, an unlit near-white cyan square rod (`WHITE_HOT`, 0.07 across),
-  in a hologram sheath 0.2 across, both one unit long and not outlined
+- **The laser**: a white-hot core, an unlit near-white cyan square rod (`WHITE_HOT`, 0.11 across),
+  in a hologram sheath 0.26 across, both one unit long and not outlined
   (`create_drone_effect("beam")`), under a node stretched from the emitter to the work point, so
   no mesh is rebuilt per shot; at the point a flare (`create_drone_effect("flare")`): an unlit
-  bright cyan dome (radius 0.17) and eight spark shards fanned round it, hazard yellow and
-  white-hot by turns, 0.16 to 0.31 long past its edge so their tips reach 0.3 to 0.5 out, the
-  yellow ones rising off the face at 0.7 of their length and the white-hot ones at 1.4, each seen
-  from both sides, so the burst reads at camera size 10. Both are shown
+  bright cyan dome (radius 0.17) under a near-white halo dome (0.26, `FLARE_HALO`) that flickers,
+  and eight spark cones fanned round it, hazard yellow and white-hot by turns, 0.22 to 0.43 long
+  past its edge, each a three-sided cone 0.16 across at its root (`SPARK_WIDTH`), so it has
+  volume from any side, the yellow ones rising off the face at 0.7 of their length and the
+  white-hot ones at 1.4. Both are shown
   only while firing (`visible`). At each shot the flare is turned so its up axis is the hit
   face's normal (one basis, no allocation), so the burst fans along the surface instead of half
   of it entering a wall.
 - **Its animation** (**Animation**; each on a surface of its own on `DroneModels`): the beam's
-  core is UNLIT and PULSE; its sheath is HOLO and FLOW on the bands layer at 2 repeats a unit and
-  phase 0.15: its bright bands, a sixth of a unit long, each led by an ink edge, travel from the
-  emitter to the hit point at 0.7 units a second (a face's V is minus its height, so the phase is
+  core is UNLIT and PULSE; its sheath is HOLO and FLOW on the bands layer at 4 repeats a unit and
+  phase 0.05: its bright bands, a twelfth of a unit long, each led by an ink edge, three or four
+  on a beam at once, travel from the emitter to the hit point at 0.45 units a second (a face's V is minus its height, so the phase is
   below 0.5), so the beam reads as a hot core with pulses fired down its glow. The rod is a box, not a prism: a lathe takes a whole
   repeat round, which on so thin a rod mips the bands away, where a box's planar UVs keep the
   texture as dense across it as along it. The glow layer's stripes and the pipe layer's rib lines
-  are too faint or too fine on so thin a rod to show the flow. The hit dome is UNLIT and PULSE; the sparks are UNLIT, FLICKER and JITTER on the glow layer,
-  each shard at phase k/8, so the burst pops and crackles; the rotor discs are HOLO
-  and FLOW_U on the glass layer untinted (its pale glass and diagonal streak as they are), at
-  phases 0.92, 0.08, 0.96 and 0.04, so they read as pale translucent discs whose streak sweeps
-  round as a blur arc, turning at different speeds, the pairs counter-rotating.
-- **Instances**: the body (two surfaces, the second the rotors' holograms), its outline, the beam
-  (two surfaces, the core and the sheath's hologram) and the flare, four, made at spawn; nothing
-  is allocated per frame. The holograms add one draw in the transparent pass, and the beam's
-  sheath one more while it fires. Only the body casts a shadow. Drones exist only while a building is busy
+  are too faint or too fine on so thin a rod to show the flow. The hit dome is UNLIT and PULSE, its halo UNLIT and FLICKER; the sparks are UNLIT, FLICKER and
+  JITTER on the glow layer, each cone at phase k/8, so the burst pops and crackles; the rotor discs
+  are UNLIT and FLOW_U on the screen layer in energy cyan, whose lit segments run round the disc and
+  chase round it, as the parked drone's do, at phases 0.92, 0.08, 0.96 and 0.04, turning at
+  different speeds, the pairs counter-rotating.
+- **Instances**: the body (one surface), its outline, the beam (two surfaces, the core and the
+  sheath's hologram) and the flare, four, made at spawn; nothing is allocated per frame. The
+  beam's sheath adds one draw in the transparent pass while it fires. Only the body casts a shadow. Drones exist only while a building is busy
   (and for the 0.7 s of leaving), so there are about as many as the base has busy drones.
 
 ### Figures

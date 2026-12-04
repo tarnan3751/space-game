@@ -52,8 +52,7 @@ func run(main: MainScript) -> void:
 		return
 	check(_instances(drone) == 4, "the drone is four instances (%d)" % _instances(drone))
 	var body := drone.get_child(0).get_child(0) as MeshInstance3D
-	check(body.mesh.get_surface_count() == 2 and body.mesh.surface_get_material(1) == MaterialKit.holo(),
-		"the drone's body has its hologram rotors on a second surface")
+	check(body.mesh.get_surface_count() == 1, "the drone's body is one opaque surface, its rotors unlit discs")
 	check(view.is_processing(), "the view processes while the drone works")
 	check(view.is_model_visible() and _site_dressed(view), "the site shows the silo's model under its hologram")
 	var positions: Array[Vector3] = [drone.drone_position()]

@@ -6,13 +6,13 @@ extends RefCounted
 ## parked): turned so its rotors stand on the axes, every part bobbing together, its rotors the
 ## bay's unlit blurs.
 ##
-## BuildingModels builds and caches each of the three (create_drone, create_drone_effect), and
-## the ring a finished level throws out (build_ring). The
-## beam's core and sheath, the flare's dome, its sparks and the rotor blur each have a surface of
-## their own, and each is animated by the shaders (docs/reference/art-style.md, **Animation**):
-## the beam's core pulses and its sheath's bands flow from the emitter to the hit point, the dome
-## pulses, the sparks flicker and shake, each on its own phase, and the rotors are hologram discs
-## whose hazard stripes spin.
+## BuildingModels builds and caches each of them (create_drone, create_drone_effect), and the ring a
+## finished level throws out (build_ring). The beam's core and sheath, the flare's domes, its sparks
+## and the rotor blur each have a surface of their own, and each is animated by the shaders
+## (docs/reference/art-style.md, **Animation**): the beam's core pulses and its sheath's bands flow
+## from the emitter to the hit point as hard pulses, the flare's dome pulses under a larger halo
+## that flickers, the sparks (small cones, with volume) flicker and shake, each on its own phase, the
+## emitter glows, and the rotors are unlit discs whose lit segments chase round.
 
 ## The flying drone's top: army orange on the flat layer, so the player's builder is findable at a
 ## glance over a cream building.
@@ -20,20 +20,26 @@ static var TOP := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.ARMY, 1.0, Surf.
 ## The eye and the emitter lens.
 static var GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true)
 static var DUCT_BAND := Surf.make(MaterialKit.Layer.HAZARD, Color.WHITE, 3.0, Surf.LIT, true)
-## The rotors' blur: hologram discs of pale glass, untinted, whose diagonal streak sweeps round
-## the disc as a blur arc as U scrolls; ROTOR_SPEEDS gives each its phase, the pairs
-## counter-rotating.
-static var ROTOR := Surf.make(MaterialKit.Layer.GLASS, Color.WHITE, 1.0, Surf.HOLO | Surf.FLOW_U)
+## The rotors' blur: unlit discs on the screen layer, whose lit segments run round the disc and
+## chase round it as U scrolls, as the drone bay's parked rotors do; ROTOR_SPEEDS gives each its
+## phase, the pairs counter-rotating. No hologram surface: the drone is one opaque surface.
+static var ROTOR := Surf.make(MaterialKit.Layer.SCREEN, MaterialKit.ENERGY, 4.0, Surf.UNLIT | Surf.FLOW_U)
+## The emitter's lens while it works: a glow that pulses where the beam leaves the arm.
+static var EMITTER_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY.lerp(Color.WHITE, 0.4), 1.0,
+	Surf.UNLIT | Surf.PULSE, true)
 ## The laser and its flare: unlit and not outlined. The beam is a white-hot core, BEAM_CORE (a
 ## near-white cyan, pulsing), in a soft glow sheath, BEAM_SHEATH: a hologram on the bands layer,
-## a broad bright band ink-edged on its leading side, at 2 repeats a unit; its V falls from the
-## emitter to the hit point (a face's V is minus its height), so its flow phase is below 0.5 to
-## carry the bands towards the hit point as pulses. The flare's dome is a bright cyan; its sparks
-## are hazard yellow and white-hot by turns, on phases k / SPARKS.size().
+## a broad bright band ink-edged on its leading side, at 4 repeats a unit, so three or four bands
+## are on a beam at once; its V falls from the emitter to the hit point (a face's V is minus its
+## height), so its flow phase is below 0.5 to carry the bands towards the hit point as pulses, at
+## 0.05 fast. The flare's dome is a bright cyan under a near-white halo half as wide again that
+## flickers; its sparks are hazard yellow and white-hot by turns, on phases k / SPARKS.size().
 const WHITE_HOT := Color("d8fbff")
 static var BEAM_CORE := Surf.make(MaterialKit.Layer.GLOW, WHITE_HOT, 1.0, Surf.UNLIT | Surf.PULSE, true, false)
-static var BEAM_SHEATH := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.ENERGY, 2.0,
-	Surf.HOLO | Surf.FLOW, true, false, 0.15)
+static var BEAM_SHEATH := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.ENERGY, 4.0,
+	Surf.HOLO | Surf.FLOW, true, false, 0.05)
+static var FLARE_HALO := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY.lerp(Color.WHITE, 0.6), 1.0,
+	Surf.UNLIT | Surf.FLICKER, true, false, 0.5)
 ## The ring a finished level throws out (BuildingView.play_finish): a bright cyan band round a
 ## white-hot rim.
 static var RING := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
@@ -70,13 +76,18 @@ const KNUCKLE := Vector3(0, -0.05, 0.12)
 const ARM_END := Vector3(0, -0.12, 0.22)
 const EMITTER := Vector3(0, -0.15, 0.265)
 ## The beam's core and its sheath, across.
-const BEAM_WIDTH := 0.07
-const SHEATH_WIDTH := 0.2
+const BEAM_WIDTH := 0.11
+const SHEATH_WIDTH := 0.26
 const FLARE_RADIUS := 0.17
-## Each spark's length beyond the flare's edge, round it in turn: their tips 0.3 to 0.45 out, so
-## the burst reads at camera size 10.
-const SPARKS := [0.3, 0.18, 0.26, 0.2, 0.31, 0.16, 0.24, 0.21]
-const SPARK_WIDTH := 0.09
+const HALO_RADIUS := 0.26
+## The emitter lens's radius on the construction drone (the parked drone keeps PARKED_LENS).
+const LENS := 0.06
+const PARKED_LENS := 0.03
+## Each spark's length beyond the flare's edge, round it in turn: their tips 0.4 to 0.6 out, so
+## the burst reads at the play camera.
+const SPARKS := [0.42, 0.25, 0.36, 0.28, 0.43, 0.22, 0.34, 0.29]
+## A spark's cone's width at its root: a three-sided cone, so it has volume from any side.
+const SPARK_WIDTH := 0.16
 ## How steeply the sparks rise off the face, their tips' height a share of their length: the
 ## yellow ones low, the white-hot ones steep, so the burst stands out of the face.
 const SPARK_RISE := [0.7, 1.4]
@@ -132,7 +143,7 @@ static func add_drone(m: LowPolyMesh, pos: Vector3, parked: bool) -> void:
 	m.orb(0.035, 8, 4, knuckle, gunmetal)
 	Parts.pipe(m, knuckle, arm_end, 0.025, gunmetal, 8, false)
 	Parts.pipe(m, arm_end, emitter, 0.04, gunmetal, 10, false)
-	m.orb(0.03, 8, 4, emitter, glow)
+	m.orb(PARKED_LENS if parked else LENS, 8, 4, emitter, glow if parked else EMITTER_GLOW)
 
 
 ## The laser: a white-hot square rod one unit long up +Y from the origin, in a wider hologram
@@ -145,22 +156,22 @@ static func build_beam(p: Parts) -> void:
 	p.body.box(Vector3(SHEATH_WIDTH, 1.0, SHEATH_WIDTH), Vector3.ZERO, BEAM_SHEATH)
 
 
-## Where the laser hits: a small bright dome with spark shards fanned round it, hazard yellow and
-## white-hot by turns, each one a thin triangle seen from both sides, rising from its root.
+## Where the laser hits: a small bright dome under a flickering halo, with spark cones fanned
+## round it, hazard yellow and white-hot by turns, each a three-sided cone from its root to its
+## tip, so it has volume.
 static func build_flare(p: Parts) -> void:
 	p.upright = false
 	var m := p.body
 	m.dome(FLARE_RADIUS, FLARE_RADIUS * 0.8, 10, 3, Vector3.ZERO, FLARE)
+	m.dome(HALO_RADIUS, HALO_RADIUS * 0.7, 10, 2, Vector3.ZERO, FLARE_HALO)
 	for k: int in SPARKS.size():
 		var length: float = SPARKS[k]
 		var degrees := 20.0 + 360.0 / SPARKS.size() * k
 		var root := Parts.around(FLARE_RADIUS * 0.7, degrees, 0.02)
 		var rise: float = SPARK_RISE[k % 2]
 		var tip := Parts.around(FLARE_RADIUS + length, degrees, 0.02 + length * rise)
-		var side := Parts.around(SPARK_WIDTH * 0.5, degrees + 90.0, 0)
 		var spark := (SPARK if k % 2 == 0 else SPARK_HOT).phased(k / float(SPARKS.size()))
-		m.triangle(root - side, root + side, tip, spark)
-		m.triangle(root + side, root - side, tip, spark)
+		m.prism(SPARK_WIDTH * 0.5, 0.0, root.distance_to(tip), 3, root, spark, Parts.facing(tip - root))
 
 
 ## The ring a finished level throws out: a flat band of radius 1 (BuildingView scales it over the
