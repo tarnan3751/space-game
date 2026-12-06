@@ -501,6 +501,18 @@ belongs, a robot of its own, bigger and bolder than anything below it. A level t
 grey, realistic or cluttered fails its review whatever its budgets say; the rendered gallery
 shots are judged for this first.
 
+**Bright on the violet ground.** The ground is saturated violet, and obsidian, the veins and the
+antimatter family are its colour family, so a top-tier level can melt into it. At the Obsidian and
+Crown tiers the largest mass a model turns to the camera, or a band at least a third of it, is
+bright and not the ground's violet: the type's own colour (metal's teal, crystal's magenta, the
+antimatter core's light violet glowing, the core's cyan), gold or chrome white. The resource
+buildings and the Command Center keep it so: the extractor's teal belt twice as broad on its
+obsidian housing, the harvester's hot magenta crystal in a magenta containment ring, the siphon's
+light coils and glowing core round a dark torus, the metal silo's pale shells and caps, the vault's
+pale lilac cube and glowing door in gold, the Command Center's chrome podium and broad band of
+light. It is judged in the
+`template_base` shots at camera size 24 and 44, not on the gallery's pads.
+
 The shared elements are named once on `Parts`, for every model batch:
 
 | Tier | Surface or helper | What |
