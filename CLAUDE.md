@@ -44,7 +44,12 @@ plates, the army and info panels. **The sound pass is built** (2026-10-29; `docs
 104 effects generated in code to one comic synth identity and checked by measurement, played by the
 `Audio` node over every hook of the base, the sector map and the battle, CC0 music for the base and the
 battle, generated stings and beds, the settings gear, and a silent harness that counts every play; the
-owner's audition is pending.
+owner's audition is pending. **The second model and animation pass is built** (2026-12-06;
+`docs/plans/model-animation-pass-2.md`): every model and animation inventoried, rendered and critiqued
+(102 findings), then seven lanes in budget: the defences, units and buildings reworked, a clock per
+building, the construction site as a rising hologram, every battle effect redrawn, a body layer that
+kicks, flinches, dies in a pose and dives, and the harness's rendered runs hidden, with its gallery
+extent checks made real again.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.

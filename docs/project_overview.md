@@ -116,6 +116,7 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
 | 6b | The performance pass (`docs/plans/performance-pass.md`): the Mac measured fast (the `profile` and `model_audit` harness scenarios, a code inventory, the sim's slow ticks traced) with approximations for a mid-range phone, then eight series: the sim's search budget in cells, the battle view's buffers uploaded only on change, idle building parts folded into their meshes and moved in the vertex shader, the base's once-a-frame redraw with `buildings_revision` and the pictures built off the main thread, the models' defects fixed and their unseen triangles trimmed, the hold on per-building material copies | Built: the maxed base at the widest zoom from 1,198 to 615 draw calls, the once-a-second spike from 4.5 to 0.15 ms, the sim's slowest tick from 2.3–3.3 to 1.2–1.3 ms, body triangles down 9.5% with no visible change; the UI pass followed (6c) |
 | 6c | The UI pass (`docs/plans/ui-pass.md`): every surface shot and critiqued against the comic world with the phone's measure (1 vpx about 0.09 mm), the drone meter picked by the owner from five rendered candidates, the theme foundation (nothing under 17 px, controls 56 px and primaries 72, ink outlines only over bright fills or the world, gold spends and orange raids with cyan for selection only, pill-and-coin meters on one strip, card plinths, chips and coin cost rows, locked cards kept visible) with three skins rendered on the same screens, then the icons as emblems on coins, the drone pill, the attack HUD's visible stars and result ceremony, the sector map's scan plates, the army and info panels, the queue and the toasts | Built: nothing under 17 px or under 56 px in play, the attack HUD's own draws 69 → 54 mid-battle and 82 → 60 on the result, the sector map's opening frame 13.4 → 6.7 ms, the build panel's draws unchanged; skin A chosen by the owner on 2026-10-29 (B and C deleted); sound follows |
 | 6d | The sound pass: every sound effect generated in code at build time (`tools/gen_sounds.gd` from the recipes in `src/game/sounds.gd`, friendly comic synth, checked for peak, DC, clicks, silence, length and loudness), played by the `Audio` node (24 voices, buses, cooldowns, priority, loops, scheduled plays, music crossfades, stings, volume settings); free music chosen separately (`docs/reference/audio.md`) | Built (2026-10-29; `docs/plans/sound-pass.md`): 104 generated effects over every hook of the base, the sector map and the battle (every weapon's shot and landing, hits, falls, deaths, traps, shields, abilities, deploys, the attack HUD), the stings and the beds; the Gravity Turn pair as the base's and the battle's music; the settings gear (Music, Sound, Mute); the harness silent and every play checked; the owner's audition on the sound board pending |
+| 6e | The second model and animation pass (`docs/plans/model-animation-pass-2.md`): every model and animation inventoried and rendered, six independent critiques (102 findings), then seven lanes and a follow-up batch, each reviewed on its frames: defences, traps, walls and rubble; units, figures and the drone; a clock per building and the shared idles; the construction site; the battle's effects; core and resource buildings; army buildings; the units' motion | Built (2026-12-06): the findings worked through lane by lane, the partly closed ones listed in the record (§8), every model in its triangle budget (one mover-count exception approved), the maxed base and a battle within a dozen draw calls of their earlier figures and under their earlier primitives as each lane measured them (the maxed base 622 draw calls and 1.55 million primitives at the widest zoom before, 621 to 633 and 1.51 million after; a battle 557 and 1.92 million before, 569 and 1.89 million after the effects), the units' draw cost about 1.3 times its earlier figure; the harness's rendered runs hidden and force-drawn, the model gallery's extent and height checks real again after being blind since the fold |
 | 7 | Milestone 3, the online game — the server: Nakama with accounts, base storage, migration of the local save and command validation; battles verified by replaying them in headless Godot running the same `src/core` | Planned |
 | 8 | Async PvP: matchmaking, attacking saved bases, a defence log with replays, shields, revenge, a league ladder | Planned |
 | 9 | Milestone 4, the social game — alliances through the Alliance Beacon: membership, donations, later wars; then a distinct PvE faction and the store release | Planned |
@@ -156,7 +157,17 @@ in one second at most (`Catalog.apply_dev_cheats`; `-- --no-cheats` for the real
   housing and on the Nanite Foundry the ability stock's cap.
 - **The unit budgets are study values** until the phone measurement; the units articulate on the
   vertex-shader rig (legs, arms, wheels, guns, banks and bay doors: `docs/reference/art-style.md`,
-  **Rig**), whose cost on a phone is unmeasured with the rest.
+  **Rig**), whose cost on a phone is unmeasured with the rest. Since the second model and animation
+  pass a body layer computed on the CPU each frame (kicks, flinches, lunges, attack pitch, leans,
+  deaths in a pose, the breacher's dive) takes the units' drawing to about 1.3 times its earlier
+  cost on the Mac, about 0.1 ms a frame on a quiet machine (`docs/reference/battle-view.md`,
+  **Units**; `docs/plans/model-animation-pass-2.md` §4); on a phone it is unmeasured.
+- **Small motion and effect limits left by the second model and animation pass**
+  (`docs/plans/model-animation-pass-2.md` §8): a figure's kick at the play camera is 2 to 3 px; one
+  frame at an Orbital Strike's landing can show neither the bolt nor the fireball; a breacher whose
+  target is spent pops for one frame, and at very low frame rates its dive jumps to 90%; three
+  gunships close together in a gravity well read as one bundle of beams; the first use of the
+  battle's effects compiles their shaders in one frame.
 
 ## 3. Decisions
 
@@ -506,6 +517,29 @@ any of them can be reversed as a data or model change.
   hooks are silent while a battle runs, and a battle's scheduled plays are dropped when it ends.
 - **Settings outside the save** (coordinator, 2026-10-29): the Music and Sound volumes and Mute live in
   a `ConfigFile` beside the save, never in it, so a server save carries no device preference.
+- **The geometry exception** (the owner, 2026-12-03, at the start of the second model and animation
+  pass): models stay within their triangle and instance budgets; a specific model that would greatly
+  benefit from more may exceed them only when the agent asks (the model and level, the overage, what
+  it buys, frames, the effect on the scene's ceilings) and the coordinator considers it and approves
+  or denies it. Every approval is logged in the pass's record. The one approval so far (2026-12-04)
+  is not triangles: the heavy fabricator may go past `Parts.max_moving` by `Parts.extra_moving` to
+  keep its two presses striking in turn with their sparks and its turning forge rings, every such part
+  folded into the body, its instances still two (`docs/reference/art-style.md`, **Moving parts**).
+- **The second model and animation pass** (the owner's ask of 2026-12-03, the calls the coordinator's;
+  `docs/plans/model-animation-pass-2.md` §5): calls the owner may reverse, each a model or view
+  change. Army orange held on top of every unit at every tier, so a Crown army reads against a Crown
+  base (the units series' last commit, `a25fde4`, reverts alone). The EMP in the tower's yellow for
+  the tower and the ability alike (the effects series' last commit, `d64e46f`, reverts cleanly). The
+  construction site shows the level being built as a hologram turning solid from the ground as the
+  build goes, and an upgrade is made in place over the standing level. Two sentries of the Command
+  Center's own pace its tower's face in place of the orbiting guard. A lifted building holds its idle
+  parts, since its clock, hashed from its cell, would jump at every cell it crosses. The shots grow
+  with the camera to at most ×2.1 (`BattleEffects.SHOT_SCALE_MAX`). A hit of 2% to 10% of a
+  building's hull flashes a glint, the full white from 10%. The units' draw cost is accepted at about
+  1.3 times its earlier figure, roughly 0.1 ms on a quiet Mac, rather than cutting the wind-up, the
+  per-round kicks or the body layer at a distance. A grav trap draws at most 24 pulls at once
+  (`MAX_PULLS`). The extractor's L9 collar and the drone bay's rotors take no spin marks: the collar
+  bobs and the rotors scroll, neither turns.
 
 ### 3.2 Open
 
