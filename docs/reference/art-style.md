@@ -505,12 +505,16 @@ shots are judged for this first.
 antimatter family are its colour family, so a top-tier level can melt into it. At the Obsidian and
 Crown tiers the largest mass a model turns to the camera, or a band at least a third of it, is
 bright and not the ground's violet: the type's own colour (metal's teal, crystal's magenta, the
-antimatter core's light violet glowing, the core's cyan), gold or chrome white. The resource
+antimatter core's light violet glowing, the core's cyan, the army's orange, the foundry's green),
+gold or chrome white. The resource
 buildings and the Command Center keep it so: the extractor's teal belt twice as broad on its
 obsidian housing, the harvester's hot magenta crystal in a magenta containment ring, the siphon's
 light coils and glowing core round a dark torus, the metal silo's pale shells and caps, the vault's
 pale lilac cube and glowing door in gold, the Command Center's chrome podium and broad band of
-light. It is judged in the
+light. The army buildings keep it in army orange on their big parts: the hangar's broad orange
+ribs on its obsidian vaults, the fabricator's orange sawtooth roof, door and crane, the heavy
+fabricator's orange press arms, the academy's orange roof band, and the foundry keeps its green
+goo. It is judged in the
 `template_base` shots at camera size 24 and 44, not on the gallery's pads.
 
 The shared elements are named once on `Parts`, for every model batch:
