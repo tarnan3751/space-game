@@ -1676,7 +1676,8 @@ static func build_ion_beam(p: Parts, level: int) -> void:
 			var degrees := 60.0 * i + 180.0 * k
 			ring.strut(LowPolyMesh.turn(Parts.around(major + 0.03, degrees, reach + 0.035), aim),
 				LowPolyMesh.turn(Parts.around(major + 0.08, degrees, reach + 0.035), aim), 0.05, stud)
-	gun.prism(0.07, 0.05, 1.0, 10, _at(lens, Vector3(0, 0.21, 0), aim), ION_HOLO, aim)
+	# A short cone of hologram light leaving the lens, inside the focusing rings: a glow, not a beam.
+	gun.prism(0.12, 0.04, 0.22, 10, _at(lens, Vector3(0, 0.2, 0), aim), ION_HOLO, aim)
 	for k: int in 3:
 		var spoke := _at(lens, Parts.around(0.27, 120.0 * k, 0.1), aim)
 		var spoke_end := _at(lens, Parts.around(0.26 - 0.035 * (rings - 1), 120.0 * k, reach + 0.03), aim)
