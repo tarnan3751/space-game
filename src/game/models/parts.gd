@@ -105,6 +105,12 @@ var upright := true:
 ## (Surf.SPREAD, stamped by BuildingModels.mesh_data): set by BuildingModels.create, not for a HUD
 ## picture.
 var spread := false
+## Moving parts a builder may make over max_moving(tier), 0 for every model but one: the heavy
+## fabricator's two presses striking in turn, each with sparks on its own strike, and its two forge
+## rings need more, every one folded into the body (BuildingModels._folds: no instance, no draw), so
+## its instances stay within the limit. Approved by the coordinator under the owner's exception rule
+## for that one model (model pass 2, 2026-12-04); no other builder sets it.
+var extra_moving := 0
 ## The moving parts, each with its pivot and Motion, in the order moving() made them.
 var movers: Array[LowPolyMesh] = []
 var pivots := PackedVector3Array()
@@ -124,7 +130,8 @@ func _init() -> void:
 ## with the pivot at its origin, at the body's zoom (LowPolyMesh.zoom). It is upright (LowPolyMesh.upright) when the model is and its
 ## motion spins about +Y or slides.
 func moving(pivot: Vector3, motion: Motion) -> LowPolyMesh:
-	assert(movers.size() < max_moving(tier), "a model has at most %d moving parts" % max_moving(tier))
+	assert(movers.size() < max_moving(tier) + extra_moving,
+		"a model has at most %d moving parts" % (max_moving(tier) + extra_moving))
 	var mesh := LowPolyMesh.new()
 	mesh.zoom = body.zoom
 	mesh.upright = upright and (motion.kind == Motion.Kind.SLIDE

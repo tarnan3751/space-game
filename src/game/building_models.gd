@@ -6,7 +6,9 @@ extends RefCounted
 ## on the ground, +Y up, fitting inside size x size cells.
 ##
 ## A model is a Node3D holding the static body's MeshInstance3D and its ink outline's, and up
-## to Parts.max_moving(tier) moving parts (three, four at Crown, the fourth its escort).
+## to Parts.max_moving(tier) moving parts (three, four at Crown, the fourth its escort), plus
+## Parts.extra_moving for a builder the coordinator approved to go past it with parts that all
+## fold (today the heavy fabricator alone), so its instances and draw calls do not rise.
 ##
 ## A moving part that moves on the clock alone, its idle, is folded into the body and its outline
 ## (_folds): its own body and outline arrays, built in its own space as any moving part's are,

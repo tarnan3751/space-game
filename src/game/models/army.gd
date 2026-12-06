@@ -205,6 +205,15 @@ const PRESS_STROKE := 0.22
 ## The anvils' x, out past the hall's top band (its corner 0.584 out), so the heads clear it.
 const ANVIL_X := 0.92
 const PRESS_PERIOD := 1.5
+## The heavy fabricator's sparks: how far they rise out of the anvils either way, and the phase on
+## from the heads' at which they kick, where HAMMER's fall ends (0.8 into its cycle); the forge
+## rings' height over the anvils (over the heads' stroke and the Chrome hall's top) and their turn;
+## the Crown ingot's thickness.
+const SPARK_LIFT := 0.24
+const SPARK_PHASE := 0.2
+const RING_HEIGHT := 1.48
+const FORGE_RING_RATE := 1.0
+const INGOT := 0.06
 const TELESCOPE_NOD := 16.0
 const TELESCOPE_PERIOD := 4.0
 const HOLOGRAM_RATE := 1.2
@@ -1088,19 +1097,22 @@ static func _stack(m: LowPolyMesh, foot: Vector3, radius: float, height: float, 
 
 
 ## The bulky fabricator: a cream hall and roof block with a broad orange band round the hall's
-## top, a furnace in its front, a fat orange press arm hammering an anvil beside it. A second arm
-## at 2, a chimney cluster at 3. The arms hammer
-## in turn, sparks fly at the anvils, the furnace mouth pulses and the molten pour runs out of
-## it.
+## top, a furnace in its front, a fat orange press arm hammering a black anvil beside it. A second
+## arm at 2, a chimney cluster at 3. The presses strike together, sparks bursting out round the
+## anvils' heads at each strike and sinking back, the furnace mouth pulses and the molten pour runs
+## out of it.
 ##
-## From 4 the stacks stand taller with chrome collars: L4 a chrome hall and roof block, cyan
-## strips up the furnace mouth's posts, the press heads and the front slabs' caps chrome; L5 a
-## fourth stack and a cyan band round the roof block; L6 the hall obsidian under chrome
+## From 4 the hall stands a storey taller and the stacks taller with chrome collars: L4 a chrome
+## hall and roof block, cyan strips up the furnace mouth's posts, the press heads and the front
+## slabs' caps chrome; L5 the furnace a forge standing out from the hall's front, its mouth twice
+## as big, a fourth stack and a cyan band round the roof block; L6 the hall obsidian under chrome
 ## armour slabs, violet veins between the side slabs, a violet band under the orange one and the
-## pour crystal pink; L7 a forge ring hovering round each press's ram over its head, obsidian
-## rimmed in violet; L8 gold filigree over the roof block and along the orange band, the
-## antimatter core glowing in a crowned gold ring on the roof block and the anvils' sparks violet. Every stack
-## smokes, the smoke rising and fading, crystal-lit from the Obsidian tier.
+## pour crystal pink; L7 a forge ring hovering over the front press's head, turning, obsidian
+## rimmed in violet with crystal studs that show its turn; L8 a second over the back press,
+## turning the other way, the roof block gold, filigree along the orange band, the antimatter core
+## glowing in a crowned gold ring on the block, a glowing violet ingot on each anvil for the heads
+## to strike and the sparks violet. Every stack smokes, the smoke rising and fading, crystal-lit
+## from the Obsidian tier.
 static func build_heavy_fabricator(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -1108,40 +1120,43 @@ static func build_heavy_fabricator(p: Parts, level: int) -> void:
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
 	Parts.foundation(m, 3)
+	var tall := 1.4 if chrome else 1.0
 	var hall := Vector3(-0.42, g, -0.42)
-	m.box_chamfered(Vector3(1.76, 1.0, 1.76), 0.08, hall, _plating(p.tier, Parts.HULL_LIGHT))
-	var block := hall + Vector3(-0.18, 1.0, -0.18)
+	m.box_chamfered(Vector3(1.76, tall, 1.76), 0.08, hall, _plating(p.tier, Parts.HULL_LIGHT))
+	var block := hall + Vector3(-0.18, tall, -0.18)
+	# The roof block: gold at Crown, the trim's gold on a slab this size (filigree's stripes read as
+	# lemon on it).
 	var roof_surf := Parts.HULL_LIGHT
 	if crown:
-		roof_surf = Parts.FILIGREE
+		roof_surf = Parts.GOLD_TRIM
 	elif chrome:
 		roof_surf = Parts.CHROME
 	m.box_chamfered(Vector3(1.2, 0.4, 1.2), 0.08, block, roof_surf)
 	# Armour slabs down the sides, cream plate on the cream hall, chrome over the obsidian one.
 	var slab := Parts.CHROME if obsidian else PLATE_LIGHT
 	for z: float in [-1.0, -0.45, 0.1]:
-		m.box_chamfered(Vector3(0.1, 0.8, 0.45), 0.03, Vector3(0.5, g + 0.06, z), slab)
+		m.box_chamfered(Vector3(0.1, tall - 0.2, 0.45), 0.03, Vector3(0.5, g + 0.06, z), slab)
 	for x: float in [-1.12, 0.22]:
-		m.box_chamfered(Vector3(0.36, 0.8, 0.1), 0.03, Vector3(x, g + 0.06, 0.5), slab)
+		m.box_chamfered(Vector3(0.36, tall - 0.2, 0.1), 0.03, Vector3(x, g + 0.06, 0.5), slab)
 	if level >= 2:
 		for x: float in [-1.12, 0.22]:
-			m.box_chamfered(Vector3(0.38, 0.12, 0.14), 0.03, Vector3(x, g + 0.86, 0.5), Parts.CHROME if chrome else DARK_PLATE)
+			m.box_chamfered(Vector3(0.38, 0.12, 0.14), 0.03, Vector3(x, g + tall - 0.14, 0.5), Parts.CHROME if chrome else DARK_PLATE)
 	if level >= 5:
 		m.lathe(PackedVector2Array([Vector2(0.86, 0), Vector2(0.86, 0.1)]), 4, block + Vector3(0, 0.16, 0), _glow(p.tier),
 			Vector3(0, 45, 0))
 	# The orange band round the hall's top, proud of the slabs, across the faces the camera sees.
-	m.lathe(PackedVector2Array([Vector2(1.42, 0), Vector2(1.42, 0.2), Vector2(1.3, 0.2)]), 4, hall + Vector3(0, 0.8, 0), ORANGE,
-		Vector3(0, 45, 0))
+	m.lathe(PackedVector2Array([Vector2(1.42, 0), Vector2(1.42, 0.2), Vector2(1.3, 0.2)]), 4, hall + Vector3(0, tall - 0.2, 0),
+		ORANGE, Vector3(0, 45, 0))
 	if obsidian:
 		# Violet veins between the side slabs, a violet band under the orange one.
 		for z: float in [-0.725, -0.175]:
-			m.box(Vector3(0.02, 0.62, 0.08), Vector3(0.465, g + 0.08, z), VIOLET_PANEL)
-		m.lathe(PackedVector2Array([Vector2(1.4, 0), Vector2(1.4, 0.06)]), 4, hall + Vector3(0, 0.7, 0), VIOLET_RIB,
+			m.box(Vector3(0.02, tall - 0.38, 0.08), Vector3(0.465, g + 0.08, z), VIOLET_PANEL)
+		m.lathe(PackedVector2Array([Vector2(1.4, 0), Vector2(1.4, 0.06)]), 4, hall + Vector3(0, tall - 0.3, 0), VIOLET_RIB,
 			Vector3(0, 45, 0))
 	if crown:
-		# Filigree along the orange band (the roof block is filigree), and the core furnace on
-		# the block's top, the face the camera sees: a violet core dome in a gold ring under a crown.
-		m.lathe(PackedVector2Array([Vector2(1.44, 0), Vector2(1.44, 0.12)]), 4, hall + Vector3(0, 0.84, 0), Parts.FILIGREE,
+		# Filigree along the orange band, and the core furnace on the block's top, the face the
+		# camera sees: a violet core dome in a gold ring under a crown.
+		m.lathe(PackedVector2Array([Vector2(1.44, 0), Vector2(1.44, 0.12)]), 4, hall + Vector3(0, tall - 0.16, 0), Parts.FILIGREE,
 			Vector3(0, 45, 0))
 		var core := block + Vector3(0.3, 0.4, 0.3)
 		Parts.torus(m, 0.2, 0.04, 16, 6, core, GOLD_ROUND)
@@ -1149,84 +1164,140 @@ static func build_heavy_fabricator(p: Parts, level: int) -> void:
 		for k: int in 4:
 			var degrees := 45.0 + 90.0 * k
 			m.cone(0.035, 0.2, 8, core + Parts.around(0.2, degrees, 0.06), GOLD_ROUND, Parts.facing(Parts.around(0.4, degrees, 1.0)))
-	# The furnace mouth and the glowing slag trough in front of it.
-	var mouth := Vector3(-0.45, g, 0.48)
-	m.box(Vector3(0.6, 0.55, 0.02), mouth, GLOW_PULSE)
-	m.box(Vector3(0.5, 0.42, 0.02), mouth + Vector3(0, 0, 0.01), HOT_PULSE.phased(0.5))
-	for side: float in [-1.0, 1.0]:
-		m.box_chamfered(Vector3(0.14, 0.62, 0.16), 0.04, mouth + Vector3(side * 0.37, 0, 0.02), DARK_PLATE)
-		if level >= 4:
-			m.box(Vector3(0.05, 0.48, 0.02), mouth + Vector3(side * 0.37, 0.06, 0.105), _glow(p.tier))
-	m.box_chamfered(Vector3(0.9, 0.16, 0.2), 0.04, mouth + Vector3(0, 0.6, 0.03), _trim(p.tier, DARK_PLATE))
-	m.box_chamfered(Vector3(0.36, 0.06, 0.75), 0.02, mouth + Vector3(0, 0, 0.42), DARK_PLATE)
-	m.box(Vector3(0.2, 0.02, 0.72), mouth + Vector3(0, 0.06, 0.42), CRYSTAL_POUR if obsidian else POUR)
-	m.box(Vector3(0.08, 0.02, 0.72), mouth + Vector3(0, 0.07, 0.42), HOT_CRYSTAL_POUR if obsidian else HOT_POUR)
-	# The press arms, striking in turn.
-	# The anvils stand far enough out that the heads clear the hall's top band at the top of their
-	# stroke.
-	_press_arm(p, Vector3(-0.15, g + 1.0, 0.1), Vector3(ANVIL_X, g, 0.85), 0.0)
+	_furnace(m, Vector3(-0.45, g, 0.48), level, p.tier)
+	# The press arms on the hall's roof over their anvils, which stand far enough out that the heads
+	# clear the hall's top band at the top of their stroke.
+	var anvils: Array[float] = [0.85]
 	if level >= 2:
-		_press_arm(p, Vector3(-0.15, g + 1.0, -0.95), Vector3(ANVIL_X, g, -0.85), 0.5)
-	# Exhausts: one stack, a cluster of three at 3, taller and collared from 4, four at 5, each
-	# smoking (crystal-lit from the Obsidian tier).
+		anvils.append(-0.85)
+	_press_arm(m, Vector3(-0.15, g + tall, 0.1), Vector3(ANVIL_X, g, 0.85), crown)
+	if level >= 2:
+		_press_arm(m, Vector3(-0.15, g + tall, -0.95), Vector3(ANVIL_X, g, -0.85), crown)
+	_presses(p, Vector3(ANVIL_X, g, 0), anvils, level)
+	# Exhausts on the roof block: one stack, a cluster of three at 3, taller and collared from 4,
+	# four at 5, each smoking (crystal-lit from the Obsidian tier).
 	var gold := p.tier >= Parts.Tier.GOLD
 	var taller := 0.2 if level >= 4 else 0.0
 	var collar: Surf = Parts.CHROME_ROUND if level >= 4 else null
+	var roof := g + tall + 0.4
 	# [foot, radius, height] of each stack, in the order the levels add them.
-	var stacks: Array[Array] = [[Vector3(-0.95, g + 1.4, -0.95), 0.14, 0.55 + taller]]
+	var stacks: Array[Array] = [[Vector3(-0.95, roof, -0.95), 0.14, 0.55 + taller]]
 	if level >= 3:
-		stacks.append([Vector3(-0.55, g + 1.4, -1.05), 0.12, 0.75 + taller])
-		stacks.append([Vector3(-1.02, g + 1.4, -0.55), 0.1, 0.4 + taller])
+		stacks.append([Vector3(-0.55, roof, -1.05), 0.12, 0.75 + taller])
+		stacks.append([Vector3(-1.02, roof, -0.55), 0.1, 0.4 + taller])
 	if level >= 5:
-		stacks.append([Vector3(-0.6, g + 1.4, -0.6), 0.11, 0.6])
+		stacks.append([Vector3(-0.6, roof, -0.6), 0.11, 0.6])
 	for i: int in stacks.size():
 		var foot: Vector3 = stacks[i][0]
 		var height: float = stacks[i][2]
 		_stack(m, foot, stacks[i][1], height, gold, collar)
 		Parts.puffs(m, foot + Vector3(0, height, 0), 0.29 * i, 4, 8, 3, CRYSTAL_SMOKE if obsidian else Parts.SMOKE)
-	if level >= 7:
-		for anvil: Vector3 in [Vector3(ANVIL_X, g, 0.85), Vector3(ANVIL_X, g, -0.85)]:
-			# A forge ring hovering round the press's ram over the head's path, clear of the hall's
-			# top.
-			var ring := anvil + Vector3(0, 1.16, 0)
-			m.ring(0.46, 0.55, 0.06, 24, ring, HOVER)
-			m.lathe(PackedVector2Array([Vector2(0.555, 0.01), Vector2(0.555, 0.05)]), 24, ring, HOVER_RIM)
-			m.lathe(PackedVector2Array([Vector2(0.53, 0.062), Vector2(0.48, 0.062)]), 24, ring, HOVER_RIM)
 
 
-## A press arm: a turret on the hall's roof at `shoulder`, a fat orange boom up to an elbow
-## over an anvil standing at `anvil`, a hydraulic ram down from the elbow to a heavy head, all
-## drawn 1.3 times as thick as they were, so the arms read from across the base. The
-## head and its piston are a moving part that hammers down onto the anvil, `phase` into its
-## cycle, the piston sliding in the ram's cylinder; sparks flicker off the anvil's face.
-## From the Chrome tier the head is chrome, at Crown the sparks violet.
-static func _press_arm(p: Parts, shoulder: Vector3, anvil: Vector3, phase: float) -> void:
-	var m := p.body
-	m.prism(0.36, 0.33, 0.24, 16, shoulder, Parts.GUNMETAL)
+## The heavy fabricator's furnace (_heavy_fabricator's), its mouth on the hall's front at `mouth`:
+## the glowing mouth between dark posts under a lintel (in the tier's trim), cyan strips up the
+## posts from the Chrome tier, and the glowing slag trough running out of it. From 5 a forge stands
+## out from the hall's front, in the tier's plating, its mouth twice as big and the trough before
+## it.
+static func _furnace(m: LowPolyMesh, mouth: Vector3, level: int, tier: int) -> void:
+	var size := Vector2(0.6, 0.55)
+	var trough := 0.75
+	if level >= 5:
+		m.box_chamfered(Vector3(0.98, 1.08, 0.4), 0.05, mouth + Vector3(0, 0, 0.18), _plating(tier, Parts.HULL_LIGHT))
+		# An orange hood over it, reaching out over the mouth, the forge's bold step.
+		m.box_chamfered(Vector3(1.04, 0.18, 0.56), 0.05, mouth + Vector3(0, 1.08, 0.24), ORANGE)
+		mouth += Vector3(0, 0, 0.4)
+		size = Vector2(0.8, 0.8)
+		trough = 0.45
+	m.box(Vector3(size.x, size.y, 0.02), mouth, GLOW_PULSE)
+	m.box(Vector3(size.x - 0.1, size.y - 0.13, 0.02), mouth + Vector3(0, 0, 0.01), HOT_PULSE.phased(0.5))
+	var post := size.x * 0.5 + 0.07
+	for side: float in [-1.0, 1.0]:
+		m.box_chamfered(Vector3(0.14, size.y + 0.07, 0.16), 0.04, mouth + Vector3(side * post, 0, 0.02), DARK_PLATE)
+		if tier >= Parts.Tier.CHROME:
+			m.box(Vector3(0.05, size.y - 0.07, 0.02), mouth + Vector3(side * post, 0.06, 0.105), _glow(tier))
+	m.box_chamfered(Vector3(size.x + 0.3, 0.16, 0.2), 0.04, mouth + Vector3(0, size.y + 0.05, 0.03), _trim(tier, DARK_PLATE))
+	var obsidian := tier >= Parts.Tier.OBSIDIAN
+	var run := Vector3(0, 0, trough * 0.5 + 0.05)
+	m.box_chamfered(Vector3(0.36, 0.06, trough), 0.02, mouth + run, DARK_PLATE)
+	m.box(Vector3(0.2, 0.02, trough - 0.03), mouth + run + Vector3(0, 0.06, 0), CRYSTAL_POUR if obsidian else POUR)
+	m.box(Vector3(0.08, 0.02, trough - 0.03), mouth + run + Vector3(0, 0.07, 0), HOT_CRYSTAL_POUR if obsidian else HOT_POUR)
+
+
+## A press arm's still parts: an orange turret on the hall's roof at `shoulder`, a fat orange boom
+## up to an elbow over the anvil standing at `anvil`, an orange ram cylinder down from the elbow
+## with the gunmetal rod out of it that the head's piston slides in, the joints small and gunmetal,
+## so the arm reads orange from across the base; and the anvil, black, its hazard band trimmed to
+## its outline, wider than the head so the sparks burst out round it (_presses). At Crown a
+## glowing violet ingot lies on it for the head to strike.
+static func _press_arm(m: LowPolyMesh, shoulder: Vector3, anvil: Vector3, crown: bool) -> void:
+	m.prism(0.34, 0.3, 0.24, 16, shoulder, ORANGE_ROUND)
+	m.prism(0.2, 0.18, 0.06, 16, shoulder + Vector3(0, 0.24, 0), Parts.GUNMETAL)
 	var pivot := shoulder + Vector3(0, 0.4, 0)
 	var elbow := Vector3(anvil.x, shoulder.y + 1.0, anvil.z)
-	m.prism(0.26, 0.26, 0.46, 16, pivot + Vector3(0, 0, -0.23), Parts.GUNMETAL, Vector3(90, 0, 0))
-	Parts.beam(m, pivot, elbow, 0.36, ORANGE, 0.07)
-	# The hydraulic line ends in the ram's wall, clear of the piston sliding inside it.
-	Parts.pipe(m, shoulder + Vector3(0.2, 0.24, 0), elbow + Vector3(-0.2, -0.26, 0), 0.08, HULL_ROUND)
-	m.prism(0.25, 0.25, 0.44, 16, elbow + Vector3(0, 0, -0.22), Parts.GUNMETAL, Vector3(90, 0, 0))
-	Parts.pipe(m, elbow, anvil + Vector3(0, 1.28, 0), 0.16, Parts.GUNMETAL)
-	# The head strikes the anvil's face (0.3 up) and lifts PRESS_STROKE twice over, its piston
-	# always inside the ram (from 1.28 up).
-	var head := p.moving(anvil + Vector3(0, 0.3 + PRESS_STROKE, 0),
-		Motion.slide(Vector3.UP, PRESS_STROKE, PRESS_PERIOD, phase, Motion.Ease.HAMMER))
-	Parts.pipe(head, Vector3(0, 0.36, 0), Vector3(0, 1.0, 0), 0.09, HULL_ROUND, 16, false)
-	head.box_chamfered(Vector3(0.6, 0.38, 0.6), 0.08, Vector3.ZERO, Parts.CHROME if p.tier >= Parts.Tier.CHROME else ORANGE)
-	head.box(Vector3(0.62, 0.08, 0.62), Vector3(0, 0.04, 0), Parts.GOLD_TRIM if p.tier >= Parts.Tier.GOLD else Parts.HAZARD)
-	m.box_chamfered(Vector3(0.6, 0.3, 0.6), 0.05, anvil, Parts.GUNMETAL)
-	m.box(Vector3(0.62, 0.06, 0.62), anvil + Vector3(0, 0.2, 0), Parts.HAZARD)
-	# The sparks fly from the anvil's hazard band, rooted in its face, clear of the head's strike.
-	for k: int in 6:
-		var degrees := 15.0 + 60.0 * k
-		var out := Parts.around(1.0, degrees, 0.5 + 0.2 * (k % 3))
-		var face := 0.3 / maxf(absf(cos(deg_to_rad(degrees))), absf(sin(deg_to_rad(degrees))))
-		m.cone(0.035, 0.16, 8, anvil + Parts.around(face, degrees, 0.22),
-			(VIOLET_SPARK if p.tier >= Parts.Tier.CROWN else SPARK).phased(fposmod(phase + k / 6.0 + 0.04, 1.0)), Parts.facing(out))
+	m.prism(0.19, 0.19, 0.44, 16, pivot + Vector3(0, 0, -0.22), Parts.GUNMETAL, Vector3(90, 0, 0))
+	Parts.beam(m, pivot, elbow, 0.38, ORANGE, 0.07)
+	m.prism(0.19, 0.19, 0.44, 16, elbow + Vector3(0, 0, -0.22), Parts.GUNMETAL, Vector3(90, 0, 0))
+	# The ram: an orange cylinder hanging from the elbow, the hydraulic line into its wall, and the
+	# gunmetal rod below it, the piston always inside it (from 1.2 up).
+	var sleeve := elbow - Vector3(0, 0.56, 0)
+	m.prism(0.2, 0.2, 0.4, 16, sleeve, ORANGE_ROUND)
+	m.prism(0.22, 0.22, 0.06, 16, sleeve, Parts.GUNMETAL)
+	Parts.pipe(m, shoulder + Vector3(0.2, 0.24, 0), sleeve + Vector3(-0.2, 0.2, 0), 0.07, HULL_ROUND)
+	Parts.pipe(m, sleeve, anvil + Vector3(0, 1.2, 0), 0.13, Parts.GUNMETAL)
+	m.box_chamfered(Vector3(0.86, 0.3, 0.86), 0.05, anvil, Parts.GUNMETAL)
+	m.box_chamfered(Vector3(0.87, 0.06, 0.87), 0.05, anvil + Vector3(0, 0.2, 0), Parts.HAZARD)
+	if crown:
+		m.box_chamfered(Vector3(0.4, INGOT, 0.22), 0.02, anvil + Vector3(0, 0.3, 0), BRIGHT_CORE)
+
+
+## The presses' moving parts (_heavy_fabricator's), the anvils at `anvil` moved to each z in `rows`,
+## each press two moving parts on its own phase, half a cycle apart, so they strike in turn: its head
+## and piston hammering down onto its anvil (HAMMER: a slow lift, a fast fall and a hold), and its
+## sparks, sunk inside the anvil at rest, bursting up out of it round the head as it strikes and
+## sinking back (RECOIL, SPARK_PHASE on from the head, so its kick starts as the head lands). From
+## the Chrome tier the heads are chrome; at Crown they strike the ingots, the sparks violet. From 7 a
+## forge ring hovers over the front press's head, from 8 over the back press's, each a moving part
+## turning the other way from the last (_forge_ring). Every one of them folds into the body, so the
+## presses and rings may go past Parts.max_moving (Parts.extra_moving, approved for this model).
+static func _presses(p: Parts, anvil: Vector3, rows: Array[float], level: int) -> void:
+	var crown := p.tier >= Parts.Tier.CROWN
+	var face := 0.3 + (INGOT if crown else 0.0)
+	p.extra_moving = maxi(0, 2 * rows.size() + (2 if level >= 8 else (1 if level >= 7 else 0)) - Parts.max_moving(p.tier))
+	for k: int in rows.size():
+		var at := Vector3(0, 0, rows[k])
+		var phase := 0.5 * k
+		var head := p.moving(anvil + at + Vector3(0, face + PRESS_STROKE, 0),
+			Motion.slide(Vector3.UP, PRESS_STROKE, PRESS_PERIOD, phase, Motion.Ease.HAMMER))
+		Parts.pipe(head, Vector3(0, 0.36, 0), Vector3(0, 1.0, 0), 0.09, HULL_ROUND, 16, false)
+		head.box_chamfered(Vector3(0.6, 0.38, 0.6), 0.08, Vector3.ZERO, Parts.CHROME if p.tier >= Parts.Tier.CHROME else ORANGE)
+		head.box(Vector3(0.62, 0.08, 0.62), Vector3(0, 0.04, 0), Parts.GOLD_TRIM if p.tier >= Parts.Tier.GOLD else Parts.HAZARD)
+		var sparks := p.moving(anvil + at + Vector3(0, 0.3, 0),
+			Motion.slide(Vector3.UP, SPARK_LIFT, PRESS_PERIOD, fposmod(phase + SPARK_PHASE, 1.0), Motion.Ease.RECOIL))
+		# Fat sparks rooted in the band between the head's square edge and the anvil's, leaning out,
+		# all flashing together; sunk SPARK_LIFT under the anvil's top at rest, the whole spark inside
+		# the anvil.
+		for j: int in 8:
+			var degrees := 22.5 + 45.0 * j
+			var out := Parts.around(0.25, degrees, 1.0).normalized()
+			var edge := 0.36 / maxf(absf(cos(deg_to_rad(degrees))), absf(sin(deg_to_rad(degrees))))
+			sparks.cone(0.055, 0.26, 8, Parts.around(edge, degrees, -0.06),
+				(VIOLET_SPARK if crown else SPARK).phased(fposmod(0.37 * k, 1.0)), Parts.facing(out))
+	if level >= 7:
+		_forge_ring(p, anvil + Vector3(0, RING_HEIGHT, rows[0]), 1.0)
+	if level >= 8:
+		_forge_ring(p, anvil + Vector3(0, RING_HEIGHT, rows[1]), -1.0)
+
+
+## A forge ring hovering at `centre`, round a press's ram over its head: a moving part turning about
+## the vertical at FORGE_RING_RATE, the way `turn` says, obsidian rimmed in violet, bobbing, three
+## crystal studs on its top unevenly round it (Parts.spin_marks), so its turn shows.
+static func _forge_ring(p: Parts, centre: Vector3, turn: float) -> void:
+	var ring := p.moving(centre, Motion.spin(Vector3.UP, FORGE_RING_RATE * turn))
+	ring.ring(0.46, 0.55, 0.06, 24, Vector3.ZERO, HOVER)
+	ring.lathe(PackedVector2Array([Vector2(0.555, 0.01), Vector2(0.555, 0.05)]), 24, Vector3.ZERO, HOVER_RIM)
+	ring.lathe(PackedVector2Array([Vector2(0.53, 0.062), Vector2(0.48, 0.062)]), 24, Vector3.ZERO, HOVER_RIM)
+	Parts.spin_marks(ring, Vector3(0, 0.062, 0), 0.505, 0.1, HOVER_CRYSTAL)
 
 
 ## A lab ring with screens around a central observatory dome, its telescope out of the slit,
