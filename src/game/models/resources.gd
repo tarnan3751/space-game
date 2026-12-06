@@ -1260,6 +1260,10 @@ static var GOLD_WHEEL := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD
 ## The fill gauge pulses, the lid's warning lamp blinks, and from L4 liquid metal runs through
 ## the pipe between the twin tanks.
 static var GAUGE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.METAL, 1.0, Surf.UNLIT | Surf.PULSE, true)
+## The fill gauge's liquid metal, rising up it (FLOW, the pipe layer's bands), and to L5 the tank's
+## teal band glowing and pulsing: a store being filled, not a still life.
+static var GAUGE_FILL := Parts.current(MaterialKit.METAL, 0.38)
+static var BAND_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.METAL, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var WARNING_LAMP := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.HAZARD, 1.0, Surf.UNLIT | Surf.BLINK, true)
 static var LIQUID_METAL := Surf.make(MaterialKit.Layer.PIPE, MaterialKit.METAL, 2.0, Surf.UNLIT | Surf.FLOW, true, true, 0.75)
 ## The high levels' own: the L7 catwalk lamps, chasing along each catwalk; the L8 gauge lenses in
@@ -1275,7 +1279,12 @@ static var GAUGE_RIM := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 
 static var GAUGE_GOLD_RIM := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE_GOLD, 1.0, Surf.GLOSSY | Surf.BOB, true, true, 0.7)
 
 ## The metal silo's shell height by level; from L4 it stands as twin tanks.
-const METAL_SILO_HEIGHTS := [0.9, 1.15, 1.4, 1.45, 1.45, 1.9, 2.2, 2.5, 2.6, 3.0]
+const METAL_SILO_HEIGHTS := [0.72, 1.15, 1.4, 1.45, 1.45, 1.9, 2.2, 2.5, 2.6, 3.0]
+## The L3 small second tank on the right corner, its radius and its height, plain and gold-free, so
+## the second tank arrives before the twins.
+const SMALL_TANK := Vector3(0.98, 0, -0.98)
+const SMALL_TANK_RADIUS := 0.3
+const SMALL_TANK_HEIGHT := 0.95
 const TWIN_TANKS := [Vector3(-0.56, 0, 0.56), Vector3(0.56, 0, -0.56)]
 ## From L6: the pump's housing on the pipe between the tanks (its middle), and its flywheel's
 ## axis, towards the camera.
@@ -1299,22 +1308,27 @@ const INSPECTOR_RADIUS := 0.3
 ## To L5, before the pump on the pipe: the plunger pump on the near corner, past the tank's plinth
 ## and the valves, its plunger's stroke either way of its middle and its period.
 const PLUNGER_PUMP := Vector3(1.1, 0, 1.1)
-const PLUNGER_STROKE := 0.1
+const PLUNGER_STROKE := 0.18
 const PLUNGER_PERIOD := 1.2
 
 
 ## A squat riveted tank in plate bands on a round plinth, with an access ladder up its lit
 ## side and a pulsing metal fill gauge, a hatch, a vent and a blinking warning lamp on its
-## domed top. It grows taller to L3, stands as twin tanks joined by a catwalk and a pipe of
-## flowing liquid metal from L4, and wears gold caps at L5.
+## domed top, liquid metal rising up the gauge and its teal band glowing; a plunger pump on the
+## near corner pumping it. Its levels: L1 a short tank, L2 a full one, L3 a small plain second
+## tank on the right corner, L4 twin tanks joined by a catwalk and a pipe of flowing liquid metal,
+## L5 gold caps. From the Chrome tier the caps tell the tiers apart (_tank_cap, _tank_rim):
+## chrome under a cyan ring, chrome over an obsidian collar under a violet vein ring (the tanks
+## stay pale), gold again at the Crown.
 ##
 ## From L6 the tanks grow taller each level, their shells 1.9 to 3.0: L6 chrome shells banded in the
 ## metal accent, cyan level gauges up them beside the fill gauges, a chrome catwalk ring round each
 ## tank's top, and a chrome pump on the pipe, fed by the valves, cyan-lit, its flywheel spinning (a
 ## moving part); L7 lamps chasing along the catwalks and a chrome beacon mast on the deck between
-## the tanks, its cyan beacon pulsing; L8 obsidian armour bands veined violet, veined risers up the
-## tanks, metal-lit lenses on the gauges and an obsidian pump housing; L9 an obsidian gauge ring
-## hovering over the deck between the tanks, turning; L10 gold filigree bands, gold rims and
+## the tanks, its cyan beacon pulsing; L8 obsidian armour bands veined violet and an obsidian collar
+## under each cap, veined risers up the tanks, metal-lit lenses on the gauges and an
+## obsidian pump housing; L9 an obsidian gauge ring hovering over the deck between the tanks,
+## turning; L10 gold filigree bands, gold rims and
 ## railings, the violet antimatter core glowing in a gold cage on the pump at the pipe's junction,
 ## gold-capped vents, and the silo's own robot, an inspector rising and falling in front of the
 ## pump's riser (_inspector).
@@ -1329,6 +1343,8 @@ static func build_metal_silo(p: Parts, level: int) -> void:
 		_metal_tank(m, Vector3(0, Parts.PAD_HEIGHT, 0), 0.95, height, level, p.tier, 0.0)
 		if level >= 3:
 			_valves(m, Vector3(0.62, Parts.PAD_HEIGHT, 0.62), gold)
+			_metal_tank(m, SMALL_TANK + Vector3(0, Parts.PAD_HEIGHT, 0), SMALL_TANK_RADIUS, SMALL_TANK_HEIGHT, 1, Parts.Tier.BASE, 0.5,
+				false)
 		return
 	for k: int in TWIN_TANKS.size():
 		var spot: Vector3 = TWIN_TANKS[k]
@@ -1364,8 +1380,7 @@ static func build_metal_silo(p: Parts, level: int) -> void:
 ## lamp; its gauge and lamp on `phase`. From L6 its shell is the tier's (chrome) and it gains
 ## cyan level gauges and a catwalk ring, and the higher levels' parts (build_metal_silo).
 static func _metal_tank(m: LowPolyMesh, base: Vector3, radius: float, height: float, level: int, tier: int,
-		phase: float) -> void:
-	var gold := tier >= Parts.Tier.GOLD
+		phase: float, fittings: bool = true) -> void:
 	m.lathe(PackedVector2Array([
 		Vector2(radius + 0.14, 0), Vector2(radius + 0.14, 0.08), Vector2(radius + 0.08, 0.12), Vector2(0, 0.12),
 	]), 24, base, Parts.HULL_DARK_ROUND)
@@ -1382,12 +1397,19 @@ static func _metal_tank(m: LowPolyMesh, base: Vector3, radius: float, height: fl
 		elif level >= 6:
 			_band(m, radius, shell + Vector3(0, band_y, 0), METAL_ACCENT_ROUND if k % 2 == 1 else Parts.HULL_MID_ROUND)
 		else:
-			_band(m, radius, shell + Vector3(0, band_y, 0), METAL_ACCENT_ROUND if k == 1 else Parts.HULL_MID_ROUND)
+			_band(m, radius, shell + Vector3(0, band_y, 0), BAND_GLOW.phased(phase) if k == 1 else Parts.HULL_MID_ROUND)
 		band_y += 0.6 if level >= 8 else 0.4
 		k += 1
-	_band(m, radius, shell + Vector3(0, height - 0.08, 0), Parts.GOLD_ROUND if gold else Parts.HULL_MID_ROUND)
+	var cap := _tank_cap(tier)
+	if tier == Parts.Tier.OBSIDIAN:
+		# An obsidian collar under the rim, the tier's mark on the pale tank.
+		m.lathe(PackedVector2Array([Vector2(radius + 0.05, 0), Vector2(radius + 0.05, 0.2), Vector2(radius + 0.04, 0.2)]), 24,
+			shell + Vector3(0, height - 0.28, 0), Parts.OBSIDIAN_ROUND)
+	_band(m, radius, shell + Vector3(0, height - 0.08, 0), _tank_rim(tier))
 	var top := shell + Vector3(0, height, 0)
-	m.dome(radius, radius * 0.32, 24, 4, top, Parts.GOLD_ROUND if gold else TANK)
+	m.dome(radius, radius * 0.32, 24, 4, top, cap)
+	if not fittings:
+		return
 	m.prism(0.15, 0.13, 0.08, 16, top + Vector3(-0.12, radius * 0.3, -0.12), Parts.HULL_MID_ROUND)
 	var vent := top + Vector3(0.2, radius * 0.24, -0.25)
 	Parts.pipe_run(m, PackedVector3Array([vent, vent + Vector3(0, 0.2, 0), vent + Vector3(0.14, 0.2, 0)]), 0.045, Parts.GUNMETAL, 12)
@@ -1401,7 +1423,8 @@ static func _metal_tank(m: LowPolyMesh, base: Vector3, radius: float, height: fl
 	var gauge := Parts.around(radius, 15, 0.1) + shell
 	var yaw := Vector3(0, 75, 0)
 	m.box_chamfered(Vector3(0.18, height * 0.74, 0.08), 0.03, gauge, Parts.HULL_DARK, yaw)
-	m.box(Vector3(0.09, height * 0.52, 0.1), gauge + Vector3(0, 0.04, 0), GAUGE.phased(phase), yaw)
+	m.box(Vector3(0.09, height * 0.52, 0.1), gauge + Vector3(0, 0.04, 0), GAUGE_FILL, yaw)
+	m.box(Vector3(0.11, 0.04, 0.11), gauge + Vector3(0, 0.04 + height * 0.52, 0), GAUGE.phased(phase), yaw)
 	Parts.ladder(m, Parts.around(radius + 0.06, 118, 0) + shell, height + 0.06, 0.2, 90.0 - 118.0, Parts.ROD)
 	if level < 6:
 		return
@@ -1418,6 +1441,31 @@ static func _metal_tank(m: LowPolyMesh, base: Vector3, radius: float, height: fl
 		var riser := Parts.around(radius + 0.06, 62, 0.0) + shell
 		Parts.pipe(m, riser, riser + Vector3(0, height - 0.1, 0), 0.045, Parts.VEINS, 12)
 	_catwalk(m, shell + Vector3(0, height - 0.3, 0), radius, level, tier, phase)
+
+
+## The metal tank's domed cap by tier: cream at Base, gold at the Gold tier, chrome at Chrome and at
+## Obsidian (pale, so the twins stay bright; Obsidian shows in the collar under it, _metal_tank),
+## gold again at the Crown, so the Crown's gold means something.
+static func _tank_cap(tier: int) -> Surf:
+	match tier:
+		Parts.Tier.BASE:
+			return TANK
+		Parts.Tier.CHROME, Parts.Tier.OBSIDIAN:
+			return Parts.CHROME_ROUND
+	return Parts.GOLD_ROUND
+
+
+## The metal tank's rim band under its cap by tier: hull mid at Base, gold at the Gold tier and the
+## Crown, a cyan ring at Chrome, a violet vein ring at Obsidian.
+static func _tank_rim(tier: int) -> Surf:
+	match tier:
+		Parts.Tier.BASE:
+			return Parts.HULL_MID_ROUND
+		Parts.Tier.CHROME:
+			return Parts.CYAN_STRIP
+		Parts.Tier.OBSIDIAN:
+			return Parts.VEINS
+	return Parts.GOLD_ROUND
 
 
 ## A plate band round a tank: its outer wall only, the shell fills it from above.
@@ -1525,9 +1573,11 @@ static func _plunger_pump(p: Parts, foot: Vector3, gold: bool) -> void:
 	m.box(Vector3(0.06, 0.18, 0.03), foot + Vector3(0.095, 0.16, 0.095), GAUGE, yaw)
 	Parts.pipe(m, foot + Vector3(-0.08, 0.14, -0.08), foot + Vector3(-0.3, 0.14, -0.3), 0.045, Parts.GUNMETAL, 6, false)
 	var plunger := p.moving(foot + Vector3(0, 0.47 + PLUNGER_STROKE, 0), Motion.slide(Vector3.UP, PLUNGER_STROKE, PLUNGER_PERIOD))
-	plunger.prism(0.035, 0.035, 0.3, 8, Vector3(0, -0.2, 0), Parts.ROD)
-	plunger.prism(0.12, 0.1, 0.08, 12, Vector3(0, 0.1, 0), Parts.GOLD_ROUND if gold else Parts.HULL_LIGHT_ROUND)
-	plunger.orb(0.055, 10, 4, Vector3(0, 0.22, 0), GAUGE)
+	# Long enough to stay in the barrel at the top of its stroke, short enough to clear the skid at
+	# its foot.
+	plunger.prism(0.035, 0.035, 0.47, 8, Vector3(0, -0.37, 0), Parts.ROD)
+	plunger.prism(0.16, 0.13, 0.08, 12, Vector3(0, 0.1, 0), Parts.GOLD_ROUND if gold else Parts.HULL_LIGHT_ROUND)
+	plunger.orb(0.07, 10, 4, Vector3(0, 0.22, 0), GAUGE)
 
 
 ## The gauge ring hovering over the deck between the tanks (L9), its middle at `centre`, turning:
