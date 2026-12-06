@@ -149,7 +149,7 @@ static var HOVER_CRYSTAL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRY
 static var CYAN_SPARK_ARC := Parts.spark(MaterialKit.ENERGY)
 static var CRYSTAL_SPARK_ARC := Parts.spark(MaterialKit.CRYSTAL)
 static var WELD_BEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
-## Filigree for thin parts at Crown (the drydock's gantry posts, the beacon's legs): Parts.FILIGREE's
+## Filigree for thin parts at Crown (the beacon's legs): Parts.FILIGREE's
 ## bands at about a third the repeats, so a thin part reads as banded gold, not as dashes.
 static var FILIGREE_LEG := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CORE_GOLD, 0.7, Surf.GLOSSY)
 ## The alliance beacon's: the rings' lights violet, blinking; the emitter orb crystal, then the
@@ -227,6 +227,15 @@ const HOLOGRAM_RATE := 1.2
 const HOLOGRAM_PHASE := 0.6
 const STIRRER_RATE := 2.4
 const GANTRY_PERIOD := 4.0
+## The drydock's welder bots' size, times their first model's, so a bot is about 0.6 across.
+const WELDER_SCALE := 1.9
+## The drydock's hull: its stern's x and its profile, [radius, distance from the stern] from the
+## stern to the nose, the radius before the level's girth (read only: a packed array is shared).
+const HULL_STERN := -1.8
+static var HULL_PROFILE := PackedVector2Array([
+	Vector2(0.38, 0), Vector2(0.52, 0.38), Vector2(0.56, 1.1), Vector2(0.54, 1.87),
+	Vector2(0.44, 2.7), Vector2(0.24, 3.36), Vector2(0, 3.63),
+])
 const BEACON_DISH_RATE := 1.0
 
 
@@ -1755,24 +1764,26 @@ static func _vat(m: LowPolyMesh, foot: Vector3, radius: float, height: float, ti
 		GOLD_ROUND if tier >= Parts.Tier.CROWN else ORANGE_ROUND)
 
 
-## A drydock: an orange gantry crane over a cradle holding a half-built ship, its nose plated,
-## its stern still bare ribs, welders glowing where the gantries reach down: the gantries on
-## chamfered legs 0.22 across, an orange crane cab on the first, the cradle's blocks orange at
-## every tier. A bigger, more plated hull and a third gantry at 2. The bare stern is completed in a hologram of the hull
-## to come, the first gantry rides its rails along the dock, the welds flash and throw sparks,
-## and the reactor pulses (the engines too, at 2).
+## A drydock: orange gantry cranes over a cradle holding a ship under construction, the ship the
+## building's progress bar: at 1 its keel and three ribs, the hull to come a cyan hologram round
+## them, the reactor glowing inside; at 2 its lower half plated under the hologram's upper half,
+## engine bells on its stern; the gantries slim orange cantilevers on braced posts 0.22 across at
+## the back, their beams gold, an orange crane cab on the first, chunky welding arms
+## reaching down from them to the hull, each weld a flashing glow and a fat spark; two chunky
+## orange cradle arms holding the hull's flank on the camera's side. The first gantry rides its
+## rails along the dock, the welds flash and spark, and the reactor pulses (the engines too).
 ##
-## From 3 the gantries stand taller at each level, the chocks lift the ship higher and the plating
-## runs further aft, the hull growing from 5: L3 the gantries slim chrome cantilevers on posts at
-## the back, braced, with cyan strips up the posts, so the camera sees the ship under their beams;
-## a chrome hull, rails and booth, an engine bank on the stern, its bells ringed in cyan, and the
-## welders' sparks cyan, the reactor glowing through a port on the near flank; L4 a fourth gantry;
-## L5 obsidian plates veined violet along the hull's spine and a broad violet band glowing on the
-## chrome flank the camera sees, obsidian rails, crystal arcs crackling from the welders onto
-## the hull; L6 a welder bot working low along the near flank, sliding to and fro; L7 the ship
-## complete, gold filigree gantries, the antimatter reactor's light violet in its port, along the
-## near flank, in a band round the stern and under a gold-ringed blister, gold fins, and a second
-## welder bot working high along the flank, sliding the other way.
+## From 3 the gantries stand taller at each level and the chocks lift the ship higher: L3 the hull
+## complete, chrome, the reactor glowing through a port on the near flank, the gantries' posts
+## chrome with cyan strips up them, the chrome rails and booth, the welds' sparks cyan; L4 the engine bank on
+## the stern, its bells ringed in cyan, and a fourth gantry; L5 the hull's top in obsidian plates
+## with glowing violet seams, a violet band along the chrome flank the camera sees, the gantries'
+## posts obsidian under gold beams, crystal arcs crackling from the welds onto the hull; L6 a
+## bridge pod on the hull's near flank and a welder bot working low along it, sliding to and
+## fro; L7 the ship crowned: gold rings round its prow and stern, gold fins, the antimatter
+## reactor's light violet in its port, along the near flank, in a band round the stern and under a
+## gold-ringed blister, gold caps on the gantries, and a second welder bot working high along the
+## flank, sliding the other way.
 static func build_drydock(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -1780,83 +1791,96 @@ static func build_drydock(p: Parts, level: int) -> void:
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
 	Parts.foundation(m, 4)
-	# The cradle: rails along the dock and hazard chocks under the hull; chrome from the Chrome
+	# The cradle: rails along the dock and orange chocks under the hull; chrome from the Chrome
 	# tier, obsidian from the Obsidian, banded in the tier's light.
 	for z: float in [-0.45, 0.45]:
-		m.box_chamfered(Vector3(3.5, 0.08, 0.16), 0.03, Vector3(0, g, z), _plating(p.tier, Parts.GUNMETAL))
+		m.box_chamfered(Vector3(3.7, 0.08, 0.16), 0.03, Vector3(0, g, z), _plating(p.tier, Parts.GUNMETAL))
 	# From 3 the chocks stand taller each level, lifting the ship higher in the cradle.
 	var lifts: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 	var lift := lifts[clampi(level, 1, 7) - 1]
-	for x: float in [-1.15, -0.35, 0.45, 1.2]:
-		m.box_chamfered(Vector3(0.24, 0.36 + lift, 0.86), 0.04, Vector3(x, g, 0), ORANGE)
+	for x: float in [-1.25, -0.4, 0.45, 1.3]:
+		m.box_chamfered(Vector3(0.26, 0.36 + lift, 0.9), 0.04, Vector3(x, g, 0), ORANGE)
 		if chrome:
-			m.box(Vector3(0.26, 0.06, 0.88), Vector3(x, g + 0.22 + lift, 0), _strip(p.tier))
-	# The hull lies along X, nose to +X. [distance from the stern, radius] down its profile.
-	var scales: Array[float] = [1.2, 1.3, 1.3, 1.3, 1.38, 1.38, 1.44]
+			m.box(Vector3(0.28, 0.06, 0.92), Vector3(x, g + 0.22 + lift, 0), _strip(p.tier))
+	# The hull lies along X, nose to +X. [radius, distance from the stern] down its profile, its
+	# girth growing with the level.
+	var scales: Array[float] = [1.35, 1.4, 1.45, 1.45, 1.5, 1.5, 1.55]
 	var scale := scales[clampi(level, 1, 7) - 1]
-	var stern := -1.65
+	var stern := HULL_STERN
 	var axis_y := g + 0.36 + lift + 0.55 * scale
-	var profile := PackedVector2Array([
-		Vector2(0.38, 0), Vector2(0.52, 0.35), Vector2(0.56, 1.0), Vector2(0.54, 1.7),
-		Vector2(0.44, 2.45), Vector2(0.24, 3.05), Vector2(0, 3.3),
-	])
-	var plating: Array[float] = [1.7, 1.0, 0.7, 0.45, 0.3, 0.15, 0.0]
-	var plated_from := plating[clampi(level, 1, 7) - 1]
-	var plated := PackedVector2Array()
-	if level >= 3:
-		plated.append(Vector2(_hull_radius(profile, plated_from) * scale, 0))
-	for point: Vector2 in profile:
-		if point.y >= plated_from and (level < 3 or point.y > plated_from):
-			plated.append(Vector2(point.x * scale, point.y - plated_from))
+	var profile := HULL_PROFILE
+	var hull_at := Vector3(stern, axis_y, 0)
 	# Round parts lie along +X: their axis, +Y, turned onto +X.
 	var lie := Vector3(0, 0, -90)
-	m.lathe(plated, 24, Vector3(stern + plated_from, axis_y, 0), Parts.CHROME_ROUND if chrome else HULL_ROUND, lie)
-	m.ring(0.46 * scale, 0.56 * scale, 0.12, 24, Vector3(stern + 2.3, axis_y, 0), ORANGE_ROUND, lie)
-	var canopy := Vector3(stern + 2.55, axis_y + 0.36 * scale, 0)
-	m.dome(0.2, 0.14, 16, 4, canopy, Parts.GLASS, Vector3(0, 0, -20))
-	if level >= 5:
-		_hull_plates(m, profile, Vector3(stern, axis_y, 0), scale, crown)
-	if level < 7:
-		# The hull to come, aft of the plating, a hologram round the ribs.
-		var plan := PackedVector2Array([Vector2(0, 0)])
-		for point: Vector2 in profile:
-			if point.y <= plated_from:
-				plan.append(Vector2(point.x * scale + 0.01, point.y))
-		if level >= 3:
-			plan.append(Vector2(_hull_radius(profile, plated_from) * scale + 0.01, plated_from))
-		m.lathe(plan, 24, Vector3(stern, axis_y, 0), HOLO_HULL, lie)
-		# Bare ribs aft of the plating.
-		var x := stern + 0.12
-		while x < stern + plated_from - 0.05:
-			var radius := _hull_radius(profile, x - stern) * scale
-			m.ring(radius - 0.07, radius, 0.08, 24, Vector3(x, axis_y, 0), ARMOUR_ROUND, lie)
-			x += 0.34
-	# The reactor glowing inside the bare ribs; engine bells on the stern at 2, an engine bank
-	# from 3.
-	if level < 3:
-		m.orb(0.2, 16, 6, Vector3(stern + 0.75, axis_y, 0), GLOW_PULSE)
+	var scaled := PackedVector2Array()
+	for point: Vector2 in profile:
+		scaled.append(Vector2(point.x * scale, point.y))
+	var hull_surf := Parts.CHROME_ROUND if chrome else HULL_ROUND
+	if level >= 3:
+		m.lathe(scaled, 24, hull_at, hull_surf, lie)
+		m.ring(0.46 * scale, 0.56 * scale, 0.12, 24, Vector3(stern + 2.5, axis_y, 0), ORANGE_ROUND, lie)
+		var canopy := Vector3(stern + 2.8, axis_y + 0.36 * scale, 0)
+		m.dome(0.2, 0.14, 16, 4, canopy, Parts.GLASS, Vector3(0, 0, -20))
 	else:
-		# From 3, plated over, the reactor glows through a port on the near flank, aft, where the
-		# camera sees it; the antimatter core's light violet at Crown.
-		var port := Vector3(stern + 0.75, axis_y - 0.06, _hull_radius(profile, 0.75) * scale - 0.02)
-		m.ring(0.12, 0.17, 0.05, 16, port, _plating(p.tier, Parts.GUNMETAL, true), Vector3(90, 0, 0))
-		m.disc(0.125, 16, port + Vector3(0, 0, 0.045), BRIGHT_CORE if crown else GLOW_PULSE, Vector3(90, 0, 0))
+		# The keel along the hull's underside and three ribs; at 2 the lower half plated.
+		m.box_chamfered(Vector3(3.2, 0.14, 0.18), 0.04, Vector3(stern + 1.7, axis_y - 0.55 * scale, 0), ARMOUR)
+		for along: float in [0.7, 1.6, 2.5]:
+			var radius := _hull_radius(profile, along) * scale + 0.02
+			m.ring(radius - 0.09, radius, 0.12, 24, Vector3(stern + along, axis_y, 0), ARMOUR_ROUND, lie)
+		if level >= 2:
+			m.lathe(scaled, 24, hull_at, hull_surf, lie, -90.0, 90.0)
+		# The hull to come, a hologram round them: all of it at 1, its upper half over the plating at 2,
+		# so the plating shows clear of it.
+		var plan := PackedVector2Array([Vector2(0, 0)])
+		for point: Vector2 in scaled:
+			plan.append(point + Vector2(0.01, 0))
+		if level >= 2:
+			m.lathe(plan, 24, hull_at, HOLO_HULL, lie, 90.0, 270.0)
+		else:
+			m.lathe(plan, 24, hull_at, HOLO_HULL, lie)
+		m.orb(0.22, 16, 6, Vector3(stern + 0.9, axis_y, 0), GLOW_PULSE)
 	if level >= 3:
-		_engine_bank(m, Vector3(stern, axis_y, 0), scale, p.tier, level)
+		# Plated over, the reactor glows through a port on the near flank, aft, where the camera
+		# sees it; the antimatter core's light violet at Crown.
+		var port := Vector3(stern + 0.8, axis_y - 0.06, _hull_radius(profile, 0.8) * scale - 0.02)
+		m.ring(0.13, 0.19, 0.05, 16, port, _plating(p.tier, Parts.GUNMETAL, true), Vector3(90, 0, 0))
+		m.disc(0.135, 16, port + Vector3(0, 0, 0.045), BRIGHT_CORE if crown else GLOW_PULSE, Vector3(90, 0, 0))
+	if level >= 4:
+		_engine_bank(m, hull_at, scale, p.tier, level)
 	elif level >= 2:
-		for z: float in [-0.2, 0.2]:
-			m.prism(0.1, 0.17, 0.22, 16, Vector3(stern + 0.1, axis_y - 0.1, z), Parts.GUNMETAL, -lie)
-			m.disc(0.14, 16, Vector3(stern - 0.125, axis_y - 0.1, z), GLOW_PULSE.phased(0.25), -lie)
-	# The gantries, each with a welder reaching down to the hull. The first rides rails along
-	# the dock, where the hull's radius hardly changes, so its welder stays on the hull.
-	# To 2 high enough that the first gantry's cab rides clear of the bare ribs' tops.
-	var tops: Array[float] = [2.07, 2.07, 2.3, 2.55, 2.75, 2.9, 3.05]
+		for z: float in [-0.22, 0.22]:
+			m.prism(0.11, 0.18, 0.22, 16, Vector3(stern + 0.1, axis_y - 0.1, z), Parts.GUNMETAL, -lie)
+			m.disc(0.15, 16, Vector3(stern - 0.125, axis_y - 0.1, z), GLOW_PULSE.phased(0.25), -lie)
+	if level >= 5:
+		_hull_plates(m, profile, hull_at, scale, crown)
+	if level >= 6:
+		# The bridge on the hull's near flank forward of the welder bots, aft of the orange ring, where
+		# the camera sees it under the gantries' beams: an obsidian pod under an orange cap, its window
+		# band to the camera.
+		var r := _hull_radius(profile, 2.32) * scale
+		var bridge := Vector3(stern + 2.32, axis_y + 0.34 * r - 0.18, 0.94 * r - 0.1)
+		m.box_chamfered(Vector3(0.36, 0.52, 0.3), 0.06, bridge, Parts.OBSIDIAN)
+		m.box_chamfered(Vector3(0.4, 0.1, 0.34), 0.03, bridge + Vector3(0, 0.52, 0), _trim(p.tier, ORANGE))
+		m.box(Vector3(0.26, 0.16, 0.02), bridge + Vector3(0, 0.26, 0.151), BRIGHT_CORE if crown else VIOLET_PANEL)
+	if crown:
+		# Gold rings round the prow and the stern.
+		for along: float in [0.25, 2.9]:
+			var radius := _hull_radius(profile, along) * scale
+			m.ring(radius - 0.02, radius + 0.05, 0.14, 24, Vector3(stern + along, axis_y, 0), GOLD_ROUND, lie)
+	# The cradle arms on the near side, holding the hull's flank from orange feet on the pad.
+	for along: float in [0.3, 2.85]:
+		var radius := _hull_radius(profile, along) * scale
+		var x := stern + along
+		var hold := Vector3(x, axis_y - radius * 0.34, radius * 0.94 + 0.06)
+		var foot := Vector3(x, g, 1.4)
+		m.box_chamfered(Vector3(0.34, 0.16, 0.34), 0.04, foot, _plating(p.tier, ARMOUR))
+		Parts.beam(m, foot + Vector3(0, 0.12, 0), hold, 0.2, ORANGE, 0.05)
+		m.box_chamfered(Vector3(0.26, 0.24, 0.16), 0.04, hold - Vector3(0, 0.12, 0), Parts.HAZARD)
+	# The gantries, each with a welding arm reaching down to the hull. The first rides rails along
+	# the dock, where the hull's radius hardly changes, so its weld stays on the hull.
+	var tops: Array[float] = [2.25, 2.25, 2.45, 2.65, 2.85, 3.0, 3.15]
 	var top := g + tops[clampi(level, 1, 7) - 1]
-	var rails: Array[float] = [-1.6, 1.6]
-	if level >= 3:
-		rails = [-1.6]
-	for z: float in rails:
-		m.box_chamfered(Vector3(0.84, 0.03, 0.12), 0.01, Vector3(-0.75, g, z), Parts.GUNMETAL)
+	m.box_chamfered(Vector3(0.84, 0.03, 0.12), 0.01, Vector3(-0.75, g, -1.6), Parts.GUNMETAL)
 	var gantries: Array[float] = [-0.75, 0.55]
 	if level >= 4:
 		gantries = [-0.75, 0.15, 0.8, 1.45]
@@ -1864,9 +1888,8 @@ static func build_drydock(p: Parts, level: int) -> void:
 		gantries.append(1.45)
 	var post := ORANGE
 	var span := Parts.GOLD_TRIM if p.tier >= Parts.Tier.GOLD else ORANGE
-	if crown:
-		post = FILIGREE_LEG
-		span = Parts.FILIGREE
+	if obsidian:
+		post = Parts.OBSIDIAN
 	elif chrome:
 		post = Parts.CHROME
 	for k: int in gantries.size():
@@ -1876,22 +1899,19 @@ static func build_drydock(p: Parts, level: int) -> void:
 		if k == 0:
 			crane = p.moving(at, Motion.slide(Vector3.RIGHT, 0.3, GANTRY_PERIOD))
 			at = Vector3.ZERO
-		if level >= 3:
-			# From 3 a slim cantilever on a post at the back, braced, its beam reaching out over the
-			# hull, so the camera sees the ship under it; cyan strips up the post's faces to the
-			# camera, below Crown.
-			crane.box_chamfered(Vector3(0.32, 0.12, 0.32), 0.03, at + Vector3(0, g, -1.6), ORANGE)
-			crane.box_chamfered(Vector3(0.22, top - g - 0.12, 0.22), 0.05, at + Vector3(0, g + 0.12, -1.6), post)
-			if not crown:
-				crane.box(Vector3(0.02, top - g - 0.3, 0.1), at + Vector3(0.111, g + 0.2, -1.6), Parts.CYAN_STRIP)
-				crane.box(Vector3(0.1, top - g - 0.3, 0.02), at + Vector3(0, g + 0.2, -1.489), Parts.CYAN_STRIP)
-			Parts.beam(crane, at + Vector3(0, top, -1.68), at + Vector3(0, top, 0.55), 0.16, span, 0.04)
-			Parts.beam(crane, at + Vector3(0, top - 0.75, -1.5), at + Vector3(0, top - 0.02, -0.75), 0.14, post, 0.03)
-		else:
-			for z: float in [-1.6, 1.6]:
-				crane.box_chamfered(Vector3(0.32, 0.12, 0.32), 0.03, at + Vector3(0, g, z), DARK_PLATE)
-				crane.box_chamfered(Vector3(0.22, top - g - 0.12, 0.22), 0.05, at + Vector3(0, g + 0.12, z), post)
-			Parts.beam(crane, at + Vector3(0, top, -1.7), at + Vector3(0, top, 1.7), 0.18, span, 0.04)
+		# A slim cantilever on a post at the back, braced, its beam reaching out over the hull, so the
+		# camera sees the ship under it; from the Chrome tier strips up the post's faces to the camera,
+		# cyan, violet from the Obsidian tier; at Crown gold caps on the post and the beam's end.
+		crane.box_chamfered(Vector3(0.32, 0.12, 0.32), 0.03, at + Vector3(0, g, -1.6), ORANGE)
+		crane.box_chamfered(Vector3(0.22, top - g - 0.12, 0.22), 0.05, at + Vector3(0, g + 0.12, -1.6), post)
+		if chrome:
+			crane.box(Vector3(0.02, top - g - 0.3, 0.1), at + Vector3(0.111, g + 0.2, -1.6), _strip(p.tier))
+			crane.box(Vector3(0.1, top - g - 0.3, 0.02), at + Vector3(0, g + 0.2, -1.489), _strip(p.tier))
+		Parts.beam(crane, at + Vector3(0, top, -1.68), at + Vector3(0, top, 0.55), 0.16, span, 0.04)
+		Parts.beam(crane, at + Vector3(0, top - 0.75, -1.5), at + Vector3(0, top - 0.02, -0.75), 0.14, post, 0.03)
+		if crown:
+			crane.box_chamfered(Vector3(0.24, 0.1, 0.24), 0.03, at + Vector3(0, top - 0.12, -1.6), Parts.GOLD_TRIM)
+			crane.box_chamfered(Vector3(0.2, 0.2, 0.12), 0.03, at + Vector3(0, top - 0.1, 0.55), Parts.GOLD_TRIM)
 		var trolley := at + Vector3(0, top - 0.16, 0.25)
 		if k == 0:
 			# The first gantry's crane cab, orange, its window to the camera.
@@ -1899,46 +1919,47 @@ static func build_drydock(p: Parts, level: int) -> void:
 			crane.box(Vector3(0.26, 0.1, 0.02), trolley + Vector3(0, -0.02, 0.171), CAB_GLASS)
 		else:
 			crane.box_chamfered(Vector3(0.22, 0.14, 0.26), 0.03, trolley, ORANGE if chrome else Parts.GUNMETAL)
+		# The welding arm: a chunky orange beam down to a gunmetal welding head over the hull.
 		var surface := axis_y + _hull_radius(profile, gx - stern) * scale
 		var tip := at + Vector3(0, surface + 0.16, 0.25)
-		Parts.pipe(crane, trolley, tip, 0.03, Parts.ROD)
+		var arm_top := trolley.y - (0.12 if k == 0 else 0.0)
+		crane.box_chamfered(Vector3(0.14, arm_top - tip.y - 0.1, 0.14), 0.03, tip + Vector3(0, 0.1, 0), ORANGE)
+		crane.box_chamfered(Vector3(0.2, 0.12, 0.2), 0.03, tip, Parts.GUNMETAL)
 		var spot := at + Vector3(0, surface + 0.04, 0.25)
 		var phase := float(k) / gantries.size()
 		if obsidian:
 			_weld(crane, spot, phase, CRYSTAL_SPARK_ARC)
-			# Crystal arcs crackling from the welder's tip onto the hull either side of the weld.
+			# Crystal arcs crackling from the welding head onto the hull either side of the weld.
 			for side: float in [-1.0, 1.0]:
-				var hit := at + Vector3(side * 0.16, axis_y + _hull_radius(profile, gx + side * 0.16 - stern) * scale * 0.97, 0.22)
-				Parts.arc(crane, tip + Vector3(side * 0.02, 0, 0), hit, 3, 0.03,
+				var hit := at + Vector3(side * 0.2, axis_y + _hull_radius(profile, gx + side * 0.2 - stern) * scale * 0.97, 0.22)
+				Parts.arc(crane, tip + Vector3(side * 0.06, 0, 0), hit, 3, 0.03,
 					CRYSTAL_SPARK_ARC.phased(fposmod(phase + 0.25 + 0.5 * side, 1.0)))
 		else:
 			_weld(crane, spot, phase, CYAN_SPARK_ARC if chrome else SPARK_ARC)
-	# The control booth in the front corner.
-	# Far enough out that the first gantry's foot (to 2) clears it at the end of its slide, its mast
-	# on its outer end, clear of the welder bots' slide (from 6).
-	var booth := Vector3(-1.5, g, 1.4)
+	# The control booth in the back corner, its mast on its outer end.
+	var booth := Vector3(-1.5, g, -1.35)
 	m.box_chamfered(Vector3(0.5, 0.45, 0.4), 0.05, booth, _plating(p.tier, Parts.HULL_LIGHT))
 	m.box_chamfered(Vector3(0.4, 0.16, 0.03), 0.01, booth + Vector3(0, 0.24, 0.2), Parts.GLASS)
 	_mast(m, booth + Vector3(-0.12, 0.45, -0.08), 0.35, GLOW)
 	if level >= 6:
 		# Welder bots working along the hull's flank to the camera (+Z), clear of the gantries'
-		# beams and welders, sliding along it over its fat middle: from 6 one low, its torch up at
-		# the lower hull; at 7 a second, high, its torch down at the upper, running the other way.
-		# Their sparks land on a radius set between the middle's and the slide's ends', so they stay
-		# on the hull.
-		var middle := -0.45
+		# arms and the cradle arms, sliding along it over its fat middle: from 6 one low, its torch
+		# up at the lower hull; at 7 a second, high, its torch down at the upper, running the other
+		# way. Their sparks land on a radius set between the middle's and the slide's ends', so they
+		# stay on the hull.
+		var middle := -0.3
 		var hull := _hull_radius(profile, middle - stern) * scale - 0.03
-		var welders: Array[Vector3] = [Vector3(0.95, -20.0, 0.0)]
+		var welders: Array[Vector3] = [Vector3(axis_y - hull * 0.45, -25.0, 0.0)]
 		if level >= 7:
-			welders.append(Vector3(1.95, 35.0, 0.5))
+			welders.append(Vector3(axis_y + hull * 0.55, 30.0, 0.5))
 		for spec: Vector3 in welders:
-			var at := Vector3(middle, spec.x, hull + 0.34)
+			var at := Vector3(middle, spec.x, hull + 0.5)
 			var angle := deg_to_rad(spec.y)
 			var hit := Vector3(middle, axis_y + hull * sin(angle), hull * cos(angle))
 			_welder(p, at, hit - at, spec.z)
 
 
-## The engine bank on the drydock's stern from 3 (_drydock's), `stern` the hull's aft end on its
+## The engine bank on the drydock's stern from 4 (_drydock's), `stern` the hull's aft end on its
 ## axis: a block in the tier's plating, three engine bells out of it ringed in light (cyan, violet
 ## from the Obsidian tier) with their nozzles glowing; at 7 gold fins, the antimatter reactor
 ## glowing in a band round the stern and under a gold-ringed blister on its top, where the camera
@@ -1975,42 +1996,46 @@ static func _engine_bank(m: LowPolyMesh, stern: Vector3, scale: float, tier: int
 	m.dome(0.22, 0.2, 16, 4, blister + Vector3(0, 0.03, 0), BRIGHT_CORE)
 
 
-## Obsidian plates along the hull's spine from 5 (_drydock's), `stern` the hull's aft end on its
-## axis, each with a violet vein down it, and a broad violet band glowing beside them on the chrome
-## flank the camera sees; at Crown the band is the antimatter reactor's light violet, and gold
-## filigree bands go round the hull at the plates' ends.
+## Obsidian plates over the hull's top from 5 (_drydock's), `stern` the hull's aft end on its axis:
+## three plates from the near flank over the back, violet veins glowing in the seams between and
+## round them, and a violet band glowing along the chrome flank below them, where the camera sees
+## it, the antimatter reactor's light violet at Crown.
 static func _hull_plates(m: LowPolyMesh, profile: PackedVector2Array, stern: Vector3, scale: float, crown: bool) -> void:
-	for plate: Vector2 in [Vector2(0.55, 1.4), Vector2(1.6, 2.4)]:
-		_hull_strip(m, profile, stern, scale, plate, 0.012, Vector2(150, 210), Parts.OBSIDIAN_ROUND)
-		_hull_strip(m, profile, stern, scale, plate + Vector2(0.06, -0.06), 0.022, Vector2(170, 190), Parts.VEINS)
-		_hull_strip(m, profile, stern, scale, plate + Vector2(0.06, -0.06), 0.014, Vector2(106, 134),
-			BRIGHT_CORE if crown else VIOLET_PANEL)
-		if crown:
-			for along: float in [plate.x - 0.05, plate.y]:
-				_hull_strip(m, profile, stern, scale, Vector2(along, along + 0.05), 0.026, Vector2(0, 360), FILIGREE_ROUND)
+	for plate: Vector2 in [Vector2(0.42, 1.06), Vector2(1.14, 1.83), Vector2(1.91, 2.66)]:
+		_hull_strip(m, profile, stern, scale, plate, 0.012, Vector2(128, 232), Parts.OBSIDIAN_ROUND)
+		_hull_strip(m, profile, stern, scale, Vector2(plate.y, plate.y + 0.08), 0.016, Vector2(128, 232), Parts.VEINS)
+	_hull_strip(m, profile, stern, scale, Vector2(0.34, 0.42), 0.016, Vector2(128, 232), Parts.VEINS)
+	_hull_strip(m, profile, stern, scale, Vector2(0.34, 2.74), 0.018, Vector2(124, 128), Parts.VEINS)
+	_hull_strip(m, profile, stern, scale, Vector2(0.4, 2.8), 0.014, Vector2(102, 116), BRIGHT_CORE if crown else VIOLET_PANEL)
 
 
 ## A strip over the hull from `along.x` to `along.y` from the stern (on its axis at `stern`),
 ## `proud` off it, swept round the hull between `degrees.x` and `degrees.y` (0 underneath, 90 to
-## the camera's side, 180 on top).
+## the camera's side, 180 on top). Its section follows the profile through every point of it in
+## between, so it stands evenly proud of the hull along its whole length.
 static func _hull_strip(m: LowPolyMesh, profile: PackedVector2Array, stern: Vector3, scale: float, along: Vector2,
 		proud: float, degrees: Vector2, surface: Surf) -> void:
+	var stops := PackedFloat32Array([along.x])
+	for point: Vector2 in profile:
+		if point.y > along.x and point.y < along.y:
+			stops.append(point.y)
+	stops.append(along.y)
 	var section := PackedVector2Array()
-	for k: int in 4:
-		var at := lerpf(along.x, along.y, k / 3.0)
+	for at: float in stops:
 		section.append(Vector2(_hull_radius(profile, at) * scale + proud, at - along.x))
 	m.lathe(section, 24, stern + Vector3(along.x, 0, 0), surface, Vector3(0, 0, -90), degrees.x, degrees.y)
 
 
-## A welder bot of the drydock's from 6, hovering at `at` on the hull's near flank, drawn at 1.4
-## times its size so it reads at the gameplay zoom: a compact cream body banded hazard with orange
-## shoulders, so it pops against the chrome hull, one big cyan lens eye on the face to the camera,
-## two gunmetal arms reaching from its back to nozzles aimed at `hit` (on the hull, relative to
-## `at`), and a short cyan weld beam from between them to a flickering spark there. A moving part,
-## it slides 0.8 either way along the hull every 6 seconds from `phase`.
+## A welder bot of the drydock's from 6, hovering at `at` on the hull's near flank, drawn at
+## WELDER_SCALE times its size so it reads at the gameplay zoom: a compact cream body banded hazard
+## with orange shoulders, so it pops against the chrome hull, one big cyan lens eye on the face to
+## the camera, two gunmetal arms reaching from its back to nozzles aimed at `hit` (on the hull,
+## relative to `at`), and a short cyan weld beam from between them to a fat flickering spark there
+## (_spark_star). A moving part, it slides 0.6 either way along the hull every 6 seconds from
+## `phase`.
 static func _welder(p: Parts, at: Vector3, hit: Vector3, phase: float) -> void:
-	const K := 1.4
-	var bot := p.moving(at, Motion.slide(Vector3.RIGHT, 0.8, 6.0, phase))
+	const K := WELDER_SCALE
+	var bot := p.moving(at, Motion.slide(Vector3.RIGHT, 0.6, 6.0, phase))
 	bot.box_chamfered(Vector3(0.3, 0.2, 0.24) * K, 0.05 * K, Vector3(0, -0.1, 0) * K, Parts.HULL_LIGHT)
 	bot.box(Vector3(0.32, 0.05, 0.2) * K, Vector3(0, 0.02, -0.01) * K, Parts.HAZARD)
 	for side: float in [-1.0, 1.0]:
@@ -2023,22 +2048,22 @@ static func _welder(p: Parts, at: Vector3, hit: Vector3, phase: float) -> void:
 		var tip := root + Vector3(side * 0.04, 0, 0) * K
 		Parts.pipe(bot, Vector3(side * 0.1, -0.03, -0.1) * K, tip, 0.025 * K, Parts.GUNMETAL, 8, false)
 		bot.cone(0.035 * K, 0.06 * K, 8, tip, Parts.GUNMETAL, Parts.facing(aim))
-	Parts.pipe(bot, root + aim * 0.05 * K, hit, 0.018, WELD_BEAM, 6, false)
-	bot.orb(0.06, 8, 3, hit, SPARK.phased(phase))
+	Parts.pipe(bot, root + aim * 0.05 * K, hit, 0.025, WELD_BEAM, 6, false)
+	_spark_star(bot, hit, SPARK.phased(phase))
 
 
-## A welding point on the hull: a glowing arc flashing, `phase` into its blink, with hot sparks
-## (`sparks`, hazard yellow unless given) flickering and shaking off it.
+## A welding point on the hull: a glowing arc flashing, `phase` into its blink, under a fat spark
+## (_spark_star, hazard yellow unless `sparks_surf`) flickering and shaking off it.
 static func _weld(m: LowPolyMesh, spot: Vector3, phase: float, sparks_surf: Surf = SPARK_ARC) -> void:
-	m.orb(0.08, 16, 6, spot, WELD_BLINK.phased(phase))
-	var sparks: Array[Vector3] = [
-		Vector3(1, 0.7, 0.3), Vector3(-0.4, 0.8, 0.9), Vector3(0.2, 0.6, -1), Vector3(-1, 0.5, -0.2),
-		Vector3(0.6, 0.9, -0.5), Vector3(-0.3, 0.7, -0.8),
-	]
-	for i: int in sparks.size():
-		var spark := sparks[i]
-		m.cone(0.025, 0.18, 8, spot + spark.normalized() * 0.06,
-			sparks_surf.phased(fposmod(phase + i / 6.0 + 0.05, 1.0)), Parts.facing(spark))
+	m.orb(0.09, 16, 6, spot, WELD_BLINK.phased(phase))
+	_spark_star(m, spot + Vector3(0, 0.04, 0), sparks_surf.phased(fposmod(phase + 0.05, 1.0)))
+
+
+## A fat weld spark at `spot`: four short cones flaring up and out from it on `surface`, one
+## phase, so the star flickers as one, about 0.2 across.
+static func _spark_star(m: LowPolyMesh, spot: Vector3, surface: Surf) -> void:
+	for out: Vector3 in [Vector3(1, 0.7, 0.2), Vector3(-1, 0.7, -0.2), Vector3(0.2, 0.7, 1), Vector3(-0.2, 0.7, -1)]:
+		m.cone(0.045, 0.14, 8, spot, surface, Parts.facing(out))
 
 
 ## The radius of the hull's `profile` at `along` from the stern, between its points.
