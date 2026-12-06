@@ -168,8 +168,14 @@ The view stays on the field after the end, its last effects finishing, until `le
   thrown up to each air unit over it as a shell trailing smoke, bursting there
   (`BattleEffects.canister`); a grav trap's funnel spinning for
   `FUNNEL_SECONDS` (0.6 s) in a violet ring as it throws, then sinking away, pulling each unit it
-  catches with a vortex from its mouth on the ground for `GRAV_PULL` (all) of that, its end
-  following the unit as it is thrown (`BattleEffects.follow_vortices`), and
+  catches with a vortex from its mouth on the ground for `GRAV_PULL` (all) of that, and inside it
+  a beam in the trap's colour round a white-hot core, `PULL_WIDTH` (0.6) of the record's width and
+  growing with the camera as the shots do, its slugs running from the unit into the trap
+  (`BattleEffects.pull`; `MAX_PULLS`, the vortices' 24, at once, so a trap catching a dense crowd
+  leaves the beam pool's other places to the defences' shots), both their ends following the unit
+  as it is drawn on its throw
+  (`BattleEffects.follow_vortices`, `follow_beams`); the units caught are the ones its `THROW`
+  events name, since the sim has already moved them to where they land when the view reads them; and
   `GRAV_RINGS` (3) rings tightening on it `GRAV_RING_STEP` (0.12 s) apart. A glow decal lights
   the ground under each. The sim's rule is untouched: a trap is never shown before it springs.
 - **Shields**: the shield generators' pools are energy domes in cyan over their ranges, one
@@ -382,7 +388,8 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   once for a streak (`STREAK_SECONDS`, 0.12 s), after a hold for a beam (the record's `hold`). A
   streak (the railgun's) leaves up to `STREAK_RINGS` (3) ring flashes along its path,
   `STREAK_RING_SPACING` (1.3) apart from the muzzle, as many as fit short of the target, one
-  `STREAK_RING_GAP` (0.04 s) after another.
+  `STREAK_RING_GAP` (0.04 s) after another. A grav trap's pull is a beam too (`pull`), the only one
+  whose start follows its unit (`follow_beams`). A full pool refuses the newest beam.
 - **Ground rings** (`MAX_GROUND_RINGS` 96, `ground_ring`): flat level rings of 40 sides, on the
   ground or at a height, closing on or swelling to their radius over their life (Timed's RIPPLE):
   the strike's countdown and the rings down its bolt, the swarm's pulse, the EMP's rings.
@@ -506,7 +513,7 @@ stand for their width; `debris`, chunks it throws in that colour).
 | shield generator | (its dome) | |
 | proximity, mega mine | the trap popping up, blinking red, a ring flashing on it | a medium, a big squat hazard-yellow blast (the mega mine shakes the camera) |
 | flak mine | its canister thrown up to each air unit over it, trailing smoke | an air burst there |
-| grav trap | its funnel spinning in a violet ring, a vortex to each unit it catches, rings tightening on it | (the throw) |
+| grav trap | its funnel spinning in a violet ring, a vortex to each unit it catches with a lilac beam round a white core inside it, rings tightening on it | (the throw) |
 | ranger | cyan rifle bolts | sparks |
 | breacher | its charge at the wall | a medium blast with debris (its death) |
 | jet trooper | two short cyan bolts a shot | sparks; dies in a small blast |

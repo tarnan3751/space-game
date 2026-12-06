@@ -110,6 +110,14 @@ const STREAK_SECONDS := 0.12
 ## A beam's least width (world units) as it fades, and how often its slugs travel its length.
 const BEAM_LEAST := 0.04
 const BEAM_FLOW := 2.5
+## A grav trap's pull (pull()): its beam's width against the trap's record's, how it thins (held,
+## then gone, as a held beam's), and how many are drawn at once: as many as the vortices they core
+## (MAX_VORTICES), so a trap catching a dense crowd leaves the beam pool's other places to the
+## defences' shots (measured: 100 rangers on one trap by two ion beams and three railguns refused 4
+## shots with pulls uncapped, none capped).
+const PULL_WIDTH := 0.6
+const PULL_THINNING := 6.0
+const MAX_PULLS := MAX_VORTICES
 ## A railgun's streak: the rings it leaves along its path (STREAK_RING_SPACING apart from the
 ## muzzle, as many as fit short of the target, one STREAK_RING_GAP after the last), their size
 ## against its width, and their life.
@@ -665,7 +673,9 @@ class Flights:
 ## its colour), `width` across times the shots' growth for the camera (`scale`), fading out over
 ## its seconds by its share of its life raised to `power` (1: a streak fading at once; higher: a
 ## beam held, then gone), by its colour's alpha and its sheath's fade, narrowing to half its width
-## as it goes and never under BEAM_LEAST, so it never thins into dots.
+## as it goes and never under BEAM_LEAST, so it never thins into dots. Each keeps the unit at its
+## start (0 for none: a grav trap's caught unit) and whether its start follows that unit (a pull's:
+## follow_beams). A full pool refuses the newest.
 class Beams:
 	var multimesh: MultiMesh
 	var buffer: Instances
@@ -677,7 +687,13 @@ class Beams:
 	var width := PackedFloat32Array()
 	var power := PackedFloat32Array()
 	var color := PackedColorArray()
+	var unit := PackedInt32Array()
+	var follows := PackedByteArray()
 	var _empty := false
+	## Harness hooks, read by no game code: beams refused because the pool was full, and of them the
+	## shots' (any but a pull).
+	var dropped := 0
+	var dropped_shots := 0
 
 	func _init(mesh: MultiMesh, capacity: int) -> void:
 		multimesh = mesh
@@ -689,9 +705,17 @@ class Beams:
 		width.resize(capacity)
 		power.resize(capacity)
 		color.resize(capacity)
+		unit.resize(capacity)
+		follows.resize(capacity)
 
-	func add(a: Vector3, b: Vector3, now: float, length: float, across: float, thinning: float, tint: Color) -> void:
-		if count == from.size() or a.distance_squared_to(b) < 0.0001:
+	func add(a: Vector3, b: Vector3, now: float, length: float, across: float, thinning: float, tint: Color,
+			at_start: int = 0, following: bool = false) -> void:
+		if a.distance_squared_to(b) < 0.0001:
+			return
+		if count == from.size():
+			dropped += 1
+			if not following:
+				dropped_shots += 1
 			return
 		from[count] = a
 		to[count] = b
@@ -700,6 +724,8 @@ class Beams:
 		width[count] = across
 		power[count] = thinning
 		color[count] = tint
+		unit[count] = at_start
+		follows[count] = 1 if following else 0
 		count += 1
 
 	func remove(i: int) -> void:
@@ -711,6 +737,8 @@ class Beams:
 		width[i] = width[count]
 		power[i] = power[count]
 		color[i] = color[count]
+		unit[i] = unit[count]
+		follows[i] = follows[count]
 
 	func draw(now: float, scale: float) -> void:
 		if count == 0 and _empty:
@@ -1484,6 +1512,27 @@ func follow_vortices(well: int, unit: int, to: Vector3) -> void:
 	for i: int in _vortices.count:
 		if _vortices.well[i] == well and _vortices.unit[i] == unit:
 			_vortices.to[i] = to
+
+
+## A grav trap (`weapon`, its record) pulls unit `unit` at `from` towards its mouth at `to`, from
+## `now` for `seconds`: a beam in the trap's colour round a white-hot core, PULL_WIDTH of the
+## record's width across and growing with the camera as the shots do, its slugs running from the unit
+## into the trap, so the strands of its vortex read at the play camera; MAX_PULLS at once, the rest
+## left to their vortices. follow_beams moves its start with the unit.
+func pull(weapon: Weapons.Weapon, unit: int, from: Vector3, to: Vector3, now: float, seconds: float) -> void:
+	var pulls := 0
+	for i: int in _beams.count:
+		pulls += _beams.follows[i]
+	if pulls >= MAX_PULLS:
+		return
+	_beams.add(from, to, now, seconds, weapon.width * PULL_WIDTH, PULL_THINNING, weapon.color, unit, true)
+
+
+## Every pull starting at unit `unit` (a grav trap's: no shot follows) now starts at `at`.
+func follow_beams(unit: int, at: Vector3) -> void:
+	for i: int in _beams.count:
+		if _beams.unit[i] == unit and _beams.follows[i] == 1:
+			_beams.from[i] = at
 
 
 ## Ends now (over VORTEX_FADE_OUT) every vortex of well `well` (0 for any) holding unit `unit` (0

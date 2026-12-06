@@ -190,9 +190,9 @@ const TRAP_POP := 0.15
 ## as it rises, then a ring flashes on it MINE_RING before it goes off.
 const MINE_BLINKS := 2
 const MINE_RING := 0.05
-## A grav trap's pull: its vortex from its mouth on the ground to each unit it catches, for this
-## share of FUNNEL_SECONDS, and
-## rings tightening on it, GRAV_RINGS of them GRAV_RING_STEP apart.
+## A grav trap's pull: its vortex from its mouth on the ground to each unit it catches, with a beam
+## in the trap's colour round a white core inside it (BattleEffects.pull), for this share of
+## FUNNEL_SECONDS, and rings tightening on it, GRAV_RINGS of them GRAV_RING_STEP apart.
 const GRAV_PULL := 1.0
 const GRAV_RINGS := 3
 const GRAV_RING_STEP := 0.12
@@ -1279,9 +1279,13 @@ func _spring(id: int, at: Vector3) -> void:
 				effects.ground_ring(at + Vector3.UP * 0.05, weapon.impact_size, weapon.color.lerp(Color.WHITE, 0.3),
 					_clock + k * GRAV_RING_STEP, GRAV_RING_STEP * 2.0, maxf(reach, 1.0))
 			var funnel := at + Vector3.UP * 0.05
-			_caught[id] = _in_reach(id, reach).duplicate()
+			# The units it threw: the sim moved them to where they land in the step that sprang it, so
+			# they are read from its THROW events, not from who stands in its reach now.
+			_caught[id] = _thrown_by(id).duplicate()
 			for unit: int in _caught[id]:
-				effects.vortex(weapon, id, unit, funnel, units.aim_point(unit), 0.6, _clock, FUNNEL_SECONDS * GRAV_PULL)
+				var held := units.body_point(unit)
+				effects.vortex(weapon, id, unit, funnel, held, 0.6, _clock, FUNNEL_SECONDS * GRAV_PULL)
+				effects.pull(weapon, unit, held, funnel, _clock, FUNNEL_SECONDS * GRAV_PULL)
 
 
 ## The sprung traps' models: popping up over TRAP_POP and gone as their blast covers them; a grav
@@ -1305,10 +1309,12 @@ func _draw_traps() -> void:
 		if funnel:
 			size *= clampf((ends - t) / FUNNEL_SINK, 0.0, 1.0)
 			view.rotation.y = FUNNEL_SPIN * maxf(t - TRAP_POP * 0.5, 0.0)
-			# The pull follows each caught unit as it is thrown.
+			# The pull follows each caught unit as it is thrown, where it is drawn on its arc.
 			if _caught.has(id):
 				for unit: int in _caught[id]:
-					effects.follow_vortices(id, unit, units.aim_point(unit))
+					var held := units.body_point(unit)
+					effects.follow_vortices(id, unit, held)
+					effects.follow_beams(unit, held)
 		var centre := _centres[id]
 		view.position = Vector3(centre.x, 0.12 * sin(PI * clampf(t / pop, 0.0, 1.0)), centre.y)
 		view.scale = Vector3.ONE * maxf(size, 0.01)
@@ -1459,6 +1465,16 @@ func _in_reach(id: int, range_cells: float, dying: bool = false) -> PackedInt32A
 		var at := units.aim_point(unit)
 		if Vector2(at.x, at.z).distance_to(centre) <= range_cells:
 			_found.append(unit)
+	return _found
+
+
+## The units trap `id` threw on the tick just stepped (its THROW events), in _found.
+func _thrown_by(id: int) -> PackedInt32Array:
+	_found.clear()
+	var events := sim.events
+	for i: int in events.count:
+		if events.kind[i] == BattleEvents.THROW and events.source[i] == id:
+			_found.append(events.target[i])
 	return _found
 
 
