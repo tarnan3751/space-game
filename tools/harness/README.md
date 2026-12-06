@@ -359,10 +359,13 @@ zoom (camera size 10), where outlines, bands and textures can be read; all are f
 `camera.zoom_at` and `camera.pan`. Each close-up and detail shot checks, in both modes, that
 every model in it has its footprint's corners and its top on the screen and outside the Build
 button. The frame rate is only meaningful when
-nothing else is loading the machine. After the pages, the levels of each core, resource, defence
-and trap type (the wall aside) stand on the field alone, five to a row, three cells apart, so no
-model hides another, shot at the play camera (size 24) as `<type>-levels` (the core's and the
-resources' framed 0.4 of their tallest model higher, so the far levels clear the top bar); each trap
+nothing else is loading the machine. After the pages, the levels of each core, resource, army,
+defence and trap type (the wall aside) stand on the field alone, five to a row, three cells apart,
+so no model hides another, shot at the play camera (size 24) as `<type>-levels` (the core's and the
+resources' framed 0.4 of their tallest model higher, so the far levels clear the top bar; the
+army's, too big for one shot, a row of five at a time, three for a footprint of 4 or more, with the
+HUD hidden, as `<type>-levels`, `<type>-levels-2` and on, framed 0.4 of their tallest model
+higher, each model checked whole on the screen); each trap
 at its first, middle and top level close up (camera size 2.2 a cell of footprint, closer than a
 player zooms) as `<type>-<level>-close`; and each core and resource type's rows again at the widest
 zoom (size 44) as `<type>-levels-wide`, and every one of its levels alone (the others hidden),

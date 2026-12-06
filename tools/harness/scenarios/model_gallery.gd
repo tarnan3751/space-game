@@ -57,7 +57,10 @@ const ROW_PART_CELLS := 20
 ## cell of footprint. The core's and the resources' rows are framed ROW_LIFT_SHARE of their
 ## tallest model higher, also shot at the widest zoom, and their levels close up, each alone, at
 ## CLOSE_SIZE a cell of footprint or a share of its top, whichever is larger (CLOSE_TOP_SHARE).
-const LEVEL_ROW_CATEGORIES := ["core", "resources", "defense", "traps"]
+## The army's are shot a row at a time (BIG_LEVELS_PER_SHOT at a time for a footprint of 4 or
+## more) with the HUD hidden (_army_rows), framed ROW_LIFT_SHARE of their tallest model higher, so
+## every level stands whole on the screen.
+const LEVEL_ROW_CATEGORIES := ["core", "resources", "army", "defense", "traps"]
 const LEVELS_PER_ROW := 5
 const LEVEL_GAP := 3
 const PLAY_SIZE := 24.0
@@ -65,6 +68,7 @@ const TRAP_CLOSE_SIZE := 2.2
 const CLOSE_SIZE := 2.4
 const CLOSE_TOP_SHARE := 1.25
 const ROW_LIFT_SHARE := 0.4
+const BIG_LEVELS_PER_SHOT := 3
 ## Seconds the overview is held before the frame rate is read. Performance.TIME_FPS counts the
 ## last whole second, so only after two does it cover a second with the page already settled.
 const SETTLE_SECONDS := 2.1
@@ -160,9 +164,9 @@ func run(main: MainScript) -> void:
 	await _level_rows(main)
 
 
-## Each core, resource, defence and trap type's levels apart from any other model, so none hides
-## another: a row of at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot at
-## the play camera (PLAY_SIZE) as "<type>-levels"; each trap at its first, middle and top level
+## Each core, resource, army, defence and trap type's levels apart from any other model, so none
+## hides another: a row of at most LEVELS_PER_ROW levels, LEVEL_GAP cells apart, rows stacked, shot
+## at the play camera (PLAY_SIZE) as "<type>-levels" (the army's a row at a time, _army_rows); each trap at its first, middle and top level
 ## close up (TRAP_CLOSE_SIZE, under the camera's own closest zoom, so its parts can be told
 ## apart), as "<type>-<level>-close"; and each core and resource type's rows also at the widest
 ## zoom (OVERVIEW_SIZE) as "<type>-levels-wide", and every level of it alone, whole and centred,
@@ -190,6 +194,11 @@ func _level_rows(main: MainScript) -> void:
 			view.position = main.base_view.cell_to_world(origin + Vector2i(index % LEVELS_PER_ROW, index / LEVELS_PER_ROW) * step, size)
 			holder.add_child(view)
 			views.append(view)
+		if category == "army":
+			await _army_rows(main, type, views, rows)
+			holder.queue_free()
+			await frames(1)
+			continue
 		# The block's middle: between its first view and the far corner of its last row's span; for
 		# the core and the resources lifted by a share of the tallest model (ROW_LIFT_SHARE), so the
 		# far levels' tops clear the top bar.
@@ -233,6 +242,33 @@ func _close(main: MainScript, view: BuildingView) -> void:
 	await screenshot("%s-%d-close" % [view.building_type, view.building_level])
 	for other: Node in holder.get_children():
 		(other as Node3D).visible = true
+
+
+## An army type's level rows (_level_rows's), the big buildings too wide and tall for every level
+## in one shot at the play camera: each row of LEVELS_PER_ROW on its own (in parts of
+## BIG_LEVELS_PER_SHOT for a footprint of 4 or more), with the HUD hidden, framed on the part's
+## middle lifted ROW_LIFT_SHARE of its tallest model, every model in it checked whole on the screen,
+## as "<type>-levels", then "<type>-levels-2" and on.
+func _army_rows(main: MainScript, type: String, views: Array[BuildingView], rows: int) -> void:
+	main.hud.visible = false
+	var per := BIG_LEVELS_PER_SHOT if views[0].footprint_size >= 4 else LEVELS_PER_ROW
+	var shot := 0
+	for row: int in rows:
+		var row_end := mini((row + 1) * LEVELS_PER_ROW, views.size())
+		for first: int in range(row * LEVELS_PER_ROW, row_end, per):
+			var shown: Array[BuildingView] = views.slice(first, mini(first + per, row_end))
+			var middle := (shown[0].position + shown[shown.size() - 1].position) * 0.5
+			var tallest := 0.0
+			for view: BuildingView in shown:
+				tallest = maxf(tallest, view.site_height())
+			middle.y += tallest * ROW_LIFT_SHARE
+			zoom_to(main, PLAY_SIZE, middle)
+			shot += 1
+			var name := "%s-levels" % type + ("-%d" % shot if shot > 1 else "")
+			_check_clear_of_hud(main, shown, name)
+			await frames(4)
+			await screenshot(name)
+	main.hud.visible = true
 
 
 ## Every type in the catalog: {"type", "category", "levels", "size"}.
