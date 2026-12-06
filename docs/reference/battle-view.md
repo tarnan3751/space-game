@@ -291,13 +291,22 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   blast's explosion as it hits the ground); the fade (w) thins its outline only over its last
   0.15, so a fallen body keeps its line; a dying brawler keeps its stand-off (**Body**), so it falls
   at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.12 s: pitched 70 degrees,
-  leaping forward and up), begun as it comes within `CHARGE_DIVE` of its speed of its reach, so the
-  sim's blow, whose blast BattleView draws on its tick, comes as the dive ends; its death runs from
-  the dive, so its body is gone under its blast. A dive whose blow has not come `CHARGE_WAIT` (0.1 s)
+  leaping forward and up), timed from the sim's steps, not from the frames drawn
+  (`BattleUnits.after_step`, given the view's clock): each step dates its blow by the steps its
+  speed takes to close its gap to its reach, and once that is due within `CHARGE_DIVE` of the next
+  step's end the dive begins, dated to end on the blow's step and never before the step, so the
+  sim's blow, whose blast BattleView draws on its tick, comes as the dive ends; the blow poses it
+  between `CHARGE_LATE` (0.9) and `CHARGE_LAST` (0.99) of the way through the dive at once (a timed
+  dive is near there already and one further on goes on; one begun late, given up, or none, is put
+  at 0.9; one already over, run out between two frames at a low frame rate, is held at 0.99, the
+  same pose to the eye, so its body is still drawn), so the frame its blow is drawn in always shows
+  it diving, never upright, at any frame rate. Its death
+  runs from the dive, so its body is gone under its blast. A dive whose blow has not come `CHARGE_WAIT` (0.1 s)
   after its end, or whose target changed (another breacher's blast took the wall), is given up: the
-  breacher gets back up over `CHARGE_RISE` (0.25 s) and walks on, and if it is then shot down it
-  dies a figure's death, with its dust; a blow that comes as the dive is given up takes the dive
-  back, so a charge always goes off at its dive's end.
+  breacher gets back up over `CHARGE_RISE` (0.25 s) and walks on, diving no more on that target
+  (only a new target's dive may cut its rise short), and if it is then shot down it
+  dies a figure's death, with its dust; a blow that comes as it gets up poses it diving again (above),
+  so a charge always goes off at its dive's end.
 - **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
   through `BattleUnits.shoot`, which fires it on the next draw (the same frame) through
   `BattleEffects.fire` with its type's weapon record: from the record's sockets in turn, the shot's
@@ -352,7 +361,7 @@ flickers or fades and once more after:
 
 | Event | Drawn as |
 | --- | --- |
-| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it begun as it came within `BattleUnits.CHARGE_DIVE` of its reach, so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
+| `UNIT_HIT` | by the unit's record: a blow (the brawler's), landing `PUNCH_DELAY` (60 ms) later at the fist that throws it (`muzzle`, or `muzzle_2` on an odd blow by its drawn state's parity, `BattleUnits.socket_point`): a ring `PUNCH_RING` (1.5) times its record's impact size, sparks, a short white flash and dust, the building flashed and shaken; the breacher's charge going off at the building's near face on the sim's tick, its dive onto it timed from the sim's steps to end on that tick (**Units**), so its walls fall with its blast, its fireball standing off it by its radius (its record's blast, with debris); any other a shot through `BattleUnits.shoot` (**Units**) aimed at the building's near face (`HIT_FACE`, 0.48 of its footprint from its centre towards the unit, `HIT_HEIGHT` up; a bomb lower), flashing and shaking the building when it arrives |
 | `SHOT` | the defence's record's projectile from its next muzzle socket, held until its head faces the unit (**Aim and muzzles**), or from its centre `MUZZLE_SHARE` of its height up when it has no socket, to the unit, flashing it on arrival; a shot that stuns (the EMP tower's) leaves the unit crackling yellow for the defence's `stun_ms` from when its pulse arrives |
 | `SHELL`, `SHELL_LAND` | the record's projectile (the mortar's plasma, the orbital cannon's comet) on an arc landing where the sim aimed it when it lands; its impact as wide as the splash |
 | `HOLD` | a violet pull round the gravity well, half its range but no wider than twice its plinth's glow, and its vortex from it to each unit of its targets' class in its reach, held `hold_ms` (**Vortices**) |

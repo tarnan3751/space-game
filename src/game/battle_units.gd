@@ -83,16 +83,22 @@ const LAND_SQUASH := 0.1
 const HOVER_FAIL := 0.35
 ## A charging unit's (the breacher's, Weapons.Kind.CHARGE) run-in, its lean forward as it closes on
 ## its target (CHARGE_LEAN at the face, from CHARGE_RUN_IN world units out), and its dive onto it:
-## begun as it comes within CHARGE_DIVE seconds of its speed of its reach, so its blow (the sim's,
-## whose blast BattleView draws at once) comes as the dive ends; CHARGE_DIVE seconds, pitching
-## CHARGE_PITCH (70 degrees) as it leaps CHARGE_REACH forward and CHARGE_HOP up, its body gone
-## under its blast.
+## timed from the sim's steps (after_step), not from the frames that happen to be drawn, to end on
+## the step its blow (the sim's, whose blast BattleView draws at once) is due, the ticks its speed
+## takes to bring it within its reach; CHARGE_DIVE seconds, pitching CHARGE_PITCH (70 degrees) as it
+## leaps CHARGE_REACH forward and CHARGE_HOP up, its body gone under its blast. A dive given up
+## (below) is not begun again on the same target. Its blow poses it at least CHARGE_LATE of the way
+## through the dive at once, whatever was running, never back (charge()), so the frame its blow is
+## drawn in always shows it diving, never upright, at any frame rate: at most CHARGE_LAST of the way
+## through, so the dive's own end (its body gone, its death over) never comes before that frame.
 const CHARGE_LEAN := 0.35
 const CHARGE_RUN_IN := 1.5
 const CHARGE_DIVE := 0.12
 const CHARGE_PITCH := 1.2217
 const CHARGE_REACH := 0.3
 const CHARGE_HOP := 0.12
+const CHARGE_LATE := 0.9
+const CHARGE_LAST := 0.99
 ## A dive whose blow has not come CHARGE_WAIT after it ended (another breacher's blast took its wall,
 ## or its target changed) is given up: the breacher gets back up over CHARGE_RISE and walks on.
 const CHARGE_WAIT := 0.1
@@ -342,15 +348,14 @@ var _offset := PackedVector2Array()
 var _stand_to := PackedVector2Array()
 ## Per unit, a charging one's, worked out once a sim step (_step_near): how far it has still to go to
 ## its reach (world units; INF far from its target), its lean's share as it runs in, and the target
-## of the dive it began; whether its blow came (charge()), and when it began getting up from a dive
-## given up (-1 none).
+## of the dive it began; whether its blow came (charge()), when it began getting up from a dive
+## given up (-1 none), and whether it gave up a dive on that target (it dives on it no more).
 var _gap_left := PackedFloat32Array()
 var _lean_k := PackedFloat32Array()
 var _dive_for := PackedInt32Array()
 var _charged := PackedByteArray()
 var _rise_at := PackedFloat32Array()
-## Per unit: when the dive it last gave up began (charge() takes it back if the blow comes at once).
-var _gave_up := PackedFloat32Array()
+var _spent := PackedByteArray()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -539,10 +544,11 @@ func shoot(id: int, to: Vector3, building: int, impact: float, now: float) -> vo
 	_held_impact[u] = impact
 
 
-## Reads the units after a sim step: those deployed in it start where they stand, each with its
-## class's deploy sound, the rest move their last tick's place to the one before; each unit that
-## struck a blow in it is marked.
-func after_step() -> void:
+## Reads the units after a sim step, at `now` on the view's clock: those deployed in it start where
+## they stand, each with its class's deploy sound, the rest move their last tick's place to the one
+## before; each unit that struck a blow in it is marked; a charging unit whose blow is due within
+## CHARGE_DIVE (and before the next step's) begins its dive, dated to end on the step it is due.
+func after_step(now: float) -> void:
 	var events := _sim.events
 	for i: int in events.count:
 		if events.kind[i] == BattleEvents.UNIT_HIT and events.source[i] >= 1 and events.source[i] <= _count:
@@ -553,6 +559,8 @@ func after_step() -> void:
 		_cur[u] = _world(_sim.unit_position(u + 1))
 		if _near_from[_type[u]] > 0.0 and _death_at[u] < 0.0:
 			_step_near(u, _type[u])
+			if _charges[_type[u]] == 1:
+				_time_dive(u, _type[u], now)
 	while _count < total:
 		var u := _count
 		_count += 1
@@ -585,7 +593,7 @@ func after_step() -> void:
 		_dive_for[u] = 0
 		_charged[u] = 0
 		_rise_at[u] = -1.0
-		_gave_up[u] = -1.0
+		_spent[u] = 0
 		_lies[u] = 0
 		var air := _air[_type[u]] == 1
 		if air:
@@ -609,19 +617,43 @@ func death_seconds(id: int) -> float:
 	return _death_seconds[_type[id - 1]]
 
 
-## Unit `id` (a charging type) set off its charge at `now`: it dives onto its target from then, unless
-## it began its dive as it closed in (draw()), and is gone under its blast (its death, which the sim
-## brings on the same tick).
+## Unit `id` (a charging type) set off its charge at `now`: it is posed between CHARGE_LATE and
+## CHARGE_LAST of the way through its dive (a dive timed from the steps, _time_dive, is near there
+## already and one further on goes on as it was; one begun late, given up, or none, is put at
+## CHARGE_LATE; one already over, run out between two frames at a low frame rate, is held at
+## CHARGE_LAST, the same pose to the eye), and is gone under its blast over the rest of it (its
+## death, which the sim brings on the same tick, runs from the dive), so the frame its blow is drawn
+## in always shows it diving, at any frame rate, and never further back than it was.
 func charge(id: int, now: float) -> void:
 	if id >= 1 and id <= _count:
-		_charged[id - 1] = 1
 		var u := id - 1
-		if _dive_at[u] < 0.0 and _rise_at[u] >= 0.0 and now - _rise_at[u] <= BattleView.TICK_SECONDS:
-			# Given up a moment ago, as the blow came: the dive goes on as it was.
-			_dive_at[u] = _gave_up[u]
-			_rise_at[u] = -1.0
-		elif _dive_at[u] < 0.0:
-			_dive_at[u] = now
+		var late := now - CHARGE_DIVE * CHARGE_LATE
+		_charged[u] = 1
+		_dive_at[u] = late if _dive_at[u] < 0.0 else maxf(minf(_dive_at[u], late), now - CHARGE_DIVE * CHARGE_LAST)
+		_rise_at[u] = -1.0
+
+
+## Charging unit `u` of type `t`, after a step at `now`: while it walks with no dive running, the
+## steps its speed takes to close its gap to its reach (_gap_left) date its blow; once that falls
+## before the next step's end plus CHARGE_DIVE, its dive begins, dated CHARGE_DIVE before the blow
+## and never before `now` (later when the blow is a step off), so it ends as the blow comes whatever
+## the frames and never starts part-way. A target it gave a dive up on gets no second dive (its rise
+## runs out, and if the blow comes after all charge() poses it): only a new target does, which may
+## cut a rise short.
+func _time_dive(u: int, t: int, now: float) -> void:
+	if _dive_at[u] >= 0.0 or _charged[u] == 1 or _sim.unit_state(u + 1) != BattleArmy.WALKING \
+			or _gap_left[u] == INF or _speed[t] <= 0.0:
+		return
+	var target := _sim.unit_target(u + 1)
+	if _spent[u] == 1 and target == _dive_for[u]:
+		return
+	var steps := ceilf(maxf(_gap_left[u], 0.0) / (_speed[t] * BattleView.TICK_SECONDS))
+	var blow := now + steps * BattleView.TICK_SECONDS
+	if blow - CHARGE_DIVE <= now + BattleView.TICK_SECONDS:
+		_dive_at[u] = maxf(blow - CHARGE_DIVE, now)
+		_dive_for[u] = target
+		_spent[u] = 0
+		_rise_at[u] = -1.0
 
 
 ## Whether unit `id`'s charge went off (charge()): its death is its dive's end, under its blast.
@@ -703,12 +735,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				_offset[u] = _offset[u].move_toward(_stand_to[u], STAND_EASE * delta)
 			at += _offset[u]
 		elif _charges[t] == 1 and not dying:
-			if _dive_at[u] < 0.0 and state == BattleArmy.WALKING \
-					and _gap_left[u] - _speed[t] * alpha * BattleView.TICK_SECONDS <= _speed[t] * CHARGE_DIVE:
-				_dive_at[u] = now
-				_dive_for[u] = target
-				_rise_at[u] = -1.0
-			elif _dive_at[u] >= 0.0 and _charged[u] == 0 and state != BattleArmy.DEAD \
+			if _dive_at[u] >= 0.0 and _charged[u] == 0 and state != BattleArmy.DEAD \
 					and (now - _dive_at[u] > CHARGE_DIVE + CHARGE_WAIT or target != _dive_for[u]):
 				_give_up_dive(u, now)
 		var moved := at.distance_to(_shown[u])
@@ -755,7 +782,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			Vector3(at.x, lift + _altitude[t], at.y))
 		if dying:
 			placed = placed * _fallen(u, t, fade)
-		elif _dive_at[u] >= 0.0:
+		elif _dive_at[u] >= 0.0 and now >= _dive_at[u]:
 			placed = placed * _dive(t, minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0))
 		elif _rise_at[u] >= 0.0:
 			var up := (now - _rise_at[u]) / CHARGE_RISE
@@ -1073,11 +1100,12 @@ func _step_near(u: int, t: int) -> void:
 	_lean_k[u] = clampf(1.0 - gap / CHARGE_RUN_IN, 0.0, 1.0)
 
 
-## Unit `u` gives up the dive it began, its blow not come: it gets back up from `now`.
+## Unit `u` gives up the dive it began, its blow not come: it gets back up from `now`, and dives on
+## that target no more (_time_dive).
 func _give_up_dive(u: int, now: float) -> void:
-	_gave_up[u] = _dive_at[u]
 	_dive_at[u] = -1.0
 	_rise_at[u] = now
+	_spent[u] = 1
 
 
 ## How far the ground point `at` is from building `building`'s footprint (world units, 0 inside it).
@@ -1123,7 +1151,7 @@ func _resize(capacity: int) -> void:
 	_dive_for.resize(capacity)
 	_charged.resize(capacity)
 	_rise_at.resize(capacity)
-	_gave_up.resize(capacity)
+	_spent.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)

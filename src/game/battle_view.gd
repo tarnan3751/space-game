@@ -708,7 +708,7 @@ func _step() -> void:
 		_step_usec_max = spent
 		_step_slowest = sim.tick - 1
 	_steps += 1
-	units.after_step()
+	units.after_step(_clock)
 	_read_events()
 	for id: int in _shields:
 		effects.set_shield(id, sim.shield_hp(id), _clock)
