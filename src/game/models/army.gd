@@ -144,12 +144,8 @@ static var HOVER_CRYSTAL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRY
 static var CYAN_SPARK_ARC := Parts.spark(MaterialKit.ENERGY)
 static var CRYSTAL_SPARK_ARC := Parts.spark(MaterialKit.CRYSTAL)
 static var WELD_BEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT, true, false)
-## Filigree for thin parts at Crown (the beacon's legs): Parts.FILIGREE's
-## bands at about a third the repeats, so a thin part reads as banded gold, not as dashes.
-static var FILIGREE_LEG := Surf.make(MaterialKit.Layer.BANDS, MaterialKit.CORE_GOLD, 0.7, Surf.GLOSSY)
-## The alliance beacon's: the rings' lights violet, blinking; the emitter orb crystal, then the
-## antimatter core's bright violet, bobbing with its spike (phase 0, as ORB_BOB).
-static var VIOLET_LAMP := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, Surf.UNLIT | Surf.BLINK, true)
+## The alliance beacon's: the emitter orb crystal, then the antimatter core's bright violet,
+## bobbing with its spike (phase 0, as ORB_BOB).
 static var CRYSTAL_ORB := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true)
 static var BRIGHT_ORB := Surf.make(MaterialKit.Layer.GLOW, Color("c9a2ff"), 1.0, Surf.UNLIT | Surf.BOB, true)
 ## The hangar's marshaller bot, every part bobbing together: its hull, hazard shoulders,
@@ -173,7 +169,7 @@ const MARSHAL_AT := Vector3(-1.0, 0.65, 1.85)
 ## and a half; the lab's telescope's nod (degrees) and its period, the L9 ring of rings' turn (the
 ## other way), and the phase its hologram turns and bobs on (_hologram); the foundry's stirrer's
 ## turn (the L7 stirrer ring at half of it, the other way); the drydock's first gantry's period;
-## the alliance beacon's dish's turn round the tower (the L6 hovering ring's the other way).
+## the alliance beacon's L6 hovering ring's turn (its dish turns at Parts.DISH_RATE).
 ## Radians a second for a turn.
 const DOOR_PERIOD := 3.5
 ## The trooper patrolling the landing pad to L2 (_patrol): its size (Figures.COLONIST_HEIGHT
@@ -235,7 +231,7 @@ static var HULL_PROFILE := PackedVector2Array([
 	Vector2(0.38, 0), Vector2(0.52, 0.38), Vector2(0.56, 1.1), Vector2(0.54, 1.87),
 	Vector2(0.44, 2.7), Vector2(0.24, 3.36), Vector2(0, 3.63),
 ])
-const BEACON_DISH_RATE := 1.0
+const BEACON_RING_RATE := 1.0
 
 
 ## A long vaulted hangar: the main bay with its striped door, the control tower in the back
@@ -2055,16 +2051,18 @@ static func _hull_radius(profile: PackedVector2Array, along: float) -> float:
 
 
 ## A transmitter tower on a cream base block banded orange: four legs 0.16 across tapering to a
-## big emitter orb, ringed with lights in cream housings, a big dish on its flank. Taller with a
-## ring of lights more at each level. The rings blink in a chase up the tower, the dish circles it
-## slowly on a collar, and the orb pulses and floats under a hologram halo sized to it.
+## big emitter orb, ringed with broad bands of lights in cream housings, a big dish on its flank.
+## A storey taller with a ring of lights more at each level. The rings blink in a chase up the tower, the
+## dish circles it on a collar at the Command Center's dish rate (Parts.DISH_RATE), and the orb
+## pulses and floats under a hologram halo sized to it.
 ##
 ## From 4 the tower climbs faster and the dish's collar sits between two rings: L4 chrome legs,
 ## base and ring housings, the rings' lights cyan; L5 a bigger dish and a broad band of light
-## under each ring; L6 obsidian legs with violet veins down their faces, the rings' lights violet,
-## a crystal emitter orb and an obsidian ring hovering round the tower's upper reach, turning,
-## rimmed in violet; L7 gold filigree legs, the orb the antimatter core's bright violet
-## under a gold halo and a violet hologram beam rising from it.
+## under each ring; L6 army-orange legs with violet veins down their faces, so the dark tower keeps
+## a bright mass on the violet ground, the rings' lights orange, a crystal emitter orb and an
+## obsidian ring hovering round the tower's upper reach, turning, rimmed in violet, crystal studs
+## unevenly round it; L7 gold legs (the trim's warm gold), the orb the antimatter core's bright
+## violet under a gold halo and a violet hologram beam rising from it.
 static func build_alliance_beacon(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -2083,7 +2081,8 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	var foot := g + 0.22
 	m.box_chamfered(Vector3(1.3, 0.14, 1.3), 0.05, Vector3(0, foot, 0), Parts.HULL_DARK)
 	foot += 0.14
-	var height := 1.0 + 0.21 * level
+	# A storey taller at each Base level (0.35), so each added ring of lights is a step that shows.
+	var height := 1.0 + 0.35 * level
 	if level >= 4:
 		var heights: Array[float] = [2.2, 2.5, 2.85, 3.0]
 		height = heights[mini(level, 7) - 4]
@@ -2095,11 +2094,13 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	if level >= 4:
 		seat = (floorf(0.4 * (level + 1)) + 0.5) / (level + 1)
 	var mount := foot + height * seat
+	# The legs cream, chrome at the Chrome tier, army orange at the Obsidian (the dark tower's bright
+	# mass on the violet ground, veined violet) and the trim's warm gold at Crown.
 	var leg := Parts.HULL_LIGHT
 	if crown:
-		leg = FILIGREE_LEG
+		leg = Parts.GOLD_TRIM
 	elif obsidian:
-		leg = Parts.OBSIDIAN
+		leg = ORANGE
 	elif chrome:
 		leg = Parts.CHROME
 	var corners: Array[Vector2] = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1)]
@@ -2122,10 +2123,10 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	stops.append(1.0)
 	# The rings of lights, blinking in turn from the bottom up.
 	var rings := stops.size() - 2
+	# The lights orange at the Base and Gold tiers, cyan at the Chrome; from the Obsidian tier orange
+	# again, so the dark violet tower keeps bright bands on the violet ground.
 	var lamp := LAMP
-	if obsidian:
-		lamp = VIOLET_LAMP
-	elif chrome:
+	if chrome and not obsidian:
 		lamp = CYAN_LAMP
 	for k: int in range(1, stops.size() - 1):
 		var y := foot + height * stops[k]
@@ -2133,7 +2134,7 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 		m.ring(radius - 0.12, radius, 0.12, 24, Vector3(0, y - 0.06, 0), Parts.CHROME_ROUND if chrome else HULL_ROUND)
 		# The housing fills the ring of lights: no camera sees its inner wall (LowPolyMesh.inner_unseen).
 		m.inner_unseen = true
-		m.ring(radius, radius + 0.035, 0.05, 24, Vector3(0, y - 0.025, 0),
+		m.ring(radius, radius + 0.04, 0.1, 24, Vector3(0, y - 0.05, 0),
 			lamp.phased(fposmod(-float(k - 1) / rings, 1.0)))
 		m.inner_unseen = false
 		if level >= 5:
@@ -2147,7 +2148,7 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 	# The collar a little wider than the rings of lights, so the dish's arm, rooted in it, clears the
 	# legs' outer edges as it turns.
 	var collar := lerpf(base, crown_width, seat) * 1.42 + 0.14
-	var dish := p.moving(Vector3(0, mount, 0), Motion.spin(Vector3.UP, BEACON_DISH_RATE))
+	var dish := p.moving(Vector3(0, mount, 0), Motion.spin(Vector3.UP, Parts.DISH_RATE))
 	dish.ring(collar - 0.12, collar, 0.12, 24, Vector3(0, -0.06, 0), Parts.CHROME_ROUND if chrome else HULL_ROUND)
 	Parts.beam(dish, Vector3(collar - 0.02, 0, 0), Vector3(collar + 0.2, 0, 0), 0.16, Parts.CHROME if chrome else Parts.GUNMETAL)
 	var tilt := Vector3(55, 90, 0)
@@ -2182,9 +2183,10 @@ static func build_alliance_beacon(p: Parts, level: int) -> void:
 		# The obsidian ring hovering round the tower's upper reach, between two rings of lights,
 		# turning slowly, rimmed in violet.
 		var share := (level - 0.5) / (level + 1)
-		var hover := p.moving(Vector3(0, foot + height * share - 0.03, 0), Motion.spin(Vector3.UP, -BEACON_DISH_RATE))
+		var hover := p.moving(Vector3(0, foot + height * share - 0.03, 0), Motion.spin(Vector3.UP, -BEACON_RING_RATE))
 		hover.ring(0.5, 0.64, 0.06, 24, Vector3.ZERO, HOVER)
 		hover.lathe(PackedVector2Array([Vector2(0.645, 0.01), Vector2(0.645, 0.05)]), 24, Vector3.ZERO, HOVER_RIM)
 		hover.lathe(PackedVector2Array([Vector2(0.62, 0.062), Vector2(0.52, 0.062)]), 24, Vector3.ZERO, HOVER_RIM)
-		for k: int in 4:
-			hover.cone(0.04, 0.16, 8, Parts.around(0.57, 90.0 * k, 0.06), HOVER_CRYSTAL)
+		# Crystal studs unevenly round it (Parts.SPIN_MARKS), so its turn shows.
+		for degrees: float in Parts.SPIN_MARKS:
+			hover.cone(0.05, 0.18, 8, Parts.around(0.57, degrees, 0.06), HOVER_CRYSTAL)
