@@ -969,7 +969,17 @@ strip. Each battle is surrendered and left before the next.
   fires has fired by the end of its stop strip and the breacher is gone after its charge, that the
   brawler's, the siege walker's and the titan's blows alternate sides (their drawn state's parity)
   and every twin strip's shots leave both muzzles, that each unit is hit in its hit strip, that a
-  staged death plays out in `death_seconds`, and that the squad deploys and fights.
+  staged death plays out in `death_seconds`, and that the squad deploys and fights. It also measures
+  each turn strip's time to 80% of its turn and checks the titan takes at least twice the ranger's;
+  shoots the ranger, the dune runner and the gunship firing as the
+  player sees them, from down the screen, `<unit>-play-24` and `-play-10` (16, 40 ms, cropped to the
+  player's pixels); and runs eight breachers a tick apart on a three-cell barrier wall with a laser
+  turret by it, `breacher-bunch` (24, 60 ms, from the first dive), checking every frame that no
+  walking breacher is drawn pitched longer than a dive, its wait and its rise (one whose wall
+  another's charge took gives its dive up and gets back up), that every breacher that dies without
+  its own charge plays its death, that every charge that goes off was drawn at its dive's end as
+  its blow came, not upright, and, killing the first two breachers it sees getting up from a
+  given-up dive (`BattleUnits.die` and the view's death), that each plays its death with its dust.
 - `scenarios/anim_defences.gd`: every type with a targets class (the guns and the traps) at
   level 1 and at its top level beside a level 1 Metal Silo, a Brawler (a Jet Trooper for an air
   defence: neither throws a shot that could be taken for the defence's) deployed by the silo, two

@@ -248,8 +248,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   draw call, geometry or allocation (the identity when nothing acts): its last shot's kick
   (`RECOIL`, per type: pitched back about its feet, or a hovering or flying unit's middle, and
   shoved back, instantly, easing home; a burst's each round kicks again; a hovering type springs
-  past its rest once; the bomber lifts as its bomb leaves); a hit's flinch over `FLINCH_SECONDS`
-  (0.2: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too); a
+  past its rest once; the bomber lifts as its bomb leaves; a figure is also squashed by
+  `KICK_SQUASH`, so its kick reads at the play camera); a hit's flinch over `FLINCH_SECONDS`
+  (0.22: a figure squashed and shoved, a machine shoved and pitched back, an aircraft dropped too); a
   hovering type's rock as it sets off and stops and its lean into its flight (`ROCK`, `LEAN`: the
   jet trooper 25 degrees); an air unit with a fixed gun pitched down at the near face of what it
   shoots (`ATTACK_PITCH`: the gunship at most 46 degrees, the jet trooper 20); the brawler's lunge with each blow and its rock back on the wind-up (`LUNGE`,
@@ -284,7 +285,11 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   at the wall. A breacher dives onto its target over `CHARGE_DIVE` (0.12 s: pitched 70 degrees,
   leaping forward and up), begun as it comes within `CHARGE_DIVE` of its speed of its reach, so the
   sim's blow, whose blast BattleView draws on its tick, comes as the dive ends; its death runs from
-  the dive, so its body is gone under its blast.
+  the dive, so its body is gone under its blast. A dive whose blow has not come `CHARGE_WAIT` (0.1 s)
+  after its end, or whose target changed (another breacher's blast took the wall), is given up: the
+  breacher gets back up over `CHARGE_RISE` (0.25 s) and walks on, and if it is then shot down it
+  dies a figure's death, with its dust; a blow that comes as the dive is given up takes the dive
+  back, so a charge always goes off at its dive's end.
 - **Shots**: a unit's hit (`UNIT_HIT`) that is a shot (**Weapons**: not a blow or a charge) goes
   through `BattleUnits.shoot`, which fires it on the next draw (the same frame) through
   `BattleEffects.fire` with its type's weapon record: from the record's sockets in turn, the shot's

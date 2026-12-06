@@ -93,6 +93,10 @@ const CHARGE_DIVE := 0.12
 const CHARGE_PITCH := 1.2217
 const CHARGE_REACH := 0.3
 const CHARGE_HOP := 0.12
+## A dive whose blow has not come CHARGE_WAIT after it ended (another breacher's blast took its wall,
+## or its target changed) is given up: the breacher gets back up over CHARGE_RISE and walks on.
+const CHARGE_WAIT := 0.1
+const CHARGE_RISE := 0.25
 ## Every how many vertices one is posed for a model's extreme points posed dead (_dead_extremes).
 const DEAD_SAMPLE := 3
 ## How far over the ground a fallen model's lowest extreme point is kept (its extreme points are a
@@ -334,6 +338,12 @@ var _lies := PackedByteArray()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
 ## and z).
 var _offset := PackedVector2Array()
+## Per unit, a charging one's: the target of the dive it began, whether its blow came (charge()),
+## when it began getting up from a dive given up (-1 none) and when that dive began.
+var _dive_for := PackedInt32Array()
+var _charged := PackedByteArray()
+var _rise_at := PackedFloat32Array()
+var _gave_up := PackedFloat32Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
 var _held_to := PackedVector3Array()
@@ -484,6 +494,11 @@ func stride(id: int) -> float:
 	return _stride[_type[id - 1]]
 
 
+## Harness hook, read by no game code: whether unit `id` is getting back up from a dive it gave up.
+func rising(id: int) -> bool:
+	return id >= 1 and id <= _count and _rise_at[id - 1] >= 0.0
+
+
 ## Unit `id`'s socket `name` in the world as last drawn (Rig.posed, as the shaders pose the part it
 ## is on), or its middle where its model has no such socket.
 func socket_point(id: int, name: String) -> Vector3:
@@ -555,6 +570,10 @@ func after_step() -> void:
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
 		_offset[u] = Vector2.ZERO
+		_dive_for[u] = 0
+		_charged[u] = 0
+		_rise_at[u] = -1.0
+		_gave_up[u] = -1.0
 		_lies[u] = 0
 		var air := _air[_type[u]] == 1
 		if air:
@@ -573,7 +592,7 @@ func hit(id: int, now: float) -> void:
 func death_seconds(id: int) -> float:
 	if id < 1 or id > _count:
 		return MACHINE_DEATH
-	if _dive_at[id - 1] >= 0.0:
+	if _charged[id - 1] == 1:
 		return CHARGE_DIVE
 	return _death_seconds[_type[id - 1]]
 
@@ -582,13 +601,20 @@ func death_seconds(id: int) -> float:
 ## it began its dive as it closed in (draw()), and is gone under its blast (its death, which the sim
 ## brings on the same tick).
 func charge(id: int, now: float) -> void:
-	if id >= 1 and id <= _count and _dive_at[id - 1] < 0.0:
-		_dive_at[id - 1] = now
+	if id >= 1 and id <= _count:
+		_charged[id - 1] = 1
+		var u := id - 1
+		if _dive_at[u] < 0.0 and _rise_at[u] >= 0.0 and now - _rise_at[u] <= BattleView.TICK_SECONDS:
+			# Given up a moment ago, as the blow came: the dive goes on as it was.
+			_dive_at[u] = _gave_up[u]
+			_rise_at[u] = -1.0
+		elif _dive_at[u] < 0.0:
+			_dive_at[u] = now
 
 
-## Whether unit `id` is diving onto its target (charge()).
+## Whether unit `id`'s charge went off (charge()): its death is its dive's end, under its blast.
 func charging(id: int) -> bool:
-	return id >= 1 and id <= _count and _dive_at[id - 1] >= 0.0
+	return id >= 1 and id <= _count and _charged[id - 1] == 1
 
 
 ## Unit `id`'s body's middle as last drawn (its model's middle through its drawn transform, its fall
@@ -603,7 +629,7 @@ func body_point(id: int) -> Vector3:
 func die(id: int, now: float) -> void:
 	if id >= 1 and id <= _count and _death_at[id - 1] < 0.0:
 		# A diving unit's death runs from its dive, which its blow ends.
-		_death_at[id - 1] = _dive_at[id - 1] if _dive_at[id - 1] >= 0.0 else now
+		_death_at[id - 1] = _dive_at[id - 1] if _charged[id - 1] == 1 else now
 		if _air[_type[id - 1]] == 1:
 			_air_count -= 1
 
@@ -643,7 +669,7 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 		var dying := _death_at[u] >= 0.0
 		var fade := 0.0
 		if dying:
-			fade = (now - _death_at[u]) / (CHARGE_DIVE if _dive_at[u] >= 0.0 else _death_seconds[t])
+			fade = (now - _death_at[u]) / (CHARGE_DIVE if _charged[u] == 1 else _death_seconds[t])
 			if fade >= 1.0:
 				continue
 			fade = maxf(fade, 0.0)
@@ -667,9 +693,15 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			if not dying and (near or _offset[u] != Vector2.ZERO):
 				_offset[u] = _offset[u].move_toward(_stand_off(t, target, at), STAND_EASE * delta)
 			at += _offset[u]
-		elif _charges[t] == 1 and near and _dive_at[u] < 0.0 and not dying and state == BattleArmy.WALKING \
-				and _face_gap(at, target) <= _range[t] + _speed[t] * CHARGE_DIVE:
-			_dive_at[u] = now
+		elif _charges[t] == 1 and not dying:
+			if near and _dive_at[u] < 0.0 and state == BattleArmy.WALKING \
+					and _face_gap(at, target) <= _range[t] + _speed[t] * CHARGE_DIVE:
+				_dive_at[u] = now
+				_dive_for[u] = target
+				_rise_at[u] = -1.0
+			elif _dive_at[u] >= 0.0 and _charged[u] == 0 and state != BattleArmy.DEAD \
+					and (now - _dive_at[u] > CHARGE_DIVE + CHARGE_WAIT or target != _dive_for[u]):
+				_give_up_dive(u, now)
 		var moved := at.distance_to(_shown[u])
 		_shown[u] = at
 		var facing := Vector2.ZERO
@@ -716,6 +748,12 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			placed = placed * _fallen(u, t, fade)
 		elif _dive_at[u] >= 0.0:
 			placed = placed * _dive(t, minf((now - _dive_at[u]) / CHARGE_DIVE, 1.0))
+		elif _rise_at[u] >= 0.0:
+			var up := (now - _rise_at[u]) / CHARGE_RISE
+			if up >= 1.0:
+				_rise_at[u] = -1.0
+			else:
+				placed = placed * _dive(t, 1.0 - smoothstep(0.0, 1.0, up))
 		elif now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < FLINCH_SECONDS \
 				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0) \
 				or (_charges[t] == 1 and near and _go[u] > 0.0) or (_attack_pitch[t] > 0.0 and _aim[u] > 0.0) \
@@ -881,7 +919,7 @@ func drawn() -> int:
 ## lifted so the lowest of its extreme points is never below the ground: those as built and those
 ## posed dead, in the share the rig has posed it dead (Rig.DIE_SPAN). A charging unit dives (_dive).
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
-	if _dive_at[u] >= 0.0:
+	if _charged[u] == 1:
 		return _dive(t, fade)
 	if _lies[u] == 1:
 		return _lain[u]
@@ -997,6 +1035,13 @@ func _stand_off(t: int, target: int, at: Vector2) -> Vector2:
 	return (face - at) / gap * want
 
 
+## Unit `u` gives up the dive it began, its blow not come: it gets back up from `now`.
+func _give_up_dive(u: int, now: float) -> void:
+	_gave_up[u] = _dive_at[u]
+	_dive_at[u] = -1.0
+	_rise_at[u] = now
+
+
 ## How far the ground point `at` is from building `building`'s footprint (world units, 0 inside it).
 func _face_gap(at: Vector2, building: int) -> float:
 	var centre := _centres[building]
@@ -1034,6 +1079,10 @@ func _resize(capacity: int) -> void:
 	_lain.resize(capacity)
 	_lies.resize(capacity)
 	_offset.resize(capacity)
+	_dive_for.resize(capacity)
+	_charged.resize(capacity)
+	_rise_at.resize(capacity)
+	_gave_up.resize(capacity)
 	_blow.resize(capacity)
 	_held_to.resize(capacity)
 	_held_building.resize(capacity)

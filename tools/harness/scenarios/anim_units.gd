@@ -141,6 +141,26 @@ const DEATH_CLOSE_STEP_MS := 70
 const BANKERS: Array[String] = ["jet_trooper", "skimmer", "hover_tank", "gunship", "bomber"]
 const BANK_SEEN := 0.1
 const TURN_SEEN := 0.5
+## The share of its turn a type's turn time is measured to, and how much longer the titan must take
+## than the ranger.
+const TURN_SHARE := 0.8
+const TURN_HEAVIER := 2.0
+## The player's view of a unit firing (_play_view): deployed down the screen of the silo, so it fires
+## away from the camera, at the start zoom and the closest, PLAY_FRAMES at PLAY_STEP_MS.
+const PLAY_VIEW: Array[String] = ["ranger", "dune_runner", "gunship"]
+const PLAY_FRAMES := 16
+const PLAY_STEP_MS := 40
+## The breachers' bunch (_bunch): BUNCH breachers deployed a tick apart on a short wall, BUNCH_WALL
+## cells long in front of the silo; a walking breacher drawn pitched (its up's y under BUNCH_UPRIGHT)
+## longer than a dive and its rise is a failure, as is a breacher that dies without a death drawn.
+const BUNCH := 8
+const BUNCH_WALL := 3
+const BUNCH_UPRIGHT := 0.8
+## How many breachers that gave up a dive the harness kills (BattleUnits.die and the view's death),
+## so the death after a given-up dive is tested every run; the bunch strip's frames, from the first
+## dive.
+const BUNCH_FORCED := 2
+const BUNCH_FRAMES := 24
 ## The types with a weapon on each side whose rig takes turns (the brawler's punches, the walkers'
 ## recoils), by the parity in their drawn state.
 const TWINS: Array[String] = ["brawler", "siege_walker", "titan"]
@@ -165,6 +185,8 @@ const SQUAD_STEP_MS := 100
 const WAIT_TICKS := 1200
 
 var _catalog: Catalog
+## Per type, how long its turn onto its course took (_turn), for the heavy-turn check.
+var _turn_seconds: Dictionary[String, float] = {}
 
 
 func run(main: MainScript) -> void:
@@ -184,6 +206,12 @@ func run(main: MainScript) -> void:
 		await _death(main, unit)
 	for unit: String in TIERED:
 		await _move_and_fire(main, unit, int(TIERED[unit]), false)
+	check(_turn_seconds.has("titan") and _turn_seconds.has("ranger") and float(_turn_seconds["titan"])
+		>= TURN_HEAVIER * float(_turn_seconds["ranger"]), "the titan turns slower than the ranger (%.2f s against %.2f s)"
+		% [float(_turn_seconds.get("titan", -1.0)), float(_turn_seconds.get("ranger", -1.0))])
+	for unit: String in PLAY_VIEW:
+		await _play_view(main, unit)
+	await _bunch(main)
 	await _squad(main)
 
 
@@ -295,10 +323,14 @@ func _turn(main: MainScript, unit: String, close: float) -> void:
 	frame_world(main, close, start + course * _catalog.unit_speed(unit) / 1000.0 * CLOSE_FRAMES * CLOSE_STEP_MS / 2000.0)
 	var banked := [0.0]
 	var turned := [0.0]
+	var started := view.clock()
+	var samples := PackedVector2Array()
 	var watch := func() -> void:
 		banked[0] = maxf(banked[0], absf(view.units.drawn_state(1).r - Rig.BANK_BASE))
 		var now := view.units.drawn_transform(1).basis.z
-		turned[0] = maxf(turned[0], absf(angle_difference(BattleUnits.DEPLOY_YAW, atan2(now.x, now.z))))
+		var off := absf(angle_difference(BattleUnits.DEPLOY_YAW, atan2(now.x, now.z)))
+		turned[0] = maxf(turned[0], off)
+		samples.append(Vector2(view.clock() - started, off))
 	main.get_tree().process_frame.connect(watch)
 	var until := view.clock() + CLOSE_FRAMES * CLOSE_STEP_MS / 1000.0
 	var banks := BANKERS.has(unit)
@@ -309,6 +341,13 @@ func _turn(main: MainScript, unit: String, close: float) -> void:
 		check(banked[0] >= BANK_SEEN, "%s banked into its turn (%.2f radians at most)" % [unit, banked[0]])
 	else:
 		check(turned[0] >= TURN_SEEN, "%s turned onto its course (%.2f radians)" % [unit, turned[0]])
+	# How long it took to turn TURN_SHARE of the way (UM-12: a heavy type turns slower).
+	for sample: Vector2 in samples:
+		if sample.y >= turned[0] * TURN_SHARE:
+			_turn_seconds[unit] = sample.x
+			break
+	say("%s turned %.0f%% of its %.2f radians in %.2f s" % [unit, TURN_SHARE * 100.0, turned[0],
+		float(_turn_seconds.get(unit, -1.0))])
 
 
 ## The tick of `unit`'s (at `level`) first hit on the target deployed on `cell` among `buildings`,
@@ -398,6 +437,140 @@ func _close_fire_and_death(main: MainScript, unit: String, close: float, level: 
 	await frames(2)
 	check(view.units.drawn() == shown - 1, "%s's staged death played out in %.2f s (%d drawn, %d before)"
 		% [unit, view.units.death_seconds(1), view.units.drawn(), shown])
+
+
+## `unit` firing as the player sees it: deployed down the screen of the silo, so it fires away from
+## the camera; "<unit>-play-24" and "<unit>-play-10" (PLAY_FRAMES at PLAY_STEP_MS, cropped, so its
+## pixels are the player's) from just before a shot.
+func _play_view(main: MainScript, unit: String) -> void:
+	var size := _catalog.size_of(TARGET)
+	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [target], unit):
+		return
+	var view: BattleView = main.battle
+	var reach := int(_catalog.unit_level_stats(unit, LEVEL).get("range_units", 0))
+	var steps := maxi(1, ceili((reach + 1000) / 1414.0))
+	var cell := Vector2i(TARGET_CELL.x + size + steps, TARGET_CELL.y + size + steps)
+	check(view.deploy(unit, cell) == "", "%s deployed down the screen of the %s on %s" % [unit, TARGET, cell])
+	view.speed = WAIT_SPEED
+	await _until(view, func() -> bool: return view.sim.unit_state(1) == BattleArmy.ATTACKING)
+	view.speed = 1
+	for zoom: float in [24.0, 10.0]:
+		await _until(view, func() -> bool: return view.sim.army.cooldown[0] > FIRE_LEAD_MS)
+		await _until(view, func() -> bool: return view.sim.army.cooldown[0] <= FIRE_LEAD_MS)
+		frame_world(main, zoom, view.units.aim_point(1))
+		await strip("%s-play-%d" % [unit, int(zoom)], PLAY_FRAMES, PLAY_STEP_MS, true)
+	await _leave(main)
+
+
+## BUNCH breachers deployed a tick apart on a short wall (BUNCH_WALL cells) before the silo, a laser
+## turret shooting some of them down: those
+## whose wall falls to another's charge give up their dives and get up. Every frame, a walking
+## breacher drawn pitched (its up's y under BUNCH_UPRIGHT) is timed: none may stay so longer than a
+## dive, its wait and its rise; every breacher that dies with no charge of its own plays a death
+## (its drawn fade above 0); every charge that goes off was drawn pitched, at its dive's end, as its
+## blow came (none popping upright to dive again); and the first BUNCH_FORCED breachers seen getting
+## up from a given-up dive are killed by the harness, each checked to play its death with its dust
+## (none seen fails the check). "breacher-bunch" (BUNCH_FRAMES, 60 ms) frames the wall from the
+## first dive.
+func _bunch(main: MainScript) -> void:
+	var size := _catalog.size_of(TARGET)
+	var buildings: Array = [{"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}]
+	buildings.append({"id": 2 + BUNCH_WALL, "type": "laser_turret", "level": 3,
+		"cell": [TARGET_CELL.x + size + 3, TARGET_CELL.y + 4]})
+	for k: int in BUNCH_WALL:
+		buildings.append({"id": 2 + k, "type": "barrier_wall", "level": 1,
+			"cell": [TARGET_CELL.x + size + 1, TARGET_CELL.y + k]})
+	var setup := {
+		"seed": SEED,
+		"attacker": {"army": {"breacher": BUNCH + 1}, "unit_levels": {"breacher": LEVEL}, "abilities": {},
+			"ability_levels": {}},
+		"defender": {"buildings": buildings, "resources": {}},
+		"commands": [],
+	}
+	var error := main.open_battle(setup, true)
+	check(error == "", "the breachers' battle opens: '%s'" % error)
+	if error != "":
+		return
+	main.battle_hud.visible = false
+	main.battle.select_unit("")
+	var view: BattleView = main.battle
+	var commands: Array[Dictionary] = []
+	for k: int in BUNCH:
+		var cell := Vector2i(TARGET_CELL.x + size + 7, TARGET_CELL.y + k % 3)
+		commands.append({"op": "deploy", "tick": k, "unit": "breacher", "cell": [cell.x, cell.y]})
+	view.script_commands(commands)
+	var limit := BattleUnits.CHARGE_DIVE + BattleUnits.CHARGE_WAIT + BattleUnits.CHARGE_RISE + 0.1
+	var pitched_since: Dictionary[int, float] = {}
+	var worst := [0.0]
+	var died: Dictionary[int, bool] = {}
+	var played: Dictionary[int, bool] = {}
+	# Each charge that went off: the drawn up's y as its blow was read (the dive's end, not upright).
+	var blows: Dictionary[int, float] = {}
+	# Breachers that gave up a dive and are then killed, by the harness, before their next charge.
+	var forced: Dictionary[int, bool] = {}
+	var dusted: Dictionary[int, bool] = {}
+	var dived := [false]
+	var watch := func() -> void:
+		for unit: int in range(1, view.sim.unit_count() + 1):
+			var state := view.sim.unit_state(unit)
+			var up := view.units.drawn_transform(unit).basis.y.normalized().y
+			if forced.has(unit):
+				if view.units.drawn_state(unit).a > 0.0:
+					played[unit] = true
+				continue
+			if state == BattleArmy.DEAD:
+				if not died.has(unit):
+					died[unit] = view.units.charging(unit)
+					if died[unit]:
+						blows[unit] = up
+				if view.units.drawn_state(unit).a > 0.0:
+					played[unit] = true
+				pitched_since.erase(unit)
+				continue
+			if up < BUNCH_UPRIGHT:
+				dived[0] = true
+			if view.units.rising(unit) and forced.size() < BUNCH_FORCED:
+				forced[unit] = true
+				view.units.die(unit, view.clock())
+				view._death(unit)
+				dusted[unit] = view._dying.has(unit)
+				continue
+			if state != BattleArmy.WALKING or up >= BUNCH_UPRIGHT:
+				pitched_since.erase(unit)
+			elif not pitched_since.has(unit):
+				pitched_since[unit] = view.clock()
+			else:
+				worst[0] = maxf(worst[0], view.clock() - pitched_since[unit])
+	main.get_tree().process_frame.connect(watch)
+	await _until(view, func() -> bool: return dived[0])
+	frame_world(main, 6.0, Vector3(view.building_centre(2).x + 1.0, 0.4, view.building_centre(3).z))
+	await strip("breacher-bunch", BUNCH_FRAMES, 60, true)
+	await _until(view, func() -> bool: return view.sim.army.alive == 0 and view.sim.army.left_total() <= 1)
+	await frames(30)
+	main.get_tree().process_frame.disconnect(watch)
+	var vanished := 0
+	for unit: int in died:
+		if not died[unit] and not played.has(unit):
+			vanished += 1
+	var upright := 0
+	for unit: int in blows:
+		if blows[unit] >= BUNCH_UPRIGHT:
+			upright += 1
+	var forced_ok := 0
+	for unit: int in forced:
+		if played.has(unit) and dusted[unit]:
+			forced_ok += 1
+	say("breachers: %d died, %d by their own charge; the longest a walking one was drawn pitched %.2f s; %d killed after giving up a dive" % [died.size(),
+		died.values().count(true), worst[0], forced.size()])
+	check(worst[0] <= limit, "no walking breacher stays drawn in a dive (%.2f s at most, %.2f allowed)" % [worst[0], limit])
+	check(vanished == 0, "every breacher that dies without its charge plays its death (%d vanished)" % vanished)
+	check(blows.size() > 0 and upright == 0, "every charge goes off at its dive's end, not upright (%d of %d charges drawn upright as their blow came)"
+		% [upright, blows.size()])
+	check(forced.size() > 0 and forced_ok == forced.size(),
+		"a breacher killed after giving up a dive dies its death with its dust (%d of %d; at least one needed)" % [forced_ok,
+		forced.size()])
+	await _leave(main)
 
 
 # --- The effects' strips -----------------------------------------------------------
