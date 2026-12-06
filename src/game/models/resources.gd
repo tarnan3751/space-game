@@ -1880,6 +1880,12 @@ static func _silo_strip(tier: int) -> Surf:
 
 
 static var VAULT_ARMOUR := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT)
+## From the Obsidian tier the cube and its lid polished in a pale antimatter lilac on the chrome
+## layer, the type's own colour made bright, so the vault is a light block on the violet ground
+## between its obsidian pylons and skirt.
+const VAULT_LILAC_TINT := Color("e4d6ff")
+static var VAULT_LILAC := Surf.make(MaterialKit.Layer.CHROME, VAULT_LILAC_TINT, 1.0, Surf.GLOSSY)
+static var VAULT_LILAC_ROUND := Surf.make(MaterialKit.Layer.CHROME, VAULT_LILAC_TINT, 1.0, Surf.GLOSSY, true)
 static var LID := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.HULL_LIGHT, 1.5, Surf.LIT, true)
 static var VAULT_SCREEN := Surf.make(MaterialKit.Layer.SCREEN, MaterialKit.ANTIMATTER, 3.0)
 static var VENT_CAP := Surf.make(MaterialKit.Layer.VENT, MaterialKit.HULL_MID, 3.0)
@@ -1917,14 +1923,22 @@ const VAULT_SEAM := 0.1
 const VAULT_DOOR_RADIUS := 0.55
 const VAULT_DOOR_HEIGHT := 0.62
 const VAULT_CORNERS := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
-## The pylons' corners in order round the vault, for the chase and the arcs.
-const VAULT_ROUND := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-## From L4: the core's radius by level from L4, its lift over its cradle, and at L8 the gold
-## pedestal raising the cradle off the lid's cap, so the core clears the front pylon's cap; the
-## containment rings' radii about it (the L7 second ring wider, a gimbal round the first).
+## The containment pylons' corners in order round the vault, for the chase and the arcs: three,
+## the corner to the camera left to a knee-high bollard (BOLLARD), so nothing stands in front of
+## the door; arcs run between neighbours along the left and back edges. The pylons grow to the
+## body's roof and no higher (their height by level), so the core and its rings own the top.
+const VAULT_ROUND := [Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+const BOLLARD := Vector2(1, 1)
+const VAULT_PYLON_HEIGHTS := [1.0, 1.1, 1.2, 1.25, 1.25, 1.25, 1.25, 1.25]
+## From L4: the core's radius by level from L4, its lift over its cradle, and from PEDESTAL_LEVEL
+## the pedestal raising the cradle off the lid's cap (chrome, LOW_PEDESTAL tall; gold and
+## VAULT_PEDESTAL tall at L8), L5's step: the core rides higher; the containment rings' radii about
+## it (the L7 second ring wider, a gimbal round the first).
 const VAULT_CORE_RADII := [0.2, 0.24, 0.26, 0.28, 0.3]
 const VAULT_CORE_LIFT := 0.12
 const VAULT_PEDESTAL := 0.5
+const LOW_PEDESTAL := 0.32
+const PEDESTAL_LEVEL := 5
 const CONTAINMENT_RADIUS := 0.46
 const OUTER_CONTAINMENT_RADIUS := 0.64
 ## The L8 warden, the vault's own robot: the middle of its beat along the vault's side round the
@@ -1934,27 +1948,33 @@ const OUTER_CONTAINMENT_RADIUS := 0.64
 const WARDEN := Vector3(1.22, 0.46, 0.0)
 const WARDEN_BEAT := 0.24
 const WARDEN_PERIOD := 4.0
-## The door's handwheel's turn, and the containment rings' (radians a second), counter-turning.
-const VAULT_WHEEL_RATE := 1.0
+## The door's handwheel's lock action, a quarter turn and more (degrees either way), eased as a
+## hammer: a slow turn, a snap back and a hold; and the containment rings' turns (radians a second),
+## counter-turning.
+const VAULT_WHEEL_SWING := 60.0
+const VAULT_WHEEL_PERIOD := 4.0
 const CONTAINMENT_RATE := 1.0
 const OUTER_CONTAINMENT_RATE := -1.2
 
 
 ## A heavy chamfered armoured cube on a skirt, violet glow seams with current flowing round it
 ## and up its corners, a round vault door with a handwheel facing the lit side, a control
-## screen on the other, and a containment pylon on each corner, their cells pulsing and their
-## tips blinking in a chase round it. L2 adds an armoured domed lid and bigger pylons, L3
-## bigger pylons again, gold trim, and arcs crackling between the pylons' tips.
+## screen on the other, a containment pylon on three corners, their cells pulsing and their tips
+## blinking in a chase, and a knee-high bollard on the corner to the camera, so the door is in the
+## clear; the pylons grow to the roof and no higher (VAULT_PYLON_HEIGHTS). L2 adds an armoured
+## domed lid and bigger pylons, L3 bigger pylons again, gold trim, and arcs crackling between the
+## pylons' tips along the left and back edges.
 ##
-## From L4 the pylons keep growing and an antimatter core floats in a cradle on the lid: L4 chrome
-## plating on the cube (from then on), chrome pylons with cyan seams up them, a chrome lid, the core
-## and cyan arcs between the tips; L5 a bigger core and cyan arcs from the tips down to it; L6
-## obsidian pylons and skirt veined violet, crystal inlays at the pylons' feet, veins up the lid, a
+## From L4 an antimatter core floats in a cradle on the lid: L4 chrome plating on the cube, chrome
+## pylons with cyan seams up them, a chrome lid, the core and cyan arcs between the tips; L5 a
+## bigger core raised on a chrome pedestal in a broad glowing cyan ring, and cyan arcs from the
+## tips down to it; L6 a pale lilac cube, obsidian pylons and skirt veined violet, the door a
+## bright lilac disc in a gold rim, crystal inlays at the pylons' feet, veins up the lid, a
 ## containment ring hovering round the core, turning (a moving part), and violet arcs; L7 a second,
-## wider ring tilted the other way, counter-turning, a gyroscope round the core; L8 gold filigree
-## bands round the pylons' heads and round the lid, the core raised on a gold pedestal clear of
-## the pylons' caps, in the violet core's glow under a halo, the loudest arcs (doubled between the
-## tips) and the vault's own robot, a warden pacing the side round the corner from the door
+## wider ring tilted the other way, counter-turning, a gyroscope round the core; L8 a gold cornice
+## round the roof and a broader gold rim round the door, gold filigree bands round the pylons'
+## heads and round the lid, the core raised on a taller gold pedestal, in the violet core's glow
+## under a halo, and the vault's own robot, a warden pacing the side round the corner from the door
 ## (_warden).
 static func build_antimatter_vault(p: Parts, level: int) -> void:
 	var m := p.body
@@ -1966,8 +1986,16 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 	m.box_chamfered(Vector3(2.1, 0.14, 2.1), 0.05, Vector3(0, ground, 0), Parts.OBSIDIAN if obsidian else ARMOUR)
 	var floor_y := ground + 0.14
 	var half := VAULT_SIZE * 0.5
-	m.box_chamfered(Vector3(VAULT_SIZE, VAULT_HEIGHT, VAULT_SIZE), VAULT_CHAMFER, Vector3(0, floor_y, 0),
-		Parts.CHROME if p.tier >= Parts.Tier.CHROME else VAULT_ARMOUR)
+	var body := VAULT_ARMOUR
+	if obsidian:
+		body = VAULT_LILAC
+	elif p.tier >= Parts.Tier.CHROME:
+		body = Parts.CHROME
+	m.box_chamfered(Vector3(VAULT_SIZE, VAULT_HEIGHT, VAULT_SIZE), VAULT_CHAMFER, Vector3(0, floor_y, 0), body)
+	if crown:
+		# A gold cornice round the roof's edge.
+		m.box_chamfered(Vector3(VAULT_SIZE + 0.04, 0.12, VAULT_SIZE + 0.04), 0.04, Vector3(0, floor_y + VAULT_HEIGHT - 0.14, 0),
+			Parts.GOLD_TRIM)
 	# Seams: a band round the four faces, and one up each chamfered corner.
 	for k: int in 4:
 		var yaw := Vector3(0, 90 * k, 0)
@@ -1977,7 +2005,7 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 		var edge := Vector3(corner.x, 0, corner.y) * (half - VAULT_CHAMFER * 0.5)
 		m.box(Vector3(VAULT_SEAM, VAULT_HEIGHT - 0.2, 0.03), edge + Vector3(corner.x, 0, corner.y) * 0.012 + Vector3(0, floor_y + 0.06, 0),
 			SEAM, Vector3(0, rad_to_deg(atan2(corner.x, corner.y)), 0))
-	_vault_door(p, Vector3(0, floor_y + VAULT_DOOR_HEIGHT, half))
+	_vault_door(p, Vector3(0, floor_y + VAULT_DOOR_HEIGHT, half), p.tier)
 	# The control screen on the shadowed face.
 	m.box_chamfered(Vector3(0.06, 0.36, 0.56), 0.02, Vector3(half, floor_y + 0.5, 0), Parts.HULL_DARK)
 	m.box(Vector3(0.02, 0.26, 0.44), Vector3(half + 0.05, floor_y + 0.55, 0), VAULT_SCREEN)
@@ -2001,24 +2029,27 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 	for k: int in 2:
 		m.box_chamfered(Vector3(0.3, 0.08, 0.16), 0.02, Vector3(-0.5 + k, top, -0.62), VENT_CAP)
 
-	var width := 0.24 + 0.05 * level
-	var pylon_height := 0.85 + 0.2 * level
+	var width := 0.24 + 0.04 * level
+	var pylon_height: float = VAULT_PYLON_HEIGHTS[level - 1]
 	var tips := PackedVector3Array()
 	for k: int in VAULT_ROUND.size():
 		var corner: Vector2 = VAULT_ROUND[k]
 		tips.append(_containment_pylon(m, Vector3(corner.x * 1.06, ground + 0.14, corner.y * 1.06), width, pylon_height,
-			level, p.tier, k / 4.0))
+			level, p.tier, k / 3.0))
+	_bollard(m, Vector3(BOLLARD.x * 1.06, ground + 0.14, BOLLARD.y * 1.06), gold)
 	if level == 3:
-		for k: int in tips.size():
-			Parts.arc(m, tips[k], tips[(k + 1) % tips.size()], 5, 0.07, ARC.phased(k / 4.0 + 0.1))
+		for k: int in tips.size() - 1:
+			Parts.arc(m, tips[k], tips[k + 1], 5, 0.07, ARC.phased(k / 3.0 + 0.1))
 	if level < 4:
 		return
 
 	# The core floating in its cradle on the lid's cap, the arcs round it.
 	var cradle := top + 0.44
-	if crown:
-		m.prism(0.13, 0.11, VAULT_PEDESTAL, 16, Vector3(0, cradle, 0), Parts.GOLD_ROUND)
-		cradle += VAULT_PEDESTAL
+	if level >= PEDESTAL_LEVEL:
+		# From L5 a pedestal lifts the cradle and the core over the lid (gold and taller at the Crown).
+		var pedestal := VAULT_PEDESTAL if crown else LOW_PEDESTAL
+		m.prism(0.13, 0.11, pedestal, 16, Vector3(0, cradle, 0), Parts.GOLD_ROUND if crown else Parts.CHROME_ROUND)
+		cradle += pedestal
 	var core_radius: float = VAULT_CORE_RADII[level - 4]
 	var core := Vector3(0, cradle + VAULT_CORE_LIFT + core_radius, 0)
 	m.prism(0.22, 0.26, 0.08, 16, Vector3(0, cradle, 0), Parts.GOLD_ROUND if crown else _vault_lid(p.tier))
@@ -2027,14 +2058,17 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 		Parts.beam(m, Parts.around(0.2, degrees, cradle + 0.04), Parts.around(core_radius + 0.06, degrees, core.y), 0.05,
 			Parts.GOLD_TRIM if crown else Parts.CHROME)
 	m.orb(core_radius, 16, 6, core, VAULT_CROWN_CORE if crown else VAULT_CORE)
+	if level == PEDESTAL_LEVEL:
+		# L5's step: a broad cyan containment ring glowing round the raised core's middle, which the
+		# turning obsidian rings take over from L6.
+		Parts.torus(m, core_radius + 0.16, 0.07, 24, 6, core - Vector3(0, 0.07, 0), Parts.CYAN_STRIP)
 	var arc := VIOLET_ARC if obsidian else CYAN_ARC
 	for k: int in tips.size():
-		Parts.arc(m, tips[k], tips[(k + 1) % tips.size()], 5, 0.07, arc.phased(k / 4.0 + 0.1))
-		if crown:
-			Parts.arc(m, tips[k], tips[(k + 1) % tips.size()], 6, 0.12, arc.phased(k / 4.0 + 0.6))
+		if k + 1 < tips.size():
+			Parts.arc(m, tips[k], tips[k + 1], 5, 0.07, arc.phased(k / 3.0 + 0.1))
 		if level >= 5:
 			Parts.arc(m, tips[k], core + (tips[k] - core).normalized() * (core_radius + 0.04), 4, 0.05,
-				arc.phased(k / 4.0 + 0.35))
+				arc.phased(k / 3.0 + 0.35))
 	if level >= 6:
 		# Veins up the lid between its blocks.
 		for k: int in 4:
@@ -2065,10 +2099,20 @@ static func _warden(s: LowPolyMesh) -> void:
 	s.box_chamfered(Vector3(0.65, 0.04, 0.33), 0.01, at.call(Vector3(0, -0.2, 0)), Parts.GUARD_GLOW, out)
 
 
-## The vault's lid by tier: hull mid, chrome from the Chrome tier, obsidian from the Obsidian tier.
+## The knee-high bollard on the vault's corner to the camera, standing on `foot`: a dark plinth, a
+## short armoured post and a pulsing containment cell on its top in a cap, gold from the Gold tier.
+static func _bollard(m: LowPolyMesh, foot: Vector3, gold: bool) -> void:
+	m.box_chamfered(Vector3(0.36, 0.1, 0.36), 0.03, foot, Parts.HULL_DARK, Vector3(0, 45, 0))
+	m.box_chamfered(Vector3(0.22, 0.26, 0.22), 0.04, foot + Vector3(0, 0.1, 0), Parts.HULL_LIGHT, Vector3(0, 45, 0))
+	m.prism(0.16, 0.14, 0.05, 12, foot + Vector3(0, 0.36, 0), Parts.GOLD_ROUND if gold else Parts.HULL_DARK_ROUND)
+	m.orb(0.11, 12, 5, foot + Vector3(0, 0.5, 0), CELL.phased(0.75))
+
+
+## The vault's lid by tier: hull mid, chrome from the Chrome tier, the pale lilac from the
+## Obsidian tier.
 static func _vault_lid(tier: int) -> Surf:
 	if tier >= Parts.Tier.OBSIDIAN:
-		return Parts.OBSIDIAN_ROUND
+		return VAULT_LILAC_ROUND
 	if tier >= Parts.Tier.CHROME:
 		return Parts.CHROME_ROUND
 	return LID
@@ -2091,16 +2135,21 @@ static func _containment_ring(p: Parts, core: Vector3, r: float, tilt: Vector3, 
 		Vector3.ZERO, CONTAINMENT_RING, tilt)
 
 
-## The vault door, VAULT_DOOR_RADIUS round, in the antimatter accent at every tier: a round plate
-## in a gunmetal rim, a gunmetal hub and three-spoke handwheel with a gold grip turning slowly on
-## it (a moving part, VAULT_WHEEL_RATE), and eight gold bolts round it.
-static func _vault_door(p: Parts, centre: Vector3) -> void:
+## The vault door, VAULT_DOOR_RADIUS round: a round plate in the antimatter accent in a gunmetal rim
+## (from the Obsidian tier a bright lilac disc glowing in a gold rim, twice as broad at the Crown,
+## the bright third of the dark body), a gunmetal hub and three-spoke handwheel with a gold grip on
+## it, working its lock (a moving part: a slow turn, a snap back and a hold, VAULT_WHEEL_SWING), and
+## eight gold bolts round it.
+static func _vault_door(p: Parts, centre: Vector3, tier: int) -> void:
 	var m := p.body
 	var facing := Vector3(90, 0, 0)
 	var r := VAULT_DOOR_RADIUS
-	m.tube(0, r, 0.06, 24, centre, ANTIMATTER_ACCENT_ROUND, facing)
-	Parts.torus(m, r + 0.02, 0.04, 24, 6, centre + Vector3(0, 0, -0.01), Parts.GUNMETAL, facing)
-	var wheel := p.moving(centre + Vector3(0, 0, 0.06), Motion.spin(Vector3.BACK, VAULT_WHEEL_RATE))
+	var bright := tier >= Parts.Tier.OBSIDIAN
+	m.tube(0, r, 0.06, 24, centre, BRIGHT_CORE if bright else ANTIMATTER_ACCENT_ROUND, facing)
+	var rim := 0.06 if tier >= Parts.Tier.CROWN else 0.04
+	Parts.torus(m, r + rim - 0.02, rim, 24, 6, centre + Vector3(0, 0, -0.01), Parts.GOLD_ROUND if bright else Parts.GUNMETAL, facing)
+	var wheel := p.moving(centre + Vector3(0, 0, 0.06),
+		Motion.swing(Vector3.BACK, VAULT_WHEEL_SWING, VAULT_WHEEL_PERIOD, 0.0, Motion.Ease.HAMMER))
 	wheel.tube(0, 0.12, 0.1, 16, Vector3.ZERO, Parts.GUNMETAL, facing)
 	for k: int in 3:
 		var spoke := Vector3(cos(PI * k / 3), sin(PI * k / 3), 0) * 0.32
