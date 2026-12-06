@@ -122,9 +122,7 @@ static var CYAN_BEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.
 static var GLAZING := Surf.make(MaterialKit.Layer.GLASS, Color("c9a2ff"), 1.0, Surf.UNLIT)
 ## The Crown cadet's halo: BRIGHT_CORE's light violet, solid, bobbing out of step with the cadet.
 static var BRIGHT_HALO := Surf.make(MaterialKit.Layer.GLOW, Color("c9a2ff"), 1.0, Surf.UNLIT | Surf.BOB, true, true, 0.5)
-## The fabricator's: chrome roller doors; crystal-lit smoke, rising as Parts.SMOKE does (both
-## fabricators' from the Obsidian tier).
-static var CHROME_ROLLER := Surf.make(MaterialKit.Layer.VENT, Parts.CHROME_TINT, 2.0, Surf.GLOSSY)
+## The fabricators' crystal-lit smoke, rising as Parts.SMOKE does (from the Obsidian tier).
 static var CRYSTAL_SMOKE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.HOLO | Surf.RISE, true)
 ## The heavy fabricator's: the pour and its hot core in crystal pink; the violet sparks.
 static var CRYSTAL_POUR := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT | Surf.FLOW, false, true,
@@ -198,8 +196,11 @@ const PATROL_RATE := 4.0 * 0.3 * Figures.COLONIST_HEIGHT * PATROL_SCALE * sin(Ri
 const ROOF_DISH_SWEEP := 35.0
 const ROOF_DISH_PERIOD := 4.0
 const CADET_RATE := 1.6
-const TROLLEY_TRAVEL := 0.18
-const TROLLEY_PERIOD := 3.0
+const TROLLEY_TRAVEL := 0.6
+const TROLLEY_PERIOD := 4.0
+## The fabricator's tank under construction, times the first one's size: at about 2.5 times the
+## first model's, each Base level's part reads at the play camera.
+const TANK_BAY_SCALE := 1.25
 const PRESS_STROKE := 0.22
 ## The anvils' x, out past the hall's top band (its corner 0.584 out), so the heads clear it.
 const ANVIL_X := 0.92
@@ -853,106 +854,137 @@ static func _watchtower(p: Parts, foot: Vector3, roof: float, level: int) -> voi
 	light.prism(0.06, 0.16, reach, 12, lamp + beam * 0.09, CYAN_BEAM if cyan else SEARCH_BEAM, Parts.facing(beam))
 
 
-## A factory block 1.0 tall under an orange sawtooth roof, two fat smokestacks on a furnace box
-## behind it, a conveyor out to a loading dock under an orange gantry crane on four chamfered legs,
-## its dark cab riding the bridge: a smaller, lower factory than the heavy fabricator's, its stacks
-## shorter. More crates at 2 and 3, a second storey at 4. The roof windows
-## pulse orange, the crane's cab runs to and fro along its bridge with the hook, the dock's lamp
-## blinks and smoke rises from the stacks, fading.
+## A factory hall under an orange sawtooth roof, two fat smokestacks on a furnace box beside it, a
+## conveyor out of its side, and across the front an assembly apron where the factory's product,
+## a hover tank, is built under an orange gantry crane on four chamfered legs: its bridge spans the
+## apron from the jig to the loading dock, and its dark cab rides it with a crate on its hook. The
+## tank is the Base band's progress: an empty jig at 1, the chassis on it at 2, its skirts and
+## turret ring at 3, the hull at 4 and the turret and gun at 5 (gold on the turret's ring and the
+## sawtooth's ridges from the Gold tier). The roof windows pulse orange, a lamp over the door
+## pulses, the cab runs to and fro over the apron with its crate, the dock's lamp blinks and smoke
+## rises from the stacks, fading.
 ##
-## From 6 the stacks stand taller with chrome collars: L6 a chrome block and storey, chrome
-## roller doors and cyan lamps chasing along the conveyor; L7 the factory's product, an orange
-## hover tank, finished on the dock under the hook in the crates' place; L8 an obsidian storey,
-## violet panels glowing on it, an obsidian parapet over a violet
-## band along the front's top, the furnace box obsidian with violet veins on its faces and a violet
-## band round its top, the smoke crystal-lit; L9 the furnace box raised into a tall furnace house
-## the stacks rise out of; L10 gold filigree over the sawtooth roof and the crane's bridge, and the
-## antimatter core glowing as a bright orb between gold prongs on the storey's roof.
+## From 6 the hall stands a storey taller with a cyan clerestory under the sawtooth: L6 chrome walls
+## and furnace, the roller door orange at every tier, the stacks taller with chrome collars, cyan
+## lamps chasing along the conveyor and the tank's turret chrome; L7 the furnace box raised into a
+## tall furnace house the stacks rise out of; L8 the hall in obsidian plate under its orange roof
+## and door, an obsidian parapet over a violet band, the furnace veined violet, the stacks taller
+## again, the smoke crystal-lit and the tank's turret obsidian; L9 a control storey on the roof
+## behind the sawtooth, a violet window band across its front; L10 the sawtooth in gold, the
+## roller door raised on the antimatter core glowing inside, the tank's turret gold and the core a
+## bright orb between gold prongs on the storey's roof.
 static func build_fabricator(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
+	var gold := p.tier >= Parts.Tier.GOLD
 	var chrome := p.tier >= Parts.Tier.CHROME
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
+	var crown := p.tier >= Parts.Tier.CROWN
 	Parts.foundation(m, 3)
-	var roof := g + 1.0
-	var hull := Parts.CHROME if chrome else Parts.HULL_LIGHT
-	m.box_chamfered(Vector3(1.5, 1.0, 1.4), 0.06, Vector3(-0.5, g, -0.55), hull)
-	# The sawtooth's slopes orange below Crown, the accent kept through the tiers.
-	var saw := Parts.FILIGREE if p.tier >= Parts.Tier.CROWN else ORANGE
-	for k: int in 2:
-		var z := -0.65 + 0.4 * k
+	# The hall, a storey taller from the Chrome tier, its front face at z = 0.15.
+	var walls := 1.38 if chrome else 1.0
+	var roof := g + walls
+	m.box_chamfered(Vector3(1.5, walls, 1.4), 0.06, Vector3(-0.5, g, -0.55), _plating(p.tier, Parts.HULL_LIGHT))
+	if chrome:
+		# The clerestory: a band of light round the faces the camera sees, under the sawtooth (and
+		# from the Obsidian tier under the parapet, clear of it), cyan, violet from the Obsidian.
+		m.box(Vector3(1.38, 0.1, 0.02), Vector3(-0.5, roof - 0.27, 0.155), _glow(p.tier))
+		m.box(Vector3(0.02, 0.1, 1.28), Vector3(0.255, roof - 0.27, -0.55), _glow(p.tier))
+	# The sawtooth's slopes orange below Crown, the accent kept through the tiers; gold at Crown,
+	# the trim's gold on a slab this size (filigree's stripes read as lemon on it).
+	var saw := Parts.GOLD_TRIM if crown else ORANGE
+	var teeth := 2 if level >= 9 else 3
+	for k: int in teeth:
+		var z := -0.25 - 0.4 * k
 		m.wedge(Vector3(1.4, 0.26, 0.4), Vector3(-0.5, roof, z + 0.2), saw, Vector3(0, 180, 0))
-		m.box(Vector3(1.25, 0.17, 0.03), Vector3(-0.5, roof + 0.035, z + 0.415), WINDOW_GLOW.phased(0.5 * k))
-	var storey := Vector3(-0.5, roof, -0.95)
-	if level >= 4:
-		m.box_chamfered(Vector3(1.4, 0.45, 0.58), 0.06, storey, Parts.OBSIDIAN if obsidian else hull)
-		m.box(Vector3(1.15, 0.12, 0.03), storey + Vector3(0, 0.2, 0.3), GLOW)
-		if obsidian:
-			m.box(Vector3(1.15, 0.07, 0.03), storey + Vector3(0, 0.07, 0.3), VIOLET_PANEL)
-			m.box(Vector3(0.03, 0.26, 0.45), storey + Vector3(0.7, 0.09, 0), VIOLET_PANEL)
-		m.box_chamfered(Vector3(0.36, 0.12, 0.28), 0.04, storey + Vector3(-0.35, 0.45, 0), VENT)
+		m.box(Vector3(1.25, 0.17, 0.03), Vector3(-0.5, roof + 0.035, z + 0.415), WINDOW_GLOW.phased(0.33 * k))
+		if gold and not crown:
+			m.box_chamfered(Vector3(1.44, 0.06, 0.08), 0.02, Vector3(-0.5, roof + 0.25, z + 0.4), Parts.GOLD_TRIM)
+	# The front: the roller door, orange at every tier, a pulsing lamp over it, and two rows of
+	# windows. At Crown the door is raised on the antimatter core glowing inside.
+	var door := Vector3(-0.85, g, 0.17)
+	var door_tall := 0.62 if level < 6 else 0.86
+	if crown:
+		m.box(Vector3(0.52, door_tall - 0.06, 0.02), door + Vector3(0, 0, -0.012), BRIGHT_CORE)
+		m.box_chamfered(Vector3(0.56, 0.16, 0.08), 0.02, door + Vector3(0, door_tall - 0.16, 0), ROLLER)
 	else:
-		m.box_chamfered(Vector3(0.36, 0.12, 0.28), 0.04, Vector3(-0.85, roof, -0.95), VENT)
-	# The forecourt before the door, a low cream deck with hazard stripes along its front.
-	m.box_chamfered(Vector3(1.7, 0.05, 1.1), 0.02, Vector3(-0.5, g, 0.78), hull)
-	m.box(Vector3(1.6, 0.04, 0.02), Vector3(-0.5, g + 0.005, 1.331), Parts.HAZARD)
-	# The front: an orange roller door and two rows of windows.
-	m.box_chamfered(Vector3(0.56, 0.62, 0.06), 0.02, Vector3(-0.85, g, 0.17), CHROME_ROLLER if chrome else ROLLER)
-	m.box(Vector3(0.62, 0.05, 0.04), Vector3(-0.85, g + 0.68, 0.17), GLOW)
+		m.box_chamfered(Vector3(0.56, door_tall, 0.06), 0.02, door, ROLLER)
+	m.box(Vector3(0.62, 0.05, 0.04), door + Vector3(0, door_tall + 0.06, 0), GLOW)
+	m.box_chamfered(Vector3(0.16, 0.1, 0.08), 0.02, door + Vector3(0, door_tall + 0.12, 0.02), GLOW_PULSE)
 	for x: float in [-0.3, 0.0]:
 		for y: float in [0.28, 0.62]:
 			m.box_chamfered(Vector3(0.24, 0.22, 0.04), 0.02, Vector3(x, g + y, 0.16), Parts.GLASS)
 	if level >= 2:
 		for x: float in [-1.21, 0.21]:
-			m.box_chamfered(Vector3(0.1, 0.9, 0.1), 0.03, Vector3(x, g, 0.15), ARMOUR)
-	if level >= 8:
-		# An obsidian parapet along the front's top over a violet band.
+			m.box_chamfered(Vector3(0.1, walls - 0.1, 0.1), 0.03, Vector3(x, g, 0.15), _plating(p.tier, ARMOUR))
+	if obsidian:
+		# An obsidian parapet along the front's top over the violet clerestory band.
 		m.box_chamfered(Vector3(1.54, 0.1, 0.08), 0.02, Vector3(-0.5, roof - 0.1, 0.17), Parts.OBSIDIAN)
-		m.box(Vector3(1.25, 0.04, 0.02), Vector3(-0.5, roof - 0.15, 0.19), VIOLET_RIB)
-	# The conveyor from a hatch in the side wall out past the dock.
+	if level >= 9:
+		# The control storey on the roof behind the sawtooth, a violet window band across its front.
+		var storey := Vector3(-0.5, roof, -1.0)
+		m.box_chamfered(Vector3(1.4, 0.55, 0.5), 0.06, storey, Parts.OBSIDIAN)
+		m.box(Vector3(1.2, 0.16, 0.03), storey + Vector3(0, 0.25, 0.26), VIOLET_PANEL)
+		m.box(Vector3(0.03, 0.16, 0.36), storey + Vector3(0.71, 0.25, 0), VIOLET_PANEL)
+		m.box_chamfered(Vector3(1.46, 0.08, 0.56), 0.02, storey + Vector3(0, 0.55, 0), Parts.GOLD_TRIM)
+		if crown:
+			# The core on the storey's roof: a bright orb on a gold mount between four gold prongs, a
+			# violet ring pulsing round its middle.
+			var core := storey + Vector3(0.3, 0.63, 0)
+			m.prism(0.22, 0.19, 0.07, 16, core, GOLD_ROUND)
+			m.orb(0.18, 16, 6, core + Vector3(0, 0.25, 0), BRIGHT_CORE)
+			Parts.torus(m, 0.22, 0.03, 24, 6, core + Vector3(0, 0.22, 0), Parts.CORE_GLOW)
+			for k: int in 4:
+				var degrees := 45.0 + 90.0 * k
+				m.cone(0.03, 0.3, 8, core + Parts.around(0.2, degrees, 0.05), GOLD_ROUND,
+					Parts.facing(Parts.around(0.25, degrees, 1.0)))
+		else:
+			m.box_chamfered(Vector3(0.36, 0.12, 0.28), 0.04, storey + Vector3(-0.3, 0.63, 0), VENT)
+	# The conveyor from a hatch in the side wall out past the furnace.
 	m.box_chamfered(Vector3(0.06, 0.3, 0.36), 0.02, Vector3(0.27, g + 0.1, -0.2), DARK_PLATE)
 	m.box_chamfered(Vector3(0.85, 0.08, 0.26), 0.02, Vector3(0.7, g + 0.28, -0.2), BELT)
 	for x: float in [0.5, 0.95]:
 		m.box_chamfered(Vector3(0.08, 0.28, 0.18), 0.02, Vector3(x, g, -0.2), Parts.GUNMETAL)
-	m.box_chamfered(Vector3(0.16, 0.14, 0.16), 0.03, Vector3(0.62, g + 0.36, -0.2), ORANGE)
 	if level >= 6:
 		# Cyan lamps chasing out along the belt's side.
 		for i: int in 5:
 			m.box_chamfered(Vector3(0.08, 0.05, 0.03), 0.01, Vector3(0.4 + 0.16 * i, g + 0.3, -0.06),
 				CYAN_LAMP.phased(Parts.chase(i, 5)))
-	# The loading dock, its crates and, from 7, the finished product.
-	m.box_chamfered(Vector3(0.8, 0.2, 0.9), 0.04, Vector3(0.85, g, 0.72), ARMOUR)
-	# The dock's front stripe runs between the crane's legs, its ends inside them.
-	m.box(Vector3(0.42, 0.04, 0.1), Vector3(0.85, g + 0.2, 1.12), Parts.HAZARD)
-	if level >= 7:
-		_hover_tank(m, Vector3(0.85, g + 0.2, 0.66), p.tier)
-	else:
-		var crates: Array[Vector3] = [Vector3(0.78, 0, 0.55), Vector3(1.02, 0, 0.62), Vector3(0.8, 0, 0.86)]
-		for i: int in mini(level + 1, 3):
-			m.box_chamfered(Vector3(0.2, 0.18, 0.2), 0.03, crates[i] + Vector3(0, g + 0.2, 0), ORANGE)
-	Parts.landing_light(m, Vector3(0.85, g + 0.2, 1.05), 0.06, LAMP)
-	# The gantry crane over the dock: four chamfered orange legs, beams along their tops and the
-	# bridge across them.
-	var top := g + 1.15
-	for x: float in [0.55, 1.15]:
-		for z: float in [0.37, 1.07]:
-			m.box_chamfered(Vector3(0.2, top - g - 0.2, 0.2), 0.05, Vector3(x, g + 0.2, z), ORANGE)
-		Parts.beam(m, Vector3(x, top, 0.27), Vector3(x, top, 1.17), 0.2, ORANGE, 0.05)
-	var bridge := 0.72
-	Parts.beam(m, Vector3(0.45, top + 0.17, bridge), Vector3(1.25, top + 0.17, bridge), 0.16, _trim(p.tier, Parts.HULL_DARK), 0.04)
-	# The crane's cab rides on the bridge, its hook hanging under it, from leg to leg.
-	var trolley := p.moving(Vector3(0.85, top, bridge), Motion.slide(Vector3.RIGHT, TROLLEY_TRAVEL, TROLLEY_PERIOD))
-	trolley.box_chamfered(Vector3(0.28, 0.22, 0.3), 0.05, Vector3(0, 0.25, 0), Parts.HULL_DARK)
-	trolley.box(Vector3(0.2, 0.08, 0.02), Vector3(0, 0.35, 0.15), CAB_GLASS)
+	# The apron across the front: a cream deck, hazard stripes along its front, the tank on its jig
+	# at the left and the loading dock with its crates at the right.
+	m.box_chamfered(Vector3(2.7, 0.05, 1.12), 0.02, Vector3(0, g, 0.79), Parts.HULL_LIGHT)
+	m.box(Vector3(2.6, 0.04, 0.02), Vector3(0, g + 0.005, 1.351), Parts.HAZARD)
+	_tank_bay(m, Vector3(-0.45, g + 0.05, 0.82), level, p.tier)
+	var dock := Vector3(0.85, g + 0.05, 0.8)
+	m.box_chamfered(Vector3(0.62, 0.16, 0.7), 0.04, dock, ARMOUR)
+	var crates: Array[Vector3] = [Vector3(-0.12, 0, -0.14), Vector3(0.14, 0, -0.1), Vector3(-0.08, 0, 0.16)]
+	for i: int in mini(level, 3):
+		m.box_chamfered(Vector3(0.2, 0.18, 0.2), 0.03, dock + crates[i] + Vector3(0, 0.16, 0), ORANGE)
+	Parts.landing_light(m, dock + Vector3(0.18, 0.16, 0.24), 0.06, LAMP)
+	# The gantry crane over the apron: two pairs of chamfered orange legs at its ends, beams along
+	# their tops and the bridge across them, from the jig to the dock.
+	var top := g + (1.55 if chrome else 1.4)
+	for x: float in [-1.27, 1.27]:
+		for z: float in [0.36, 1.2]:
+			m.box_chamfered(Vector3(0.18, top - g - 0.05, 0.18), 0.05, Vector3(x, g + 0.05, z), ORANGE)
+		Parts.beam(m, Vector3(x, top, 0.27), Vector3(x, top, 1.29), 0.18, ORANGE, 0.05)
+	var bridge := 0.8
+	Parts.beam(m, Vector3(-1.36, top + 0.16, bridge), Vector3(1.36, top + 0.16, bridge), 0.18,
+		Parts.GOLD_TRIM if gold else ORANGE, 0.04)
+	# The crane's cab rides the bridge from over the jig to over the dock, a crate on its hook.
+	var trolley := p.moving(Vector3(0.2, top, bridge), Motion.slide(Vector3.RIGHT, TROLLEY_TRAVEL, TROLLEY_PERIOD))
+	trolley.box_chamfered(Vector3(0.3, 0.22, 0.32), 0.05, Vector3(0, 0.25, 0), Parts.HULL_DARK)
+	trolley.box(Vector3(0.22, 0.08, 0.02), Vector3(0, 0.35, 0.16), CAB_GLASS)
 	# The cab's warning lamp, blinking as it rides.
 	trolley.prism(0.05, 0.04, 0.04, 10, Vector3(0, 0.47, 0), Parts.GUNMETAL)
 	trolley.dome(0.045, 0.05, 10, 3, Vector3(0, 0.51, 0), LAMP)
-	trolley.prism(0.012, 0.012, 0.6, 8, Vector3(0, -0.24, 0), Parts.ROD)
-	trolley.box_chamfered(Vector3(0.12, 0.07, 0.12), 0.02, Vector3(0, -0.31, 0), Parts.HAZARD)
-	# Smokestacks on the furnace box, which rises into a furnace house at 9.
+	trolley.prism(0.015, 0.015, 0.34, 8, Vector3(0, -0.1, 0), Parts.ROD)
+	trolley.box_chamfered(Vector3(0.14, 0.08, 0.14), 0.02, Vector3(0, -0.18, 0), Parts.HAZARD)
+	trolley.box_chamfered(Vector3(0.24, 0.18, 0.24), 0.03, Vector3(0, -0.355, 0), ORANGE)
+	# Smokestacks on the furnace box, which rises into a furnace house at 7.
 	var furnace := Vector3(0.85, g, -0.85)
-	var tall := 0.7 if level >= 9 else 0.32
-	m.box_chamfered(Vector3(0.8, tall, 0.8), 0.05, furnace, Parts.OBSIDIAN if obsidian else DARK_PLATE)
+	var tall := 0.9 if level >= 7 else 0.32
+	m.box_chamfered(Vector3(0.8, tall, 0.8), 0.05, furnace, _plating(p.tier, DARK_PLATE))
 	if obsidian:
 		# Violet veins on the faces the camera sees, a violet band round the top.
 		m.box(Vector3(0.65, tall - 0.1, 0.02), furnace + Vector3(0, 0.05, 0.401), Parts.VEINS)
@@ -960,37 +992,64 @@ static func build_fabricator(p: Parts, level: int) -> void:
 		# A step proud of the vein panels, so their faces never share a plane.
 		m.lathe(PackedVector2Array([Vector2(0.6, 0), Vector2(0.6, 0.05)]), 4, furnace + Vector3(0, tall - 0.08, 0), VIOLET_RIB,
 			Vector3(0, 45, 0))
-	# Two fat stacks side by side.
+	elif level >= 7:
+		m.box(Vector3(0.6, 0.14, 0.02), furnace + Vector3(0, tall - 0.26, 0.401), Parts.CYAN_STRIP)
+		m.box(Vector3(0.02, 0.14, 0.6), furnace + Vector3(0.401, tall - 0.26, 0), Parts.CYAN_STRIP)
+	# Two fat stacks side by side, their mouths higher by band: to 1.37 at the Base and Gold tiers,
+	# 1.67 at the Chrome and 2.17 from the Obsidian.
 	var stacks: Array[Vector3] = [Vector3(0.65, 0, -1.06), Vector3(1.05, 0, -0.64)]
+	var raise := 0.0
+	if obsidian:
+		raise = 0.8
+	elif chrome:
+		raise = 0.3
 	for i: int in stacks.size():
-		# Each mouth stands as high at a level whatever the furnace's height: the tallest at 1.79.
-		var mouth := 0.32 + 0.9 - 0.15 * i + 0.03 * level + (0.15 if level >= 6 else 0.0)
+		var mouth := 1.22 - 0.15 * i + 0.03 * mini(level, 5) + raise
 		var foot := stacks[i] + Vector3(0, g + tall, 0)
 		var height := mouth - tall
-		_stack(m, foot, 0.2, height, p.tier >= Parts.Tier.GOLD, Parts.CHROME_ROUND if level >= 6 else null)
+		_stack(m, foot, 0.2, height, gold, Parts.CHROME_ROUND if chrome else null)
 		Parts.puffs(m, foot + Vector3(0, height, 0), 0.29 * i, 4, 8, 3, CRYSTAL_SMOKE if obsidian else Parts.SMOKE)
-	if level >= 10:
-		# The core on the storey's roof: a bright orb on a gold mount between four gold prongs, a
-		# violet ring pulsing round its middle.
-		var core := storey + Vector3(0.3, 0.45, 0)
-		m.prism(0.22, 0.19, 0.07, 16, core, GOLD_ROUND)
-		m.orb(0.18, 16, 6, core + Vector3(0, 0.25, 0), BRIGHT_CORE)
-		Parts.torus(m, 0.22, 0.03, 24, 6, core + Vector3(0, 0.22, 0), Parts.CORE_GLOW)
-		for k: int in 4:
-			var degrees := 45.0 + 90.0 * k
-			m.cone(0.03, 0.3, 8, core + Parts.around(0.2, degrees, 0.05), GOLD_ROUND,
-				Parts.facing(Parts.around(0.25, degrees, 1.0)))
 
 
-## The fabricator's product from 7, finished on the dock at `foot`, nose to +X: an orange hover
-## tank on a gunmetal skirt, a turret in the tier's plating with a short gun, a cyan light strip
-## along its flank to the camera.
-static func _hover_tank(m: LowPolyMesh, foot: Vector3, tier: int) -> void:
-	m.box_chamfered(Vector3(0.46, 0.06, 0.32), 0.02, foot, Parts.GUNMETAL)
-	m.box_chamfered(Vector3(0.42, 0.12, 0.28), 0.04, foot + Vector3(0, 0.06, 0), ORANGE)
-	m.box(Vector3(0.3, 0.03, 0.02), foot + Vector3(-0.02, 0.09, 0.14), Parts.CYAN_STRIP)
-	m.dome(0.11, 0.08, 12, 3, foot + Vector3(-0.04, 0.18, 0), _plating(tier, HULL_ROUND, true))
-	Parts.pipe(m, foot + Vector3(0.04, 0.22, 0), foot + Vector3(0.3, 0.22, 0), 0.025, Parts.GUNMETAL, 10)
+## The fabricator's assembly bay (_fabricator's) on `foot`, the hover tank it builds lying nose to
+## +X so its flank faces the camera, TANK_BAY_SCALE times the bay first built, each Base level a part
+## of it in a colour of its own: a hazard-edged jig with two orange rails at every level; the cream
+## chassis on it from 2; its orange skirts, glowing along their flanks, and the turret ring from 3;
+## the hull from 4, cream, chrome from the Chrome tier; the orange turret on a ring of the tier's
+## trim and its gun from 5, a light strip down the hull's flank from the Chrome tier, the turret
+## gold at Crown.
+static func _tank_bay(m: LowPolyMesh, foot: Vector3, level: int, tier: int) -> void:
+	const K := TANK_BAY_SCALE
+	m.box(Vector3(1.0, 0.02, 0.76) * K, foot, Parts.HAZARD)
+	m.box_chamfered(Vector3(0.9, 0.04, 0.66) * K, 0.01, foot + Vector3(0, 0.005, 0), DARK_PLATE)
+	for z: float in [-0.24, 0.24]:
+		m.box_chamfered(Vector3(0.88, 0.1, 0.12) * K, 0.02, foot + Vector3(0, 0.04, z) * K, ORANGE)
+	if level < 2:
+		return
+	var deck := foot + Vector3(0, 0.12, 0) * K
+	m.box_chamfered(Vector3(0.84, 0.1, 0.52) * K, 0.03, deck, Parts.HULL_LIGHT)
+	if level < 3:
+		return
+	for side: float in [-1.0, 1.0]:
+		m.box_chamfered(Vector3(0.86, 0.15, 0.09) * K, 0.03, deck + Vector3(0, 0.02, side * 0.29) * K, ORANGE)
+		m.box(Vector3(0.6, 0.045, 0.012) * K, deck + Vector3(0, 0.08, side * 0.341) * K, _glow(tier).phased(0.5))
+	var ring_at := deck + Vector3(-0.05, 0.1, 0) * K
+	if level < 4:
+		Parts.torus(m, 0.2 * K, 0.04 * K, 16, 6, ring_at, _trim(tier, ORANGE_ROUND))
+		return
+	m.box_chamfered(Vector3(0.76, 0.24, 0.5) * K, 0.07, deck + Vector3(0, 0.1, 0) * K, Parts.CHROME if tier >= Parts.Tier.CHROME else Parts.HULL_LIGHT)
+	if tier >= Parts.Tier.CHROME:
+		m.box(Vector3(0.54, 0.05, 0.012) * K, deck + Vector3(-0.02, 0.22, 0.251) * K, _strip(tier))
+	if level < 5:
+		return
+	var turret := deck + Vector3(-0.05, 0.34, 0) * K
+	var ring := GOLD_ROUND if tier >= Parts.Tier.GOLD else Parts.GUNMETAL
+	Parts.drum(m, 0.24 * K, 0.05 * K, 0.015, 16, turret, ring)
+	Parts.drum(m, 0.2 * K, 0.2 * K, 0.05, 16, turret + Vector3(0, 0.05, 0) * K, GOLD_ROUND if tier >= Parts.Tier.CROWN else ORANGE_ROUND)
+	if tier >= Parts.Tier.CROWN:
+		m.ring(0.195 * K, 0.21 * K, 0.06 * K, 16, turret + Vector3(0, 0.12, 0) * K, BRIGHT_CORE)
+	Parts.pipe(m, turret + Vector3(0.14, 0.15, 0) * K, turret + Vector3(0.66, 0.17, 0) * K, 0.045 * K, Parts.GUNMETAL, 10)
+	m.ring(0.045 * K, 0.07 * K, 0.07 * K, 10, turret + Vector3(0.58, 0.17, 0) * K, ring, Vector3(0, 0, -90))
 
 
 ## A smokestack standing on `foot`: a ribbed pipe with an orange band and a glowing mouth, and
