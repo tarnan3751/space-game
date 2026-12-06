@@ -216,6 +216,13 @@ const FORGE_RING_RATE := 1.0
 const INGOT := 0.06
 const TELESCOPE_NOD := 16.0
 const TELESCOPE_PERIOD := 4.0
+## The lab's slit, across its dome: the axis its telescope nods about; and the telescope's aim, out
+## of the slit to the right of the view, 45 degrees up (37 at 10, nodding 10 degrees, under the
+## core beacon).
+const SLIT_ACROSS := Vector3(0.7071, 0, 0.7071)
+const TELESCOPE_AIM := Vector3(0.5, 0.7071, -0.5)
+const TELESCOPE_AIM_LOW := Vector3(0.5647, 0.6018, -0.5647)
+const TELESCOPE_NOD_LOW := 10.0
 const HOLOGRAM_RATE := 1.2
 const HOLOGRAM_PHASE := 0.6
 const STIRRER_RATE := 2.4
@@ -1300,19 +1307,22 @@ static func _forge_ring(p: Parts, centre: Vector3, turn: float) -> void:
 	Parts.spin_marks(ring, Vector3(0, 0.062, 0), 0.505, 0.1, HOVER_CRYSTAL)
 
 
-## A lab ring with screens around a central observatory dome, its telescope out of the slit,
-## and a radar dish spinning on a mast in the corner. Antennas at 2 and 4, a second ring at 3.
-## The screens scroll, each at its own speed, the slit pulses, the telescope nods along it, and
-## from 3 a hologram of the lab's subject, an orb in two rings, floats over the dome.
+## An observatory: a lab ring with screens round a central drum and dome, the dome cut by a
+## glowing slit across it to the camera, a fat telescope out of the slit nodding along it, and a
+## radar dish turning on a post on the ring's rim. A second ring storey at 2, a hologram of the
+## lab's subject, an orb in two rings, floating over the dome at 3, the telescope at full size, a fat
+## barrel with an orange collar and a cyan lens, at 4, gold at 5 (the collar, the dish and the orb on
+## the dome's crown). The screens scroll, each at its own speed, the slit pulses, the telescope nods
+## along it.
 ##
-## From 6 the observatory rises as a tower, a wider storey on its drum taller at each level under a
-## bigger dome, its telescope longer and turned out of the slit towards the camera, away from the
-## radar's sweep: L6 a chrome tower and dome, cyan screens all round the ring and a band of light
-## round its lip, chrome antennas, taller, with cyan lamps; L7 a third ring storey under a broad
-## band of light; L8 the rings obsidian, violet vein panels between the screens, a crystal lens in
-## the telescope and the hologram violet; L9 a ring of rings hovering round the hologram, raised
-## clear of the telescope's nod, turning; L10 gold filigree bands on the rings and the dome's
-## seams, a violet core beacon on the dome's crown and the hologram's rings gold.
+## From 6 the observatory rises as a tower, a wider chrome storey on its drum taller each level
+## under a bigger dome, its telescope fatter and longer: L6 a chrome tower and dome, cyan screens all
+## round the ring and a band of light round its lip, the radar's post taller; L7 to L10
+## the tower a storey taller each level; L8 the rings obsidian, violet vein panels between the
+## screens, a crystal lens in the telescope and the hologram violet; L9 a ring of rings hovering
+## round the hologram, raised clear of the telescope's nod, turning; L10 gold filigree bands on the
+## rings and the dome's seams, a violet core beacon on the dome's crown and the hologram's rings
+## gold.
 static func build_research_lab(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -1349,7 +1359,7 @@ static func build_research_lab(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([Vector2(1.084, 0), Vector2(1.084, 0.05)]), 24, Vector3(0, g + 0.36, 0),
 			_lab_band(p.tier))
 	var drum := 0.75
-	if level >= 3:
+	if level >= 2:
 		m.inner_unseen = level >= 6
 		m.lathe(PackedVector2Array([
 			Vector2(0.95, 0), Vector2(0.95, 0.24), Vector2(0.88, 0.3), Vector2(0.66, 0.3), Vector2(0.66, 0),
@@ -1365,89 +1375,82 @@ static func build_research_lab(p: Parts, level: int) -> void:
 		if crown:
 			m.lathe(PackedVector2Array([Vector2(0.955, 0), Vector2(0.955, 0.04)]), 24, Vector3(0, g + 0.5, 0),
 				FILIGREE_ROUND)
-	if level >= 7:
-		# The third ring storey, a broad band of light all round it.
-		m.lathe(PackedVector2Array([
-			Vector2(0.84, 0), Vector2(0.84, 0.2), Vector2(0.78, 0.25), Vector2(0.66, 0.25), Vector2(0.66, 0),
-		]), 24, Vector3(0, g + 0.8, 0), _plating(p.tier, MID_ROUND, true))
-		m.lathe(PackedVector2Array([Vector2(0.848, 0), Vector2(0.848, 0.18)]), 24, Vector3(0, g + 0.81, 0), _glow(p.tier))
-		m.lathe(PackedVector2Array([Vector2(0.845, 0), Vector2(0.845, 0.035)]), 24, Vector3(0, g + 0.8, 0),
-			_lab_band(p.tier))
-	# The observatory: a drum, a dome with a dark slit and the telescope out of it.
+	# The observatory: a drum, a dome with a glowing slit and the telescope out of it.
 	m.prism(0.63, 0.63, drum, 24, Vector3(0, g, 0), Parts.CHROME_ROUND if chrome else MID_ROUND)
+	_lab_radar(p, level)
 	var centre := Vector3(0, g + drum, 0)
 	if level >= 6:
 		_lab_tower(p, centre, level)
 		return
 	m.ring(0.62, 0.69, 0.05, 24, centre, GLOW)
 	if level >= 5:
-		m.ring(0.62, 0.68, 0.05, 24, centre - Vector3(0, 0.08, 0), GOLD_ROUND if p.tier >= Parts.Tier.GOLD else MID_ROUND)
+		m.ring(0.62, 0.68, 0.05, 24, centre - Vector3(0, 0.08, 0), GOLD_ROUND)
 	m.dome(0.62, 0.62, 16, 7, centre, HULL_ROUND)
-	var across := Vector3(0.7071, 0, 0.7071)
-	m.ring(0.6, 0.65, 0.18, 24, centre - across * 0.09, GLOW_PULSE, Parts.facing(across))
-	# The telescope nods along the slit, about its trunnion at the dome's centre.
-	var telescope := p.moving(centre, Motion.swing(across, TELESCOPE_NOD, TELESCOPE_PERIOD))
-	var aim := Vector3(0.42, 0.8, -0.42).normalized()
-	Parts.pipe(telescope, aim * 0.3, aim * 0.95, 0.1, HULL_ROUND)
-	telescope.ring(0.07, 0.13, 0.1, 16, aim * 0.85, ORANGE_ROUND, Parts.facing(aim))
-	telescope.disc(0.085, 16, aim * 0.955, Parts.GLASS, Parts.facing(aim))
+	m.ring(0.6, 0.65, 0.18, 24, centre - SLIT_ACROSS * 0.09, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
+	_telescope(p, centre, 0.62, 0.14 if level < 4 else 0.22, 0.85 if level < 4 else 1.1)
 	if level >= 5:
-		m.orb(0.07, 16, 6, centre + Vector3(0, 0.66, 0), GOLD_ROUND if p.tier >= Parts.Tier.GOLD else MID_ROUND)
+		m.orb(0.07, 16, 6, centre + Vector3(0, 0.66, 0), GOLD_ROUND)
 	if level >= 3:
 		# The hologram over the dome: an orb round a glowing core in two tilted rings, floating.
 		var subject := centre + Vector3(0, 1.1, 0)
 		_hologram(m, subject, HOLOGRAM, HOLOGRAM, HOLO_CORE)
-	_lab_corners(p, level)
 
 
-## The research lab's corners (_research_lab's): antennas at 2 and 4, and the radar mast against
-## the ring, near enough the middle that the spinning dish's sweep stays inside the footprint
-## and clear of the tower; the dish spins. From 6 the antennas stand taller each level on feet
-## in the tier's plating, their bulbs lamps blinking in the tier's light.
-static func _lab_corners(p: Parts, level: int) -> void:
+## The research lab's telescope (_research_lab's and _lab_tower's), out of the slit of the dome of
+## `dome` radius centred at `centre`: a fat barrel of `radius` from `start` of the way out of the
+## dome to `reach` along `aim`, to the right of the view, so its length shows from the camera, an
+## orange collar (gold from the Gold tier) near its mouth and a lens (a crystal one from the
+## Obsidian tier). A moving part, it nods along the slit about the dome's centre.
+static func _telescope(p: Parts, centre: Vector3, dome: float, radius: float, reach: float,
+		aim: Vector3 = TELESCOPE_AIM, start: float = 0.85, nod: float = TELESCOPE_NOD) -> void:
+	var telescope := p.moving(centre, Motion.swing(SLIT_ACROSS, nod, TELESCOPE_PERIOD))
+	# The barrel cream, all gold at the Gold tier (the step L5 makes), chrome from the Chrome.
+	var barrel := HULL_ROUND
+	if p.tier >= Parts.Tier.CHROME:
+		barrel = Parts.CHROME_ROUND
+	elif p.tier >= Parts.Tier.GOLD:
+		barrel = GOLD_ROUND
+	Parts.pipe(telescope, aim * dome * start, aim * reach, radius, barrel)
+	telescope.ring(radius - 0.02, radius + 0.06, radius * 0.6, 16, aim * (reach - radius * 0.9),
+		GOLD_ROUND if p.tier >= Parts.Tier.GOLD else ORANGE_ROUND, Parts.facing(aim))
+	if p.tier >= Parts.Tier.OBSIDIAN:
+		telescope.dome(radius * 0.85, radius * 0.55, 16, 3, aim * reach, INLAY, Parts.facing(aim))
+	else:
+		telescope.disc(radius * 0.85, 16, aim * (reach + 0.005), CYAN_LENS, Parts.facing(aim))
+
+
+## The research lab's radar (_research_lab's): a dish post on the ring's rim to the front left of
+## the view, taller from 6, clear of the dome and from 6 of the tower as the dish turns, and the
+## dish spinning on it at Parts.DISH_RATE, gold from the Gold tier, its feed glowing (a cyan lamp
+## from the Chrome tier).
+static func _lab_radar(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
-	# Antennas on the corners.
-	if level >= 6:
-		var taller := 0.25 * (level - 5)
-		var lamp := INLAY if p.tier >= Parts.Tier.OBSIDIAN else CYAN_LAMP
-		if p.tier >= Parts.Tier.CROWN:
-			lamp = BRIGHT_CORE
-		var foot := _plating(p.tier, Parts.GUNMETAL)
-		if p.tier >= Parts.Tier.CROWN:
-			foot = Parts.GOLD_TRIM
-		_antenna(m, Vector3(-0.98, g, -0.98), 1.3 + taller, foot, lamp)
-		_antenna(m, Vector3(-1.0, g, 0.98), 1.0 + taller * 0.8, foot, lamp.phased(0.5))
-	else:
-		if level >= 2:
-			_antenna(m, Vector3(-0.98, g, -0.98), 1.3)
-		if level >= 4:
-			_antenna(m, Vector3(-1.0, g, 0.98), 1.0)
-	var mast := Vector3(0.85, g, -0.85)
-	m.prism(0.14, 0.13, 0.14, 16, mast, _plating(p.tier, ARMOUR_ROUND, true))
-	var height := 1.25 + 0.08 * level
-	m.box_chamfered(Vector3(0.16, height, 0.16), 0.04, mast + Vector3(0, 0.14, 0), Parts.GUNMETAL)
-	var radar := p.moving(mast + Vector3(0, 0.14 + height, 0), Motion.spin(Vector3.UP, Parts.DISH_RATE))
-	radar.box_chamfered(Vector3(0.12, 0.16, 0.12), 0.03, Vector3.ZERO, Parts.GUNMETAL)
+	var big := level >= 6
+	var foot := Parts.around(1.03, 135.0, g + 0.42)
+	var top := Parts.dish_post(m, foot, 0.63 if big else 0.48, _plating(p.tier, Parts.GUNMETAL), 45.0)
+	var radar := p.moving(top, Motion.spin(Vector3.UP, Parts.DISH_RATE))
+	radar.box_chamfered(Vector3(0.14, 0.12, 0.14), 0.03, Vector3.ZERO, Parts.GUNMETAL)
 	var tilt := Vector3(60, 90, 0)
-	var hub := Vector3(0, 0.14, 0)
-	Parts.dish(radar, 0.38, 0.14, hub, GOLD_ROUND if p.tier >= Parts.Tier.GOLD else HULL_ROUND, tilt)
+	var hub := Vector3(0, 0.1, 0)
+	var size := 0.28
+	Parts.dish(radar, size, size * 0.37, hub, GOLD_ROUND if p.tier >= Parts.Tier.GOLD else HULL_ROUND, tilt)
 	var axis := LowPolyMesh.turn(Vector3.UP, tilt)
-	Parts.pipe(radar, hub + axis * 0.05, hub + axis * 0.32, 0.02, Parts.ROD)
-	radar.orb(0.045, 16, 6, hub + axis * 0.32, CYAN_LAMP if p.tier >= Parts.Tier.CHROME else GLOW)
+	Parts.pipe(radar, hub + axis * 0.04, hub + axis * size * 0.8, 0.02, Parts.ROD)
+	radar.orb(0.045, 16, 6, hub + axis * size * 0.8, CYAN_LAMP if p.tier >= Parts.Tier.CHROME else GLOW)
 
 
 ## The research lab's observatory tower from 6 (_research_lab's), on its drum's top at `foot`: a
 ## wider chrome storey, taller each level, with a band of light at its foot and window slits
 ## round it, under a bigger dome (chrome, with filigree seams at Crown) cut by the glowing slit;
-## the longer telescope nodding along it, a crystal lens in it from the Obsidian tier; the
+## the fatter, longer telescope nodding along it, a crystal lens in it from the Obsidian tier; the
 ## hologram over the dome, violet from the Obsidian tier; from 9 a ring of rings hovering round
 ## it, turning, gold at Crown; at 10 a violet core beacon on the dome's crown under the hologram.
 static func _lab_tower(p: Parts, foot: Vector3, level: int) -> void:
 	var m := p.body
 	var obsidian := p.tier >= Parts.Tier.OBSIDIAN
 	var crown := p.tier >= Parts.Tier.CROWN
-	var storeys: Array[float] = [0.45, 0.6, 0.95, 1.2, 1.5]
+	var storeys: Array[float] = [0.45, 0.8, 1.05, 1.3, 1.5]
 	var tall := storeys[mini(level, 10) - 6]
 	m.lathe(PackedVector2Array([
 		Vector2(0.63, 0), Vector2(0.7, 0.06), Vector2(0.7, tall), Vector2(0, tall),
@@ -1464,27 +1467,21 @@ static func _lab_tower(p: Parts, foot: Vector3, level: int) -> void:
 	m.ring(R - 0.02, R + 0.05, 0.06, 24, centre - Vector3(0, 0.09, 0), GOLD_ROUND)
 	m.dome(R, R, 16, 7, centre, Parts.CHROME_ROUND)
 	if crown:
+		# Seams round the dome but where the telescope nods out of the slit.
 		for k: int in 8:
-			Parts.dome_seam(m, R, R, centre, 22.5 + 45.0 * k, Parts.FILIGREE)
+			if k != 6 and k != 7:
+				Parts.dome_seam(m, R, R, centre, 22.5 + 45.0 * k, Parts.FILIGREE)
 		m.lathe(PackedVector2Array([Vector2(R + 0.065, 0), Vector2(R + 0.065, 0.06)]), 24, centre, FILIGREE_ROUND)
-	var across := Vector3(0.7071, 0, 0.7071)
-	m.ring(R - 0.02, R + 0.04, 0.22, 24, centre - across * 0.11, GLOW_PULSE, Parts.facing(across))
-	# The longer telescope, nodding along the slit, out of the slit's other side from the radar
-	# mast, towards the camera, so it never meets the dish's sweep.
-	var telescope := p.moving(centre, Motion.swing(across, TELESCOPE_NOD, TELESCOPE_PERIOD))
-	var aim := Vector3(-0.42, 0.8, 0.42).normalized()
+	m.ring(R - 0.02, R + 0.04, 0.22, 24, centre - SLIT_ACROSS * 0.11, GLOW_PULSE, Parts.facing(SLIT_ACROSS))
+	# At 10 leaning lower, 37 degrees up, nodding TELESCOPE_NOD_LOW, so it clears the core beacon on
+	# the dome's crown at the top of its nod and the dome's rings at the bottom.
 	if level >= 10:
-		# Leaning lower over the core beacon on the dome's crown, so its nod clears it.
-		aim = Vector3(-0.5, 0.71, 0.5).normalized()
-	Parts.pipe(telescope, aim * 0.35, aim * 1.25, 0.12, Parts.CHROME_ROUND)
-	telescope.ring(0.09, 0.16, 0.12, 16, aim * 1.1, ORANGE_ROUND, Parts.facing(aim))
-	if obsidian:
-		telescope.dome(0.11, 0.07, 16, 3, aim * 1.25, INLAY, Parts.facing(aim))
+		_telescope(p, centre, R, 0.27, 1.4, TELESCOPE_AIM_LOW, 0.95, TELESCOPE_NOD_LOW)
 	else:
-		telescope.disc(0.105, 16, aim * 1.255, Parts.GLASS, Parts.facing(aim))
+		_telescope(p, centre, R, 0.27, 1.4)
 	# The hologram over the dome, higher from 9 so its ring of rings clears the telescope's nod,
 	# and at 10 over the core beacon.
-	var lifts: Array[float] = [0.45, 0.45, 0.45, 0.8, 0.95]
+	var lifts: Array[float] = [0.45, 0.45, 0.45, 0.95, 1.05]
 	var subject := centre + Vector3(0, R + lifts[mini(level, 10) - 6], 0)
 	if level >= 10:
 		# The core beacon on the dome's crown: a bright orb on a gold mount between gold prongs,
@@ -1512,7 +1509,10 @@ static func _lab_tower(p: Parts, foot: Vector3, level: int) -> void:
 			var degrees := 60.0 * k
 			Parts.torus(gyro, 0.075, 0.022, 8, 6, Parts.around(0.64, degrees, -0.045), HOVER_RIM,
 				Vector3(90, 90 - degrees, 0))
-	_lab_corners(p, level)
+		# Crystal studs unevenly round its top between the upright rings (Parts.SPIN_MARKS), so its
+		# turn shows: six even rings alone look still as they turn.
+		for degrees: float in Parts.SPIN_MARKS:
+			gyro.box(Vector3(0.1, 0.07, 0.1), Parts.around(0.64, degrees + 30.0, 0.05), HOVER_CRYSTAL, Vector3(0, -degrees - 30.0, 0))
 
 
 ## The lab's hologram floating at `subject`: an orb 0.3 in radius on `shell`'s tint and flags round
@@ -1540,14 +1540,6 @@ static func _screen(m: LowPolyMesh, radius: float, degrees: float, y: float, wid
 		height: float, speed: float, surface: Surf = SCREEN_FLOW) -> void:
 	m.box_chamfered(Vector3(width, height, 0.04), 0.015, Parts.around(radius, degrees, y),
 		surface.phased(speed), Vector3(0, 90 - degrees, 0))
-
-
-## A sensor mast on a little foot (gunmetal unless `foot_surf`): a tapered mast (_mast) with a
-## lamp (orange unless `bulb`).
-static func _antenna(m: LowPolyMesh, foot: Vector3, height: float, foot_surf: Surf = Parts.GUNMETAL,
-		bulb: Surf = GLOW) -> void:
-	m.box_chamfered(Vector3(0.24, 0.1, 0.24), 0.03, foot, foot_surf)
-	_mast(m, foot + Vector3(0, 0.1, 0), height, bulb)
 
 
 ## Vats of glowing green nanite goo seen through glass bands, round a pump block, with pipes
