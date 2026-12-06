@@ -392,14 +392,18 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   streak (the railgun's) leaves up to `STREAK_RINGS` (3) ring flashes along its path,
   `STREAK_RING_SPACING` (1.3) apart from the muzzle, as many as fit short of the target, one
   `STREAK_RING_GAP` (0.04 s) after another. A grav trap's pull is a beam too (`pull`), the only one
-  whose start follows its unit (`follow_beams`). A full pool refuses the newest beam. Each beam
+  whose start follows its unit (`follow_beams`). A full pool refuses the newest beam; the legal
+  worst case at Command Center 10 (`anim_effects`' legal crowd) has 12 live at most. Each beam
   keeps the unit at its start (the one that fired it, a trap's caught unit) and the unit and the
   building it is aimed at, and ends at once when any of them goes (`end_beams`, from the view's
   death of a unit and fall of a building), so a held beam never hangs on after its skimmer falls.
-- **Ground rings** (`MAX_GROUND_RINGS` 96, `ground_ring`): flat level rings of 40 sides, on the
+- **Ground rings** (`MAX_GROUND_RINGS` 128, `ground_ring`): flat level rings of 40 sides, on the
   ground or at a height, closing on or swelling to their radius over their life (Timed's RIPPLE):
-  the strike's countdown and the rings down its bolt, the swarm's pulse, the EMP's rings.
-  **Motes** (192): the swarm's nanite crosses, facing the camera, rising and growing then
+  the strike's countdown and the rings down its bolt, the swarm's pulse, the EMP's rings. A full
+  pool refuses the newest. The legal worst case at Command Center 10 (`anim_effects`' legal crowd:
+  every defence and trap at its maximum count and the Foundry's six abilities, at every mix of
+  strikes and EMPs) has 67 live at most, with six strikes.
+  **Motes** (96): the swarm's nanite crosses, facing the camera, rising and growing then
   shrinking away (Timed's MOTE).
 - **Vortices** (`MAX_VORTICES` 24, two instances each, one draw): the gravity well's hold, from
   its core to each held unit (`BattleEffects.vortex`). One mesh in two parts, which its own small

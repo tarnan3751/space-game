@@ -23,12 +23,33 @@ extends HarnessScenario
 ## the battle's clock (_battle_strip: BattleView.frame_step, each frame the same seconds of battle
 ## whatever it took to capture), so its frames are evenly spaced.
 ##
-## Last, the crowd: the worst case the pooled rings are sized for, short of a whole base, a cluster
-## of CROWD_DEFENCES defences and CROWD_SHIELDS shield generators, an EMP Burst cast on it and the
-## rest of the six-ability stock as Orbital Strikes round it (CROWD_STRIKES), then held CROWD_TICKS,
-## shot once halfway at the play camera ("crowd-emp-play": the disabled defences crackling). Checks: the ground rings and the stun crackles drop nothing (BattleEffects' Timed
-## lists' `dropped`) and the burst disables some of the crowd; the most ground rings live at once and
-## the most defences shown disabled are logged.
+## Last, the crowds, the ground rings' pool (BattleEffects.MAX_GROUND_RINGS) and the beams'
+## (MAX_BEAMS) under the battle's own events. First the legal worst case at the top Command Center
+## level, built from the catalog (_legal_plan): every defence at its most (Catalog.max_count) packed
+## in a block, the mortars and the orbital cannon on its east face, firing at LEGAL_TARGETS hover
+## tanks deployed beside it before the window opens (the cannon's shells each reserve a warning
+## ring); every trap at its most, each sprung by a unit deployed on it (an air trap by a gunship);
+## and the Foundry's stock of LEGAL_STOCK abilities, Orbital Strikes (eight rings each, reserved at
+## the cast) and EMP Bursts (two rings each, then a beat ring a building they disable, each cast
+## where it disables the most defences), all in one frame, at every mix from six strikes to six EMPs
+## ("crowd-legal-<s>s-<e>e-play"), the worst mix logged: no ground ring and no beam may be refused.
+## Then past the limit, beyond any legal attack: CROWD_DEFENCES laser turrets and CROWD_SHIELDS
+## shield generators, CROWD_EMPS EMP Bursts over them, CROWD_TRAPS grav traps (three rings each) and
+## CROWD_MINES mega mines sprung by hover tanks, and CROWD_STRIKES Orbital Strikes round the block
+## in the same frame ("crowd-emp-play"). Each is held CROWD_TICKS at the play camera and shot
+## SHOT_AFTER frames after its peak. A full list refuses the newest entry (Timed.add: the oldest
+## stays) and counts it in `dropped`. Checks past the limit: the pool fills (the strikes' rings
+## alone, sixteen of eight, would) and overflows without an error; the first strike's rings are all
+## kept and the last's are the ones refused; the pool frees and takes new rings once the strikes
+## land. Every crowd: the stun crackles drop nothing; any EMPs disable some of the block; every trap
+## springs; and in a rendered run the most draw calls and primitives over the hold and its render
+## CPU a frame on average (the frames round the screenshot left out) stay under the Cost ceilings
+## (CROWD_DRAWS, CROWD_PRIMITIVES, CROWD_RENDER_MS), with at most one frame over CROWD_RENDER_MS
+## (the first-use compile frame). Logged: the defences disabled, the most rings and beams live and
+## how many refused, every Timed list's refusals, and the frame's cost at the peak (its render CPU
+## the most over the SHOT_AFTER frames after it, read a frame late) and over the hold. Last, the
+## pull (_pull_crowd): PULL_CROWD rangers caught by one grav trap beside two ion beams and three
+## railguns: the pulls (BattleEffects.MAX_PULLS at once) never make the beam pool refuse a shot.
 ##
 ## Checks: every cast is accepted, the turret is shown disabled, the strike hits the silo, the
 ## shield's pool empties and the drone bay falls.
@@ -64,13 +85,54 @@ const FAR_CELL := Vector2i(4, 4)
 const SMOKE_DELAY_SECONDS := 2.0
 const WAIT_TICKS := 1200
 ## The crowd: its defences (laser turrets, in rows of four from CROWD_CELL) and shield generators,
-## the strikes cast round it, and how long it is held.
+## the EMP Bursts cast over them (EMP_CELLS), the grav traps and mega mines the tanks are deployed on
+## (TRAP_ROW, from its first cell, two cells apart), the strikes cast round it (the first at
+## STRIKE_FROM, two cells apart in rows of eight), how long it is held, and the Cost ceilings
+## (docs/reference/art-style.md, **Cost**).
 const CROWD_CELL := Vector2i(16, 16)
 const CROWD_DEFENCE := "laser_turret"
-const CROWD_DEFENCES := 12
+const CROWD_DEFENCES := 16
 const CROWD_SHIELDS := 3
-const CROWD_STRIKES := 5
+const CROWD_EMPS := 6
+const EMP_CELLS: Array[Vector2i] = [Vector2i(18, 18), Vector2i(24, 18), Vector2i(18, 24), Vector2i(24, 24),
+	Vector2i(21, 21), Vector2i(20, 29)]
+const CROWD_TRAPS := 6
+const CROWD_MINES := 2
+const TRAP_ROW := Vector2i(34, 14)
+const CROWD_STRIKES := 16
+const STRIKE_FROM := Vector2i(12, 34)
+const SHOT_AFTER := 3
 const CROWD_TICKS := 60
+const CROWD_DRAWS := 1600
+## The legal crowd, from the catalog at its top Command Center level: every defence at its most
+## (Catalog.max_count), packed column by column from LEGAL_FROM, LEGAL_HEIGHT cells tall, the types
+## in LEGAL_EAST last so they stand on the block's east face, in range of LEGAL_TARGETS hover tanks
+## deployed LEGAL_ASIDE cells east of it; every trap at its most in rows of LEGAL_TRAP_ROW from
+## LEGAL_TRAPS_FROM, LEGAL_TRAP_STEP apart, each sprung by a unit deployed on it (an air trap by a
+## gunship); the Foundry's stock of LEGAL_STOCK abilities, EMP Bursts (each cast where it disables
+## the most defences not yet covered) and Orbital Strikes (from LEGAL_STRIKES_FROM, LEGAL_STRIKE_STEP
+## apart), in every mix.
+const LEGAL_FROM := Vector2i(4, 4)
+const LEGAL_HEIGHT := 18
+const LEGAL_EAST: Array[String] = ["plasma_mortar", "orbital_cannon"]
+const LEGAL_TARGETS := 9
+const LEGAL_ASIDE := 3
+const LEGAL_TRAPS_FROM := Vector2i(4, 25)
+const LEGAL_TRAP_ROW := 10
+const LEGAL_TRAP_STEP := 4
+const LEGAL_STOCK := 6
+const LEGAL_STRIKES_FROM := Vector2i(4, 42)
+const LEGAL_STRIKE_STEP := 5
+const AIR_UNIT := "gunship"
+## The silo far off that keeps the battle going, clear of the block, the traps and the strikes.
+const LEGAL_SILO := Vector2i(42, 42)
+const PULL_CROWD := 100
+const PULL_FRAMES := 400
+const PULL_CELL := Vector2i(24, 24)
+const PULL_DEFENCES := {"ion_beam": [Vector2i(20, 21), Vector2i(20, 26)],
+	"railgun": [Vector2i(27, 20), Vector2i(27, 27), Vector2i(22, 29)]}
+const CROWD_PRIMITIVES := 2100000
+const CROWD_RENDER_MS := 6.0
 
 var _catalog: Catalog
 
@@ -82,7 +144,18 @@ func run(main: MainScript) -> void:
 	await _shield(main, false)
 	await _shield(main, true)
 	await _rubble(main)
-	await _crowd(main)
+	var worst := ""
+	var highest := -1
+	for emps: int in LEGAL_STOCK + 1:
+		var plan := _legal_plan(LEGAL_STOCK - emps, emps)
+		var most: int = await _crowd(main, plan)
+		if most > highest:
+			highest = most
+			worst = plan["name"]
+	say("the legal crowds' worst mix: %s, %d ground rings live at most of %d" % [worst, highest,
+		BattleEffects.MAX_GROUND_RINGS])
+	await _crowd(main, _overflow_plan())
+	await _pull_crowd(main)
 
 
 ## The three abilities over a turret, a silo and two tanks, close or at the play camera (`play`).
@@ -214,49 +287,329 @@ func _battle_strip(main: MainScript, view: BattleView, name: String, count: int,
 	view.frame_step = 0.0
 
 
-## The worst case for the pooled rings, short of a whole base: an EMP over a cluster of defences and
-## shield generators and five strikes round it at once; nothing may be dropped.
-func _crowd(main: MainScript) -> void:
+## The legal crowd at `strikes` Orbital Strikes and `emps` EMP Bursts (the header's): its plan for
+## _crowd.
+func _legal_plan(strikes: int, emps: int) -> Dictionary:
+	var top := _catalog.max_cc_level()
+	var defences: Array[String] = []
+	var east: Array[String] = []
+	var trap_types: Array[String] = []
+	for type: String in _catalog.types():
+		var most := _catalog.max_count(type, top)
+		for k: int in most:
+			match _catalog.battle_class(type):
+				Catalog.CLASS_DEFENSE:
+					if LEGAL_EAST.has(type):
+						east.append(type)
+					else:
+						defences.append(type)
+				Catalog.CLASS_TRAP:
+					trap_types.append(type)
+	defences.append_array(east)
 	var buildings := []
-	var id := 1
+	var centres: Array[Vector2i] = []
+	var at := LEGAL_FROM
+	var column := 0
+	for type: String in defences:
+		var size := _catalog.size_of(type)
+		if at.y + size > LEGAL_FROM.y + LEGAL_HEIGHT:
+			at = Vector2i(at.x + column, LEGAL_FROM.y)
+			column = 0
+		buildings.append({"id": buildings.size() + 1, "type": type, "level": 1, "cell": [at.x, at.y]})
+		centres.append(at * 1000 + Vector2i.ONE * size * 500)
+		at.y += size
+		column = maxi(column, size)
+	var east_edge := at.x + column
+	var guarded := buildings.size()
+	var traps: Array[Vector2i] = []
+	var springers: Array[String] = []
+	for k: int in trap_types.size():
+		var cell := LEGAL_TRAPS_FROM + Vector2i(LEGAL_TRAP_STEP * (k % LEGAL_TRAP_ROW), LEGAL_TRAP_STEP * (k / LEGAL_TRAP_ROW))
+		traps.append(cell)
+		springers.append(AIR_UNIT if _catalog.targets_of(trap_types[k]) == "air" else UNIT)
+		buildings.append({"id": buildings.size() + 1, "type": trap_types[k], "level": 1, "cell": [cell.x, cell.y]})
+	buildings.append({"id": buildings.size() + 1, "type": SILO, "level": 1, "cell": [LEGAL_SILO.x, LEGAL_SILO.y]})
+	var targets: Array[Vector2i] = []
+	for k: int in LEGAL_TARGETS:
+		targets.append(Vector2i(east_edge + LEGAL_ASIDE, LEGAL_FROM.y + 2 * k))
+	# Each EMP where it disables the most defences not yet covered (by their centres, as the sim).
+	var reach := float(_catalog.ability_radius("emp_burst"))
+	var covered: Dictionary[int, bool] = {}
+	var bursts: Array[Vector2i] = []
+	for e: int in emps:
+		var best := LEGAL_FROM
+		var gain := -1
+		for x: int in range(LEGAL_FROM.x, east_edge):
+			for y: int in range(LEGAL_FROM.y, LEGAL_FROM.y + LEGAL_HEIGHT):
+				var point := Vector2i(x, y) * 1000 + Vector2i.ONE * 500
+				var count := 0
+				for b: int in centres.size():
+					if not covered.has(b) and Vector2(centres[b] - point).length() <= reach:
+						count += 1
+				if count > gain:
+					gain = count
+					best = Vector2i(x, y)
+		bursts.append(best)
+		var hit := best * 1000 + Vector2i.ONE * 500
+		for b: int in centres.size():
+			if Vector2(centres[b] - hit).length() <= reach:
+				covered[b] = true
+	var strike_cells: Array[Vector2i] = []
+	for k: int in strikes:
+		strike_cells.append(LEGAL_STRIKES_FROM + Vector2i(LEGAL_STRIKE_STEP * k, 0))
+	var army := {UNIT: LEGAL_TARGETS + springers.count(UNIT) + 1, AIR_UNIT: springers.count(AIR_UNIT) + 1}
+	return {"name": "the legal crowd at %d strikes and %d EMPs" % [strikes, emps], "shot": "crowd-legal-%ds-%de-play" % [strikes,
+		emps], "legal": true, "buildings": buildings, "guarded": guarded, "traps": traps, "springers": springers,
+		"targets": targets, "firing": _ids_of(buildings, LEGAL_EAST), "emps": bursts, "strikes": strike_cells, "army": army,
+		"covered": covered.size(), "centre": Vector2i((LEGAL_FROM.x + east_edge) / 2, LEGAL_FROM.y + LEGAL_HEIGHT)}
+
+
+## The crowd past the limit (the header's): its plan for _crowd.
+func _overflow_plan() -> Dictionary:
+	var buildings := []
 	for k: int in CROWD_DEFENCES:
 		var cell := CROWD_CELL + Vector2i(3 * (k % 4), 3 * (k / 4))
-		buildings.append({"id": id, "type": CROWD_DEFENCE, "level": 1, "cell": [cell.x, cell.y]})
-		id += 1
+		buildings.append({"id": buildings.size() + 1, "type": CROWD_DEFENCE, "level": 1, "cell": [cell.x, cell.y]})
 	for k: int in CROWD_SHIELDS:
-		var cell := CROWD_CELL + Vector2i(3 * k, 9)
-		buildings.append({"id": id, "type": SHIELD, "level": 1, "cell": [cell.x, cell.y]})
-		id += 1
-	if not _open(main, buildings, {UNIT: 2}, {"emp_burst": 1, "orbital_strike": CROWD_STRIKES}):
-		return
-	var view: BattleView = main.battle
-	frame_world(main, PLAY_ZOOM, view.field.cell_to_world(CROWD_CELL + Vector2i(5, 5), 1))
-	await frames(2)
-	check(view.cast("emp_burst", CROWD_CELL + Vector2i(5, 4)) == "", "the EMP burst is cast on the crowd")
+		var cell := CROWD_CELL + Vector2i(3 * k, 12)
+		buildings.append({"id": buildings.size() + 1, "type": SHIELD, "level": 1, "cell": [cell.x, cell.y]})
+	var guarded := buildings.size()
+	var traps: Array[Vector2i] = []
+	var springers: Array[String] = []
+	for k: int in CROWD_TRAPS + CROWD_MINES:
+		var cell := TRAP_ROW + Vector2i(3 * (k / 4), 3 * (k % 4))
+		traps.append(cell)
+		springers.append(UNIT)
+		buildings.append({"id": buildings.size() + 1, "type": "grav_trap" if k < CROWD_TRAPS else "mega_mine", "level": 1,
+			"cell": [cell.x, cell.y]})
+	buildings.append({"id": buildings.size() + 1, "type": SILO, "level": 1, "cell": [FAR_CELL.x, FAR_CELL.y]})
+	var strike_cells: Array[Vector2i] = []
 	for k: int in CROWD_STRIKES:
-		check(view.cast("orbital_strike", CROWD_CELL + Vector2i(2 * k, 11)) == "", "strike %d is cast by the crowd" % k)
+		strike_cells.append(STRIKE_FROM + Vector2i(2 * (k % 8), -2 * (k / 8)))
+	var targets: Array[Vector2i] = []
+	return {"name": "the crowd", "shot": "crowd-emp-play", "legal": false, "buildings": buildings, "guarded": guarded,
+		"traps": traps, "springers": springers, "targets": targets, "firing": PackedInt32Array(), "emps": EMP_CELLS,
+		"strikes": strike_cells, "army": {UNIT: traps.size() + 1}, "covered": 0, "centre": CROWD_CELL + Vector2i(8, 8)}
+
+
+## The ids in `buildings` of the types in `types`.
+func _ids_of(buildings: Array, types: Array[String]) -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	for building: Dictionary in buildings:
+		if types.has(str(building["type"])):
+			ids.append(int(building["id"]))
+	return ids
+
+
+## The ground rings' pool under a crowd's `plan` (the header's): its targets deployed first and,
+## once the plan's firing defences have a target each, in one frame its EMP Bursts and its Orbital
+## Strikes cast and a unit deployed on each trap; then held CROWD_TICKS. The legal crowd refuses no
+## ground ring and no beam; past the limit nothing errors, the oldest rings stay and the newest are
+## refused; either way the frame stays inside the Cost ceilings. Returns the most ground rings live.
+func _crowd(main: MainScript, plan: Dictionary) -> int:
+	var legal: bool = plan["legal"]
+	var name: String = plan["name"]
+	var guarded: int = plan["guarded"]
+	var traps: Array[Vector2i] = plan["traps"]
+	var springers: Array[String] = plan["springers"]
+	var strike_cells: Array[Vector2i] = plan["strikes"]
+	var emps: Array[Vector2i] = plan["emps"]
+	var strikes := strike_cells.size()
+	var abilities := {}
+	if emps.size() > 0:
+		abilities["emp_burst"] = emps.size()
+	if strikes > 0:
+		abilities["orbital_strike"] = strikes
+	if not _open(main, plan["buildings"], plan["army"], abilities):
+		return 0
+	var view: BattleView = main.battle
+	var rings := view.effects._ground_rings
+	frame_world(main, PLAY_ZOOM, view.field.cell_to_world(plan["centre"], 1))
+	var viewport_rid := main.get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport_rid, true)
+	await frames(2)
+	var targets: Array[Vector2i] = plan["targets"]
+	if not targets.is_empty():
+		var ahead: Array[Dictionary] = []
+		for cell: Vector2i in targets:
+			ahead.append({"op": "deploy", "tick": view.sim.tick + 1, "unit": UNIT, "cell": [cell.x, cell.y]})
+		view.script_commands(ahead)
+		var firing: PackedInt32Array = plan["firing"]
+		var aimed := func() -> bool:
+			for id: int in firing:
+				if view.sim.building_target(id) == 0:
+					return false
+			return true
+		await _until(view, aimed)
+		check(aimed.call(), "%s: its mortars and its cannon have targets before the window (%d)" % [name, firing.size()])
+	for cell: Vector2i in emps:
+		check(view.cast("emp_burst", cell) == "", "an EMP burst is cast on %s at %s" % [name, cell])
+	var deploys: Array[Dictionary] = []
+	for k: int in traps.size():
+		deploys.append({"op": "deploy", "tick": view.sim.tick + 1, "unit": springers[k], "cell": [traps[k].x, traps[k].y]})
+	view.script_commands(deploys)
+	var spots: Array[Vector3] = []
+	for k: int in strikes:
+		spots.append(view.field.cell_to_world(strike_cells[k], 1))
+		check(view.cast("orbital_strike", strike_cells[k]) == "", "strike %d is cast round %s" % [k, name])
 	var most := 0
+	var beams_peak := 0
 	var disabled := 0
+	var peak := {"draws": 0, "primitives": 0, "render": 0.0}
+	var worst := {"draws": 0, "primitives": 0}
+	# The render thread's CPU time is read a frame late (and some frames of a hidden window read 0),
+	# so the peak's is the most over the SHOT_AFTER frames after it; the frames round the screenshot
+	# (a stall of its own) are left out of the average.
+	var peak_render := 0
+	var render_sum := 0.0
+	var render_frames := 0
+	var slowest := 0.0
+	var over := 0
+	var skip := 0
+	var first_kept := 0
+	var last_kept := 0
+	var freed := false
+	var took := false
+	var last_live := 0
 	var limit := view.sim.tick + CROWD_TICKS
+	# The screenshot comes SHOT_AFTER frames after the pool first fills, so the peak's own frame is
+	# measured without it.
+	var shoot_in := -1
 	var shot := false
 	while view.sim.tick < limit and not view.sim.is_over():
-		most = maxi(most, view.effects._ground_rings.count)
+		await frames(1)
+		var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		var primitives := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		var render := RenderingServer.viewport_get_measured_render_time_cpu(viewport_rid)
+		worst["draws"] = maxi(worst["draws"], draws)
+		worst["primitives"] = maxi(worst["primitives"], primitives)
+		if skip > 0:
+			skip -= 1
+		else:
+			render_sum += render
+			render_frames += 1
+			slowest = maxf(slowest, render)
+			if render > CROWD_RENDER_MS:
+				over += 1
+		if peak_render > 0:
+			peak_render -= 1
+			peak["render"] = maxf(peak["render"], render)
+		var live := rings.count
+		beams_peak = maxi(beams_peak, view.effects._beams.count)
+		if live > most:
+			most = live
+			peak = {"draws": draws, "primitives": primitives, "render": 0.0}
+			peak_render = SHOT_AFTER
+			if not shot:
+				shoot_in = SHOT_AFTER
+			# The strikes' rings at the fullest: the first strike's and the last's.
+			if strikes > 0:
+				first_kept = _rings_at(rings, spots[0])
+				last_kept = _rings_at(rings, spots[strikes - 1])
+		# The count only rises when a ring is taken: once the full pool has freed, a rise is a new ring.
+		if freed and live > last_live:
+			took = true
+		if most == BattleEffects.MAX_GROUND_RINGS and live < most:
+			freed = true
+		last_live = live
 		var down := 0
-		for b: int in range(1, id):
+		for b: int in range(1, guarded + 1):
 			if view.is_shown_disabled(b):
 				down += 1
 		disabled = maxi(disabled, down)
-		if not shot and view.sim.tick >= limit - CROWD_TICKS / 2:
+		if shoot_in == 0:
 			shot = true
-			await screenshot("crowd-emp-play")
-		await frames(1)
-	say("the crowd: %d buildings shown disabled at most, %d ground rings live at most of %d" % [disabled, most,
-		BattleEffects.MAX_GROUND_RINGS])
-	check(disabled > 0, "the crowd's burst disabled some of it (%d)" % disabled)
-	check(view.effects._ground_rings.dropped == 0 and view.effects._stuns.dropped == 0,
-		"the crowd drops no ground ring (%d) and no stun crackle (%d)" % [view.effects._ground_rings.dropped,
-		view.effects._stuns.dropped])
+			await screenshot(plan["shot"])
+			skip = 3
+		shoot_in -= 1
+	say("%s: %d buildings shown disabled at most (%d under its bursts); %d ground rings live at most of %d, %d refused; %d beams live at most of %d; the first strike kept %d rings, the last %d"
+		% [name, disabled, plan["covered"], most, BattleEffects.MAX_GROUND_RINGS, rings.dropped, beams_peak,
+		BattleEffects.MAX_BEAMS, first_kept, last_kept])
+	say("%s's refusals by list: fireballs %d, flashes %d, rings %d, sparks %d, puffs %d, glows %d, stuns %d, scorches %d; beams %d (shots %d)"
+		% [name, view.effects._fireballs.dropped, view.effects._flashes.dropped, view.effects._rings.dropped,
+		view.effects._sparks.dropped, view.effects._puffs.dropped, view.effects._glows.dropped, view.effects._stuns.dropped,
+		view.effects._scorches.dropped, view.effects._beams.dropped, view.effects._beams.dropped_shots])
+	var render_mean := render_sum / maxi(render_frames, 1)
+	var cost := "%d draw calls, %d primitives, %.2f ms render CPU at the peak; over the hold at most %d draw calls and %d primitives, %.2f ms render CPU a frame on average over %d frames (ceilings %d, %d, %.1f ms)" % [
+		peak["draws"], peak["primitives"], peak["render"], worst["draws"], worst["primitives"], render_mean, render_frames,
+		CROWD_DRAWS, CROWD_PRIMITIVES, CROWD_RENDER_MS]
+	say("%s's frame: %s" % [name, cost])
+	say("%s's slowest frame: %.2f ms render CPU; %d of %d frames over %.1f ms" % [name, slowest, over, render_frames,
+		CROWD_RENDER_MS])
+	if legal:
+		check(rings.dropped == 0 and view.effects._beams.dropped == 0,
+			"%s refuses no ground ring (%d live at most of %d, %d refused) and no beam (%d at most of %d, %d refused)" % [name,
+			most, BattleEffects.MAX_GROUND_RINGS, rings.dropped, beams_peak, BattleEffects.MAX_BEAMS, view.effects._beams.dropped])
+	else:
+		check(most == BattleEffects.MAX_GROUND_RINGS and rings.dropped > 0,
+			"the crowd fills the ground rings' pool (%d of %d) and overflows it (%d refused) without an error" % [most,
+			BattleEffects.MAX_GROUND_RINGS, rings.dropped])
+		check(first_kept == 8 and last_kept < 8,
+			"a full pool keeps the oldest rings and refuses the newest (the first strike kept %d of 8, the last %d)" % [first_kept,
+			last_kept])
+		check(freed and took, "the pool frees as the strikes land and takes new rings after (%s, %s)" % [freed, took])
+	var sprung := 0
+	for k: int in traps.size():
+		if view.sim.is_destroyed(guarded + 1 + k):
+			sprung += 1
+	check(sprung == traps.size(), "%s's traps all sprang (%d of %d)" % [name, sprung, traps.size()])
+	check(view.effects._stuns.dropped == 0, "%s drops no stun crackle (%d)" % [name, view.effects._stuns.dropped])
+	if not emps.is_empty():
+		check(disabled > 0, "%s's bursts disabled some of it (%d)" % [name, disabled])
+	if not harness.headless:
+		check(worst["draws"] <= CROWD_DRAWS and worst["primitives"] <= CROWD_PRIMITIVES and render_mean <= CROWD_RENDER_MS,
+			"%s's frame stays inside the Cost ceilings: %s" % [name, cost])
+		check(over <= 1, "%s has at most one frame over %.1f ms render CPU, the first-use compile frame (%d)" % [name,
+			CROWD_RENDER_MS, over])
+	RenderingServer.viewport_set_measure_render_time(viewport_rid, false)
 	await _leave(main)
+	return most
+
+
+## One grav trap catching PULL_CROWD rangers deployed on it at once beside two ion beams and three
+## railguns (PULL_DEFENCES), watched PULL_FRAMES frames: its pulls (BattleEffects.MAX_PULLS at once)
+## must never make the beam pool refuse a defence's shot.
+func _pull_crowd(main: MainScript) -> void:
+	var buildings := [{"id": 1, "type": "grav_trap", "level": 1, "cell": [PULL_CELL.x, PULL_CELL.y]}]
+	var id := 2
+	for type: String in PULL_DEFENCES:
+		for cell: Vector2i in PULL_DEFENCES[type]:
+			buildings.append({"id": id, "type": type, "level": 1, "cell": [cell.x, cell.y]})
+			id += 1
+	buildings.append({"id": id, "type": SILO, "level": 1, "cell": [FAR_CELL.x, FAR_CELL.y]})
+	if not _open(main, buildings, {"ranger": PULL_CROWD + 1}, {}):
+		return
+	var view: BattleView = main.battle
+	var deploys: Array[Dictionary] = []
+	for k: int in PULL_CROWD:
+		deploys.append({"op": "deploy", "tick": view.sim.tick + 1, "unit": "ranger", "cell": [PULL_CELL.x, PULL_CELL.y]})
+	view.script_commands(deploys)
+	var most := 0
+	var pulls := 0
+	for f: int in PULL_FRAMES:
+		await frames(1)
+		var live := view.effects._beams
+		most = maxi(most, live.count)
+		var now := 0
+		for i: int in live.count:
+			now += live.follows[i]
+		pulls = maxi(pulls, now)
+	var beams := view.effects._beams
+	say("the pull: %d rangers on one grav trap (sprung %s), %d beams live at most, %d of them pulls; %d refused, %d of them shots"
+		% [PULL_CROWD, view.sim.is_destroyed(1), most, pulls, beams.dropped, beams.dropped_shots])
+	check(view.sim.is_destroyed(1) and pulls <= BattleEffects.MAX_PULLS and beams.dropped_shots == 0,
+		"a grav trap catching %d rangers draws at most %d pulls (%d) and the beam pool refuses no shot (%d)" % [PULL_CROWD,
+		BattleEffects.MAX_PULLS, pulls, beams.dropped_shots])
+	await _leave(main)
+
+
+## How many of `rings`' live entries stand on `spot`'s ground spot (x and z).
+func _rings_at(rings: BattleEffects.Timed, spot: Vector3) -> int:
+	var found := 0
+	for i: int in rings.count:
+		if absf(rings.at[i].x - spot.x) < 0.01 and absf(rings.at[i].z - spot.z) < 0.01:
+			found += 1
+	return found
 
 
 ## Opens a practice battle of `buildings` against `army` (level 1) bringing `abilities`, its HUD

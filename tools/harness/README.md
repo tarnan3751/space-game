@@ -1085,12 +1085,29 @@ strip. Each battle is surrendered and left before the next.
   and `strike-smoke` (8, 150 ms), close (camera size 6 to 8); then the same again but the wake in
   a battle of its own at the play camera (size 24), each name ending `-play`; `shield-hit` and
   `shield-drop` (8, 100 ms) on a shield generator's pool, and both again at size 24 (`-play`); `rubble-settle` (12, 100 ms) from a Drone
-  Bay's fall and `smoke-column` (8, 150 ms) two seconds later. Last the crowd, the worst case the
-  pooled ground rings are sized for short of a whole base: an EMP Burst over twelve laser turrets and
-  three shield generators and five Orbital Strikes round them at once, held 60 ticks and shot once
-  at size 24 (`crowd-emp-play`), checked that no ground ring and no stun crackle is dropped
-  (`Timed.dropped`) and that the burst disabled some of it, the most ground rings live at once and
-  the most defences shown disabled logged.
+  Bay's fall and `smoke-column` (8, 150 ms) two seconds later. Then the crowds, the ground rings'
+  pool (128) and the beams' (64) under the battle's own events. First the legal worst case at the
+  top Command Center level, built from the catalog: every defence at its maximum count packed in a
+  block, the plasma mortars and the orbital cannon on its east face firing at hover tanks deployed
+  beside it before the window opens; every trap at its maximum count, each sprung by a unit deployed
+  on it (a gunship on an air trap); and the Foundry's six abilities, Orbital Strikes and EMP Bursts
+  (each EMP cast where it disables the most defences), all in one frame, at every mix from six
+  strikes to six EMPs (`crowd-legal-<s>s-<e>e-play`), checked to refuse no ground ring and no beam,
+  the worst mix logged (six strikes: 67 rings and 12 beams at most). Then past the limit, beyond any
+  legal attack: six EMP Bursts over sixteen laser turrets and three shield generators, six grav
+  traps and two mega mines, and sixteen Orbital Strikes (eight rings each, reserved at the cast) in
+  the same frame (`crowd-emp-play`), checked: the pool fills and overflows with no error; a full
+  pool keeps its oldest rings and refuses the newest (`Timed.add`, counted in `Timed.dropped`: the
+  first strike keeps all eight, the last's are refused); it frees as the strikes land and takes new
+  rings. Each crowd is held 60 ticks at size 24 and shot just after its peak; every one is checked
+  that no stun crackle is dropped, every trap springs and any bursts disable some of the block, and,
+  rendered, that the most draw calls and primitives a frame over the hold and its render CPU a frame
+  on average (the frames round the screenshot left out) stay under the Cost ceilings (1,600, 2.1 M,
+  6 ms), with at most one frame over 6 ms, the first-use compile frame. Logged: the defences
+  disabled, the most rings and beams live and how many refused, every Timed list's refusals, and the
+  frame's cost at the peak and at most. Last the pull: a hundred rangers caught by one grav trap
+  beside two ion beams and three railguns, checked that it draws at most `MAX_PULLS` (24) pulls and
+  the beam pool refuses no shot.
 - `scenarios/anim_identity.gd`: the models' poses at fixed clocks (`fix_clock`), for comparing
   two trees' animation shot for shot: every type but the wall at level 1, its middle level and its
   top level, each alone at the field's middle (the base's views hidden), framed on its middle at
