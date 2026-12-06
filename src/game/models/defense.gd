@@ -1937,15 +1937,14 @@ static func _crown(m: LowPolyMesh, pos: Vector3, radius: float, points: int, spi
 
 ## A ring hovering round a weapon (the shield generator's), built about its own centre on a moving
 ## part: obsidian between `inner` and `outer`, glowing violet across its top, veins round its rim
-## (gold at the Crown) and four red sights pointing in, all bobbing together.
+## (gold at the Crown) and three red studs unevenly round its top (Parts.spin_marks), so its turn
+## shows, all bobbing together.
 static func _hover_ring(s: LowPolyMesh, inner: float, outer: float, tier: int) -> void:
 	s.ring(inner, outer, 0.07, 24, Vector3.ZERO, HOVER)
 	s.lathe(PackedVector2Array([Vector2(outer - 0.02, 0.072), Vector2(inner + 0.02, 0.072)]), 24, Vector3.ZERO, HOVER_RIM)
 	s.lathe(PackedVector2Array([Vector2(outer + 0.006, 0.006), Vector2(outer + 0.006, 0.064)]), 24, Vector3.ZERO,
 		HOVER_GOLD if tier >= Parts.Tier.CROWN else HOVER_VEINS)
-	for k: int in 4:
-		var degrees := 90.0 * k
-		s.box(Vector3(0.06, 0.05, 0.16), Parts.around(inner - 0.05, degrees, 0.01), HOVER_SIGHT, Vector3(0, 90.0 - degrees, 0))
+	Parts.spin_marks(s, Vector3(0, 0.072, 0), (inner + outer) * 0.5, 0.1, HOVER_SIGHT)
 
 
 ## A surface by tier: `base` below the Chrome tier, `chrome` at it, `obsidian` from the Obsidian
