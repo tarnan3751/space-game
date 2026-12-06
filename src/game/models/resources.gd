@@ -680,8 +680,12 @@ const SHARDS := [
 	[0.42, 0.42, 0.5, 0.1, 20, 20],
 	[-0.42, 0.42, 0.52, 0.1, 20, -20],
 ]
-## The shards' size, a share of SHARDS' numbers (the mega-shard keeps its own).
+## The shards' size, a share of SHARDS' numbers (the mega-shard keeps its own); to L4 the crystal is
+## the step, by level: how many shards stand and their growth (the first alone at L1, at 55 % of
+## its full height, then full, then a second, then the cluster of three).
 const SHARD_SCALE := 1.3
+const EARLY_SHARDS := [1, 1, 2, 3]
+const EARLY_GROWTH := [0.55, 1.0, 1.0, 1.05]
 ## The gantry's two legs, either side of the cluster across the camera's view, their width, and
 ## the height of its beam by level, over the grown shards.
 const GANTRY_LEGS := [Vector3(-0.98, 0, 0.98), Vector3(0.98, 0, -0.98)]
@@ -758,17 +762,19 @@ static var COLLECTOR_THRUST := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENE
 ## times SHARDS' sizes), a glowing laser ring riding just over the crystal's tip under the head
 ## and turning about the cluster's axis,
 ## its focusing emitter aimed down at the biggest shard, so its glowing beam stays on it as the
-## ring turns, sparks flying where it cuts. Every level adds two shards and the shards grow; L3
-## adds a containment ring round the cluster, L4 pylons on it with lamps chasing round, L5 gold
-## trim.
+## ring turns, sparks flying where it cuts. To L4 the crystal is the step (EARLY_SHARDS): L1 one
+## shard at 55 % of its height, L2 the full shard, L3 a second and a containment ring round the
+## cluster, L4 the cluster of three and pylons on the ring with lamps chasing round; from L5 every
+## level adds two shards and the shards grow, L5 gold trim.
 ##
 ## L6 (Chrome): a taller gantry in chrome (the beam chrome over a gold band) with cyan strips up its
 ## legs, a wider ring carrying two emitters at opposite points with cyan beams, the shards growing
 ## faster, the pylons in chrome. L7 taller chrome containment pylons with cyan strips and a second
 ## power box. L8 (Obsidian): obsidian containment set with crystal inlays and pylons veined violet,
 ## violet beams aimed at a crowning mega-shard in the cluster's middle with three crystal chips
-## hovering round it, and violet vein conduits up the gantry's legs. L9 an obsidian ring hovering
-## over the cluster. L10 (Crown): the gantry's beam in gold filigree, a pulsing core band and a gold
+## hovering round it, violet vein conduits up the gantry's legs and a gold rim round the
+## containment's top, so the cluster's foot parts from the ground. L9 an obsidian ring hovering
+## over the cluster. L10 (Crown): the gantry's beam in gold trim, a pulsing core band and a gold
 ## collar round the mega-shard, gold-capped pylons, gold filigree round the containment, and a
 ## collector, a hover-bot carrying a cut shard in its claw, circling the mega-shard low under the
 ## beams as the escort.
@@ -786,7 +792,12 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 	var grown := mini(level, 7)
 	var growth := SHARD_SCALE * (1.0 + 0.05 * (grown - 1) if grown <= 5 else 1.2 + 0.08 * (grown - 5))
 	var girth := SHARD_SCALE * (1.0 if grown <= 5 else 1.0 + 0.04 * (grown - 5))
-	for i: int in mini(1 + 2 * level, SHARDS.size()):
+	# From L5 two shards a level round the cluster of three, to the eleven of L7.
+	var count := mini(2 * level - 3, SHARDS.size())
+	if level <= EARLY_SHARDS.size():
+		count = EARLY_SHARDS[level - 1]
+		growth = SHARD_SCALE * float(EARLY_GROWTH[level - 1])
+	for i: int in count:
 		if i == 0 and level >= 8:
 			continue
 		var shard: Array = SHARDS[i]
@@ -794,13 +805,20 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 		var shard_height: float = shard[2]
 		var radius: float = shard[3]
 		_shard(m, foot, shard_height * growth, radius * girth, Vector3(shard[4], 15 * i, shard[5]),
-			CRYSTAL_SHARD.phased(fposmod(0.37 * i, 1.0)))
+			(HOT_SHARD if obsidian else CRYSTAL_SHARD).phased(fposmod(0.37 * i, 1.0)))
 	if level >= 8:
 		_mega_shard(m, level, crown)
 	if level >= 3:
+		# The containment ring: hull mid, gold from the Gold tier; from the Obsidian tier the crystal
+		# accent's magenta under a gold rim, so the cluster's foot is a bright ring, not the ground's
+		# violet.
 		var containment := Parts.GOLD_ROUND if gold else Parts.HULL_MID_ROUND
-		m.ring(0.86, 0.98, 0.16, 24, Vector3(0, ground, 0), Parts.OBSIDIAN_ROUND if obsidian else containment)
+		m.ring(0.86, 0.98, 0.16, 24, Vector3(0, ground, 0), CRYSTAL_ACCENT_ROUND if obsidian else containment)
 		m.ring(0.88, 0.96, 0.03, 24, Vector3(0, ground + 0.16, 0), Parts.CORE_GLOW if obsidian else CRYSTAL_GLOW)
+		if obsidian:
+			# Its top stands over the ring's, so the two never share a plane.
+			m.lathe(PackedVector2Array([Vector2(1.0, 0.1), Vector2(1.0, 0.18), Vector2(0.965, 0.18)]), 24, Vector3(0, ground, 0),
+				Parts.GOLD_ROUND)
 	if level >= 8:
 		# Crystal inlays round the containment's face, between the pylons.
 		for k: int in 4:
@@ -842,7 +860,8 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 	var beam := Vector3(0, beam_y, 0)
 	var beam_surface := Parts.GOLD_TRIM if gold else Parts.HULL_LIGHT
 	if crown:
-		beam_surface = Parts.FILIGREE
+		# Gold trim, not filigree, whose pale stripes average to lemon on a beam this long.
+		beam_surface = Parts.GOLD_TRIM
 	elif chrome:
 		beam_surface = Parts.CHROME
 	m.box_chamfered(Vector3(2.96, 0.24, 0.3), 0.05, beam, beam_surface, yaw)
@@ -911,7 +930,7 @@ static func build_crystal_harvester(p: Parts, level: int) -> void:
 static func _mega_shard(m: LowPolyMesh, level: int, crown: bool) -> void:
 	var foot := Vector3(0, Parts.PAD_HEIGHT + 0.12, 0)
 	var height := MEGA_HEIGHT + MEGA_GROWTH * (level - 8)
-	_shard(m, foot, height, MEGA_RADIUS, Vector3(0, 0, 0), CRYSTAL_SHARD)
+	_shard(m, foot, height, MEGA_RADIUS, Vector3(0, 0, 0), HOT_SHARD)
 	if crown:
 		# Over the hovering ring: a pulsing core band round the shard under a gold collar.
 		var band := Vector3(0, CROWN_BAND, 0)
