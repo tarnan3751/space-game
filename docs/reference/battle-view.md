@@ -259,7 +259,9 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   reach at a punch's full stretch short of it and `STAND_INSET` in: a view-side offset (at most
   `STAND_OFF`), stepped in, its legs walking it, over the last `STAND_RAMP` of its way to its reach
   and eased (`STAND_EASE`) when its target changes, carried into its aim point; the sim's place is
-  untouched.
+  untouched. The stand-off a brawler eases towards, and a breacher's way still to go to its reach
+  and its lean's share, are worked out once a sim step (`_step_near`, in `after_step`), from its
+  place in the sim and its target, not in the draw.
 - **Deaths**: a death plays over its class's seconds, `death_seconds(id)`, until the body is gone:
   `FIGURE_DEATH` (0.75) for a figure (a ground type walking on `HIP_L` and `HIP_R`),
   `MACHINE_DEATH` (0.6) for every other ground unit and every air unit, `CHARGE_DIVE` for a charging

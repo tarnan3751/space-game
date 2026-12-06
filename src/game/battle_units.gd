@@ -332,17 +332,24 @@ var _held_at := PackedFloat32Array()
 ## began its dive (-1 none).
 var _go := PackedFloat32Array()
 var _dive_at := PackedFloat32Array()
-## Per unit: its fall once it lies still (fallen, posed dead and landed), kept, and whether it does.
+## Per unit: its fall once it has fallen and is posed dead (its landing's bounce or squash on top),
+## kept, and whether it does.
 var _lain: Array[Transform3D] = []
 var _lies := PackedByteArray()
 ## Per unit: a melee unit's offset from its place in the sim to where it is drawn standing (world x
-## and z).
+## and z), and the offset it eases towards, worked out once a sim step (_step_near).
 var _offset := PackedVector2Array()
-## Per unit, a charging one's: the target of the dive it began, whether its blow came (charge()),
-## when it began getting up from a dive given up (-1 none) and when that dive began.
+var _stand_to := PackedVector2Array()
+## Per unit, a charging one's, worked out once a sim step (_step_near): how far it has still to go to
+## its reach (world units; INF far from its target), its lean's share as it runs in, and the target
+## of the dive it began; whether its blow came (charge()), and when it began getting up from a dive
+## given up (-1 none).
+var _gap_left := PackedFloat32Array()
+var _lean_k := PackedFloat32Array()
 var _dive_for := PackedInt32Array()
 var _charged := PackedByteArray()
 var _rise_at := PackedFloat32Array()
+## Per unit: when the dive it last gave up began (charge() takes it back if the blow comes at once).
 var _gave_up := PackedFloat32Array()
 ## Per unit: whether the last step brought it a blow (UNIT_HIT), not yet matched by a shot.
 var _blow := PackedByteArray()
@@ -544,6 +551,8 @@ func after_step() -> void:
 	for u: int in _count:
 		_prev[u] = _cur[u]
 		_cur[u] = _world(_sim.unit_position(u + 1))
+		if _near_from[_type[u]] > 0.0 and _death_at[u] < 0.0:
+			_step_near(u, _type[u])
 	while _count < total:
 		var u := _count
 		_count += 1
@@ -570,6 +579,9 @@ func after_step() -> void:
 		_go[u] = 0.0
 		_dive_at[u] = -1.0
 		_offset[u] = Vector2.ZERO
+		_stand_to[u] = Vector2.ZERO
+		_gap_left[u] = INF
+		_lean_k[u] = 0.0
 		_dive_for[u] = 0
 		_charged[u] = 0
 		_rise_at[u] = -1.0
@@ -685,17 +697,14 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 				lift = THROW_HEIGHT * 4.0 * k * (1.0 - k)
 		var state := _sim.unit_state(id)
 		var target := _sim.unit_target(id)
-		var near := false
-		if _near_from[t] > 0.0 and _centres.has(target):
-			near = at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
 		if _melee[t] == 1:
 			# Held as it dies, so a body falling at the wall stays there.
-			if not dying and (near or _offset[u] != Vector2.ZERO):
-				_offset[u] = _offset[u].move_toward(_stand_off(t, target, at), STAND_EASE * delta)
+			if not dying:
+				_offset[u] = _offset[u].move_toward(_stand_to[u], STAND_EASE * delta)
 			at += _offset[u]
 		elif _charges[t] == 1 and not dying:
-			if near and _dive_at[u] < 0.0 and state == BattleArmy.WALKING \
-					and _face_gap(at, target) <= _range[t] + _speed[t] * CHARGE_DIVE:
+			if _dive_at[u] < 0.0 and state == BattleArmy.WALKING \
+					and _gap_left[u] - _speed[t] * alpha * BattleView.TICK_SECONDS <= _speed[t] * CHARGE_DIVE:
 				_dive_at[u] = now
 				_dive_for[u] = target
 				_rise_at[u] = -1.0
@@ -755,8 +764,9 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			else:
 				placed = placed * _dive(t, 1.0 - smoothstep(0.0, 1.0, up))
 		elif now - _fired_at[u] < _kick_for[t] or now - _flash_at[u] < FLINCH_SECONDS \
-				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0) \
-				or (_charges[t] == 1 and near and _go[u] > 0.0) or (_attack_pitch[t] > 0.0 and _aim[u] > 0.0) \
+				or (_leg[t] > 0.0 and _gait[u] > 0.0) or (_melee[t] == 1 and _aim[u] > 0.0 and (now - _fired_at[u] < Rig.PUNCH_BACK
+					or now - _fired_at[u] > _fire_seconds[t] - Rig.WIND_SECONDS)) \
+				or (_charges[t] == 1 and _lean_k[u] > 0.0 and _go[u] > 0.0) or (_attack_pitch[t] > 0.0 and _aim[u] > 0.0) \
 				or (_hovers[t] == 1 and (absf(moving - _go[u]) > GO_STILL or (_lean[t] > 0.0 and _go[u] > GO_STILL))):
 			placed = placed * _body(u, t, now, moving)
 		var basis := placed.basis
@@ -876,9 +886,7 @@ func _body(u: int, t: int, now: float, moving: float) -> Transform3D:
 		shove += LUNGE * strike * _aim[u]
 		pitch += (LUNGE_PITCH * strike - WIND_PITCH * wind) * _aim[u]
 	if _charges[t] == 1:
-		var target := _sim.unit_target(u + 1)
-		if _centres.has(target):
-			pitch += CHARGE_LEAN * _go[u] * clampf(1.0 - _face_gap(_shown[u], target) / CHARGE_RUN_IN, 0.0, 1.0)
+		pitch += CHARGE_LEAN * _go[u] * _lean_k[u]
 	if pitch == 0.0 and shove == 0.0 and rise == 0.0 and squash == 0.0:
 		return Transform3D.IDENTITY
 	var basis := Basis(Vector3.RIGHT, pitch)
@@ -921,12 +929,12 @@ func drawn() -> int:
 func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	if _charged[u] == 1:
 		return _dive(t, fade)
-	if _lies[u] == 1:
-		return _lain[u]
 	var share := 1.0 if _fall[t] == Fall.AIRCRAFT else FALL_SHARE
+	var landed := clampf((fade - share) / BOUNCE_SHARE, 0.0, 1.0) if fade > share else 0.0
+	if _lies[u] == 1:
+		return _landing(t, _lain[u], landed)
 	var lin := minf(fade / share, 1.0)
 	var fall := lin * lin
-	var landed := clampf((fade - share) / BOUNCE_SHARE, 0.0, 1.0) if fade > share else 0.0
 	var box := _box[t]
 	var pivot := Vector3.ZERO
 	var turn := Basis.IDENTITY
@@ -941,8 +949,6 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 		Fall.WALKER:
 			turn = Basis(Vector3.RIGHT, WALKER_PITCH * fall) * Basis(Vector3.BACK, side * WALKER_ROLL * fall)
 			drop = box.size.y * fall
-			if landed > 0.0:
-				turn = turn * Basis.from_scale(Vector3(1.0, 1.0 - LAND_SQUASH * sin(PI * landed), 1.0))
 		Fall.MACHINE:
 			var roll := fall
 			drop = box.position.y * fall
@@ -962,11 +968,22 @@ func _fallen(u: int, t: int, fade: float) -> Transform3D:
 	var lowest := _lowest(fallen, _hull_dead[t] if dead >= 0.5 else _hull[t])
 	var altitude := _altitude[t]
 	fallen.origin.y += maxf(-drop - altitude * fall, GROUND_MARGIN * fall - lowest - altitude)
-	if _fall[t] == Fall.FIGURE:
-		fallen.origin.y += BOUNCE * sin(PI * landed)
-	if landed >= 1.0 and dead >= 1.0:
+	if lin >= 1.0 and dead >= 1.0:
 		_lain[u] = fallen
 		_lies[u] = 1
+	return _landing(t, fallen, landed)
+
+
+## A fall `fallen` of type `t`, `landed` of the way through its landing: a figure bounces, a walker
+## is squashed about the ground.
+func _landing(t: int, fallen: Transform3D, landed: float) -> Transform3D:
+	if landed <= 0.0 or landed >= 1.0:
+		return fallen
+	var landing := sin(PI * landed)
+	if _fall[t] == Fall.FIGURE:
+		fallen.origin.y += BOUNCE * landing
+	elif _fall[t] == Fall.WALKER:
+		fallen = Transform3D.IDENTITY.scaled(Vector3(1.0, 1.0 - LAND_SQUASH * landing, 1.0)) * fallen
 	return fallen
 
 
@@ -1035,6 +1052,21 @@ func _stand_off(t: int, target: int, at: Vector2) -> Vector2:
 	return (face - at) / gap * want
 
 
+## A melee or charging unit `u` of type `t`, once a sim step, from its place in the sim and its target:
+## a melee one's stand-off to ease towards (_stand_off, none far from its target); a charging one's
+## way still to go to its reach and its run-in lean's share (none far from it).
+func _step_near(u: int, t: int) -> void:
+	var target := _sim.unit_target(u + 1)
+	var at := _cur[u]
+	var near := _centres.has(target) and at.distance_squared_to(_centres[target]) < _near_from[t] * _near_from[t]
+	if _melee[t] == 1:
+		_stand_to[u] = _stand_off(t, target, at) if near else Vector2.ZERO
+		return
+	var gap := _face_gap(at, target) if near else INF
+	_gap_left[u] = gap - _range[t]
+	_lean_k[u] = clampf(1.0 - gap / CHARGE_RUN_IN, 0.0, 1.0)
+
+
 ## Unit `u` gives up the dive it began, its blow not come: it gets back up from `now`.
 func _give_up_dive(u: int, now: float) -> void:
 	_gave_up[u] = _dive_at[u]
@@ -1079,6 +1111,9 @@ func _resize(capacity: int) -> void:
 	_lain.resize(capacity)
 	_lies.resize(capacity)
 	_offset.resize(capacity)
+	_stand_to.resize(capacity)
+	_gap_left.resize(capacity)
+	_lean_k.resize(capacity)
 	_dive_for.resize(capacity)
 	_charged.resize(capacity)
 	_rise_at.resize(capacity)
