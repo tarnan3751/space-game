@@ -140,6 +140,10 @@ const WRECK_COVER := 0.34
 const WRECK_SIZE := 1.6
 const WRECK_CHUNKS := 4
 const WRECK_BIG := "titan"
+## A death's size where its model's middle height misjudges its hull: the hover tank, low and long
+## (its middle 0.57 high gave it 0.79, a smaller wreck than the siege walker's though its hull is
+## the larger), takes the siege walker's, the vehicle of its size (1.05).
+const DEATH_SIZES := {"hover_tank": 1.05}
 const WRECK_SMOKE_SECONDS := 1.5
 const DEATH_SOCKET := "muzzle"
 ## A punch: how long after the blow it lands at the fist, its ring's size against the record's
@@ -1013,7 +1017,8 @@ func _death(unit: int) -> void:
 ## The dying units' effects, where each is drawn now (its `muzzle` socket as drawn,
 ## BattleUnits.socket_point, which turns with the body as it rolls or spirals; once its fall is
 ## over, where the fall left it), at the height of its model's middle as built
-## (BattleUnits.rest_point, without an aircraft's flight lift), which sizes them too: a wreck's
+## (BattleUnits.rest_point, without an aircraft's flight lift), which sizes them too (but a type
+## in DEATH_SIZES): a wreck's
 ## fireball on its body (BattleUnits.body_point) and glow WRECK_COVER of its blast before its end,
 ## at its widest as the body is gone under it, then at its end a scorch where it
 ## came to rest and dark smoke; a crash's blast, glow and scorch where it hits the ground, at the
@@ -1032,7 +1037,7 @@ func _finish_deaths() -> void:
 		var at := units.socket_point(unit, DEATH_SOCKET)
 		at.y = middle.y
 		var ground := Vector3(at.x, 0.0, at.z)
-		var size := clampf(middle.y * 1.4, 0.45, 1.4)
+		var size: float = DEATH_SIZES.get(weapon.type, clampf(middle.y * 1.4, 0.45, 1.4))
 		if weapon.death == Weapons.Death.NONE and since >= seconds * POOF_SHARE and not _wrecked.has(unit):
 			_wrecked[unit] = true
 			var body := units.body_point(unit)

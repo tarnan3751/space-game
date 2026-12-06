@@ -537,7 +537,9 @@ Deaths, timed by the body's fall (`BattleUnits.death_seconds`) and drawn where t
 rolls, or its middle where the model has none, as the skimmer, whose weapon is its `eye`, has
 none since its pods went: its death effects centre on its body through `socket_point`'s
 fallback; where its fall left it once it is over), at its model's middle's height as built, an air
-unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too: a
+unit's flight lift left out (`BattleUnits.rest_point`), which sizes them too (1.4 times that
+height, 0.45 to 1.4; but the hover tank, low and long, takes the siege walker's 1.05,
+`DEATH_SIZES`): a
 **wreck** is a medium blast (the titan's big), `WRECK_SIZE` (1.6) times the death's size, on its
 body as it lies (`BattleUnits.body_point`, not its gun), with a glow and `WRECK_CHUNKS` (4) chunks in
 the unit's cream hull and army orange, `WRECK_COVER` (0.34) of its blast's life
