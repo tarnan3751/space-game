@@ -735,7 +735,7 @@ materials change only on a step.
   surface of the site once more, in the transparent pass (the silo at level 1: two more draws);
   the scaffold is two instances (its body and outline) as before; an upgrade's site draws both
   models, the standing one clipped above the line and the next one below it, and the next one's
-  hologram: the Command Center's upgrade to level 2 measured UPGRADE_DRAWS. Sites are as many as
+  hologram (the scenario logs the count). Sites are as many as
   busy builders.
 - **The finish** (`BuildingView.play_finish`, ID-02): when a level is done the finished model plays
   it once, from `BaseView.sync` as the new view replaces the busy one (or from `show_status` when a
