@@ -120,8 +120,6 @@ static var VIOLET_PANEL := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TIN
 static var CYAN_LENS := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var CYAN_BEAM := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ENERGY, 1.0, Surf.HOLO, true)
 static var GLAZING := Surf.make(MaterialKit.Layer.GLASS, Color("c9a2ff"), 1.0, Surf.UNLIT)
-## The Crown cadet's halo: BRIGHT_CORE's light violet, solid, bobbing out of step with the cadet.
-static var BRIGHT_HALO := Surf.make(MaterialKit.Layer.GLOW, Color("c9a2ff"), 1.0, Surf.UNLIT | Surf.BOB, true, true, 0.5)
 ## The fabricators' crystal-lit smoke, rising as Parts.SMOKE does (from the Obsidian tier).
 static var CRYSTAL_SMOKE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.HOLO | Surf.RISE, true)
 ## The heavy fabricator's: the pour and its hot core in crystal pink; the violet sparks.
@@ -196,6 +194,8 @@ const PATROL_RATE := 4.0 * 0.3 * Figures.COLONIST_HEIGHT * PATROL_SCALE * sin(Ri
 const ROOF_DISH_SWEEP := 35.0
 const ROOF_DISH_PERIOD := 4.0
 const CADET_RATE := 1.6
+## The academy's flight simulator's size, times its first model's.
+const SIM_SCALE := 1.4
 const TROLLEY_TRAVEL := 0.6
 const TROLLEY_PERIOD := 4.0
 ## The fabricator's tank under construction, times the first one's size: at about 2.5 times the
@@ -620,25 +620,24 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 ## and 1.4 tall, under a broad orange roof band, a big orange chevron on its front over the door,
 ## and a raised cream courtyard deck before it with an orange edge and hazard stripes along its
 ## front, holding a parade plinth with a hologram cadet standing over its cyan lens and a
-## flagpole flying a stiff orange pennant. A second row of windows and a gimballed
-## flight-simulator pod in the courtyard at 2, a lecture room with an armour skirt on the hall's
+## flagpole flying a stiff orange pennant. A second row of windows and a big gimballed
+## flight-simulator pod in a chunky orange cage in the courtyard at 2, a lecture room with an armour skirt on the hall's
 ## roof at 3, a stocky watchtower rising from the hall's front right corner and corner armour at 4,
 ## an armour plate on the lecture room's end and gold at 5: a gold course under the roof band, the
 ## plinth's rim, the flag's finial and the tower's crown. The bunk windows pulse on their own
 ## phases, the cadet bobs and turns slowly over the plinth's pulsing lens and the flag's lamp
 ## blinks; from 2 the pod's gimbal rings spin, from 3 the lecture room's board scrolls, from 4 the
-## tower's searchlight sweeps the courtyard. At 5 a halo floats over the cadet and the pennant's
-## crest glows.
+## tower's searchlight sweeps the courtyard. At 5 the pennant's crest glows.
 ##
 ## From 6 the watchtower grows taller at each level and its searchlight is cyan: L6 a chrome hall
 ## with a cyan band between its window rows, a chrome plinth, lecture room and tower with cyan
-## strips up it, and a second simulator pod beside the first (its rings still); L7 the hall a
+## strips up it; L7 the hall a
 ## storey taller, a cyan window band across it; L8 an obsidian hall and tower, violet vein strips
 ## down the hall's front, the window band glowing violet and crystal shards on the tower; L9 the
-## lecture room raised into a glazed lecture hall, its front a wall of light-violet glass; L10 gold
-## filigree on the course and round the plinth, the band glowing the antimatter core's light
-## violet, a gold ring round the cadet's feet and a solid light-violet halo over it, and a violet
-## core beacon on the tower. The roof band and the chevron stay orange at every tier.
+## lecture room raised into a glazed lecture hall twice its height, light-violet glass across its
+## front and round its corner; L10 gold filigree on the course and round the plinth, the band
+## glowing the antimatter core's light violet, a gold ring round the cadet's feet, and a violet core
+## beacon on the tower. The roof band and the chevron stay orange at every tier.
 static func build_cadet_academy(p: Parts, level: int) -> void:
 	var m := p.body
 	var g := Parts.PAD_HEIGHT
@@ -734,7 +733,7 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([Vector2(0.33, 0), Vector2(0.33, 0.1)]), 8, plinth + Vector3(0, 0.06, 0), Parts.FILIGREE,
 			Parts.OCTAGON)
 		Parts.torus(m, 0.22, 0.03, 16, 6, top + Vector3(0, 0.01, 0), GOLD_ROUND)
-	_cadet(p, top + Vector3(0, 0.11, 0), level)
+	_cadet(p, top + Vector3(0, 0.11, 0))
 	# The flagpole at the courtyard's left, its finial lamp blinking, the pennant flying over it.
 	var pole := Vector3(-1.15, yard, 1.12)
 	m.box_chamfered(Vector3(0.22, 0.1, 0.22), 0.03, pole, ARMOUR)
@@ -744,13 +743,11 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 	m.prism(0.07, 0.05, 0.06, 10, head, GOLD_ROUND if gold else Parts.GUNMETAL)
 	m.orb(0.07, 12, 4, head + Vector3(0, 0.12, 0), LAMP)
 	_pennant(m, head + Vector3(0.04, -0.04, 0), 0.5, 0.3, level)
-	# The simulator pods side by side at the courtyard's back right, their rings over the porch.
+	# The simulator pod at the courtyard's back right, its rings over the porch.
 	if level >= 2:
-		_simulator(p, Vector3(0.98, yard, 0.42))
-	if level >= 6:
-		_simulator(p, Vector3(0.33, yard, 0.42), false)
+		_simulator(p, Vector3(0.92, yard, 0.56))
 	if level >= 4:
-		_watchtower(p, Vector3(1.08, yard, front - 0.2), roof, level)
+		_watchtower(p, Vector3(1.09, yard, front - 0.2), roof, level)
 
 
 ## The lecture room on the hall's roof from 3, `room` the middle of its base: a glass band and a
@@ -759,10 +756,12 @@ static func build_cadet_academy(p: Parts, level: int) -> void:
 ## the glazed lecture hall, its front a wall of light-violet glass between mullions in the tier's
 ## trim.
 static func _lecture_room(m: LowPolyMesh, room: Vector3, level: int, tier: int) -> void:
-	var tall := 0.45 if level < 9 else 0.68
+	var tall := 0.45 if level < 9 else 0.92
 	m.box_chamfered(Vector3(1.5, tall, 0.52), 0.05, room, Parts.CHROME if tier >= Parts.Tier.CHROME else Parts.HULL_LIGHT)
 	if level >= 9:
+		# The glazed hall twice the room's height, its glass round the corner the camera sees.
 		m.box_chamfered(Vector3(0.9, tall - 0.18, 0.03), 0.01, room + Vector3(-0.28, 0.08, 0.26), GLAZING)
+		m.box_chamfered(Vector3(0.02, tall - 0.3, 0.4), 0.01, room + Vector3(0.81, 0.2, 0), GLAZING)
 		for x: float in [-0.72, -0.43, -0.13, 0.16]:
 			m.box(Vector3(0.04, tall - 0.18, 0.03), room + Vector3(x, 0.08, 0.275), _trim(tier, DARK_PLATE))
 	else:
@@ -780,9 +779,8 @@ static func _lecture_room(m: LowPolyMesh, room: Vector3, level: int, tier: int) 
 ## walking rig (Figures.walk_rig, its arms swinging), 0.8 tall, every part a cyan hologram
 ## (LowPolyMesh.tint) bobbing together and marching on the clock (Surf.MARCH), with no outline,
 ## over the plinth's cyan lens. A moving part, it turns about the vertical through its feet at
-## CADET_RATE, a hologram's showcase turn. From 5 a halo floats over it out of step, at Crown a
-## solid one in the core's light violet.
-static func _cadet(p: Parts, foot: Vector3, level: int) -> void:
+## CADET_RATE, a hologram's showcase turn.
+static func _cadet(p: Parts, foot: Vector3) -> void:
 	var m := p.moving(foot, Motion.spin(Vector3.UP, CADET_RATE))
 	m.detail = 0.5
 	m.flags = Surf.HOLO | Surf.BOB | Surf.MARCH
@@ -795,11 +793,6 @@ static func _cadet(p: Parts, foot: Vector3, level: int) -> void:
 	m.flags = 0
 	m.tint = Color(0, 0, 0, 0)
 	m.detail = 1.0
-	if level >= 5:
-		if p.tier >= Parts.Tier.CROWN:
-			m.ring(0.12, 0.18, 0.04, 12, Vector3(0, 0.92, 0), BRIGHT_HALO)
-		else:
-			m.ring(0.12, 0.17, 0.03, 12, Vector3(0, 0.92, 0), HOLOGRAM.phased(0.5))
 
 
 ## A stiff pennant flying from `root` on its pole towards +X: a triangle `length` long, its
@@ -830,26 +823,24 @@ static func _mast(m: LowPolyMesh, foot: Vector3, height: float, bulb: Surf) -> v
 	m.orb(0.075, 12, 4, foot + Vector3(0, height + 0.04, 0), bulb)
 
 
-## The flight simulator standing on `foot`: a pod with a pulsing canopy on a stub, held in
-## two gimbal rings that spin about a tilted axis, unless it `spins` not (the second pod's are
-## part of the body). Tilted 45 degrees, the rings never come within 0.14 of the stub. A cream
-## pod, its base and rings orange, chrome from the Chrome tier.
-static func _simulator(p: Parts, foot: Vector3, spins: bool = true) -> void:
+## The flight simulator standing on `foot`, drawn big (SIM_SCALE times its first size) so it reads
+## at the gameplay zoom: a cream pod with a pulsing canopy on a stub, held in a chunky orange cage
+## of two gimbal rings that spin about a tilted axis. Tilted 45 degrees, the rings never come within
+## 0.14 of the stub. Its base orange, chrome from the Chrome tier; the cage orange at every tier.
+static func _simulator(p: Parts, foot: Vector3) -> void:
+	const K := SIM_SCALE
 	var m := p.body
-	var plated := Parts.CHROME_ROUND if p.tier >= Parts.Tier.CHROME else ORANGE_ROUND
-	Parts.drum(m, 0.17, 0.09, 0.03, 16, foot, plated)
-	m.prism(0.07, 0.07, 0.22, 10, foot + Vector3(0, 0.09, 0), Parts.GUNMETAL)
-	var centre := foot + Vector3(0, 0.46, 0)
-	m.orb(0.19, 16, 6, centre, HULL_ROUND)
+	Parts.drum(m, 0.17 * K, 0.09, 0.03, 16, foot, Parts.CHROME_ROUND if p.tier >= Parts.Tier.CHROME else ORANGE_ROUND)
+	m.prism(0.07 * K, 0.07 * K, 0.22 * K, 10, foot + Vector3(0, 0.09, 0), Parts.GUNMETAL)
+	var centre := foot + Vector3(0, 0.09 + 0.37 * K, 0)
+	m.orb(0.19 * K, 16, 6, centre, HULL_ROUND)
 	var view := Vector3(0.5, 0.25, 0.85).normalized()
-	m.dome(0.1, 0.045, 16, 3, centre + view * 0.175, CAB_GLASS, Parts.facing(view))
-	var rings := p.moving(centre, Motion.spin(Vector3(0.2, 1, 0.1), 0.9)) if spins else m
-	var at := Vector3.ZERO if spins else centre
-	for spec: Array in [[0.31, Vector3(45, 0, 0)], [0.26, Vector3(0, 0, -45)]]:
+	m.dome(0.1 * K, 0.045 * K, 16, 3, centre + view * 0.175 * K, CAB_GLASS, Parts.facing(view))
+	var rings := p.moving(centre, Motion.spin(Vector3(0.2, 1, 0.1), 0.9))
+	for spec: Array in [[0.31 * K, Vector3(45, 0, 0)], [0.26 * K, Vector3(0, 0, -45)]]:
 		var radius: float = spec[0]
 		var tilt: Vector3 = spec[1]
-		rings.tube(radius - 0.03, radius, 0.035, 16, at - LowPolyMesh.turn(Vector3(0, 0.0175, 0), tilt),
-			plated, tilt)
+		rings.tube(radius, radius + 0.06, 0.06, 16, -LowPolyMesh.turn(Vector3(0, 0.03, 0), tilt), ORANGE_ROUND, tilt)
 
 
 ## The watchtower from 4, a stocky square tower standing on `foot` at the hall's front right
