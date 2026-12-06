@@ -73,7 +73,7 @@ const BACKBLAST_SECONDS := 0.5
 ## column as it lands, and how wide it is for the strike's radius.
 const DOME_HEIGHT := 0.45
 const SKY_BOLT_SECONDS := 0.25
-const SKY_BOLT_WIDTH := 0.6
+const SKY_BOLT_WIDTH := 1.3
 const HOVER_OVER := 0.9
 const HOVER_SIZE := 0.8
 const STRIKE_COUNT_STEP := 0.4
@@ -1193,10 +1193,10 @@ func setup(walls: int, area: AABB) -> void:
 	_hover_markers = Timed.new(_multimesh(marker_mesh, MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
 		Timed.Mode.FACING)
 	_hover_markers.facing = view
-	# The bolt from the sky: a white-hot core in a sheath, a column one unit tall and wide, stretched
-	# as it falls.
+	# The bolt from the sky: a fat white-hot core in a sheath, a column one unit tall and wide,
+	# stretched as it falls.
 	var column := LowPolyMesh.new()
-	column.prism(0.22, 0.22, 1.0, 8, Vector3.ZERO, CORE)
+	column.prism(0.3, 0.3, 1.0, 8, Vector3.ZERO, CORE)
 	column.prism(0.5, 0.5, 1.0, 12, Vector3.ZERO, BOLT_SHEATH)
 	_sky_bolts = Timed.new(_multimesh(_core(column.to_mesh()), MAX_ABILITY_EFFECTS, area, false), MAX_ABILITY_EFFECTS,
 		Timed.Mode.FALLING)
