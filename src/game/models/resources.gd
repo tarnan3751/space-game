@@ -281,15 +281,16 @@ const COLLAR_DROP := 0.4
 ## roof the near end and how far under it the far end (high over the hopper, clear of the housing's
 ## front edge and the ore floating over the hopper), and how far the track lies to the side of
 ## that line, away from the derrick's front leg.
-const HAULER_NEAR := 0.62
-const HAULER_FAR := 1.2
-const HAULER_NEAR_LIFT := 0.3
+const HAULER_NEAR := 0.88
+const HAULER_FAR := 1.3
+const HAULER_NEAR_LIFT := 0.24
 const HAULER_FAR_DROP := 0.1
-const HAULER_ASIDE := 0.15
-## Seconds for a round trip, drill to hopper and back, and the hauler's size, so it reads at the
-## gameplay zoom.
-const HAULER_PERIOD := 5.0
-const HAULER_SCALE := 1.35
+const HAULER_ASIDE := 0.25
+## Seconds for a round trip, drill to hopper and back, the hauler's size and its width across its
+## track, so it reads at the play camera (0.6 across or more).
+const HAULER_PERIOD := 3.5
+const HAULER_SCALE := 2.0
+const HAULER_WIDTH := 0.62
 ## The L10 antimatter core on the housing's roof, on its front corner clear of the legs and of the
 ## drill's chuck and fins turning beside it: 0.5 out at 30 degrees, between the legs at 320 and 80.
 const HOUSE_CORE := Vector3(0.433, 0, 0.25)
@@ -448,7 +449,7 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 ## The L10 ore hauler: a squat hover-hauler shuttling (a slide) on a track from over the housing's
 ## front edge, where it loads, out over the hopper, where it tips; it lingers at either end,
 ## as the slide eases. Built facing along its track towards the hopper: a chamfered hull banded in
-## gold filigree under a violet core lamp, an open gold-lipped bucket at its front heaped with
+## gold filigree under a glowing violet core lamp, an open gold-lipped bucket at its front heaped with
 ## glowing ore, and two thrusters glowing under it.
 static func _ore_hauler(p: Parts, roof: float) -> void:
 	var along := (HOPPER - DRILL).normalized()
@@ -457,28 +458,28 @@ static func _ore_hauler(p: Parts, roof: float) -> void:
 	var far := DRILL + along * HAULER_FAR + aside + Vector3(0, roof - HAULER_FAR_DROP, 0)
 	var s := p.moving((near + far) * 0.5, Motion.slide(far - near, near.distance_to(far) * 0.5, HAULER_PERIOD))
 	var heading := Vector3(0, rad_to_deg(atan2(along.x, along.z)), 0)
+	# Drawn wider than long (HAULER_WIDTH across its track), every part a plain block or a few
+	# sides, so it reads at the play camera inside a robot's triangles.
 	var z := HAULER_SCALE
-	s.box_chamfered(Vector3(0.26, 0.13, 0.26) * z, 0.035 * z, LowPolyMesh.turn(Vector3(0, -0.05, -0.06) * z, heading),
-		Parts.HULL_LIGHT, heading)
-	s.box(Vector3(0.27, 0.035, 0.27) * z, LowPolyMesh.turn(Vector3(0, 0.0, -0.06) * z, heading), Parts.FILIGREE, heading)
-	s.box_chamfered(Vector3(0.16, 0.05, 0.12) * z, 0.02 * z, LowPolyMesh.turn(Vector3(0, 0.08, -0.1) * z, heading),
-		Parts.HULL_LIGHT, heading)
-	s.orb(0.04 * z, 10, 4, LowPolyMesh.turn(Vector3(0, 0.14, -0.1) * z, heading), BRIGHT_CORE)
+	var wide := Vector3(HAULER_WIDTH / 0.26, HAULER_SCALE, HAULER_SCALE)
+	var at := func(offset: Vector3) -> Vector3: return LowPolyMesh.turn(offset * wide, heading)
+	s.box_chamfered(Vector3(0.26, 0.13, 0.26) * wide, 0.035 * z, at.call(Vector3(0, -0.05, -0.06)), Parts.HULL_LIGHT, heading)
+	s.box(Vector3(0.27, 0.035, 0.27) * wide, at.call(Vector3(0, 0.0, -0.06)), Parts.FILIGREE, heading)
+	# The core lamp a glowing block flush on the hull, not an orb over it, so the hauler stays under
+	# the derrick's L9 collar at the near end of its track.
+	s.box(Vector3(0.16, 0.05, 0.12) * wide, at.call(Vector3(0, 0.08, -0.1)), BRIGHT_CORE, heading)
 	# The bucket: a floor, two cheeks and a front lip, rimmed gold, heaped with ore.
-	s.box(Vector3(0.24, 0.03, 0.15) * z, LowPolyMesh.turn(Vector3(0, -0.07, 0.14) * z, heading), Parts.GUNMETAL, heading)
+	s.box(Vector3(0.24, 0.03, 0.15) * wide, at.call(Vector3(0, -0.07, 0.14)), Parts.GUNMETAL, heading)
 	for side: float in [-1.0, 1.0]:
-		s.box_chamfered(Vector3(0.03, 0.12, 0.15) * z, 0.01 * z, LowPolyMesh.turn(Vector3(side * 0.12, -0.07, 0.14) * z, heading),
-			Parts.GOLD_TRIM, heading)
-	s.box_chamfered(Vector3(0.24, 0.1, 0.03) * z, 0.01 * z, LowPolyMesh.turn(Vector3(0, -0.07, 0.22) * z, heading),
-		Parts.GOLD_TRIM, heading)
-	s.pyramid(0.2 * z, 0.1 * z, LowPolyMesh.turn(Vector3(0, -0.04, 0.14) * z, heading), NUGGET, heading)
-	s.box_chamfered(Vector3(0.07, 0.06, 0.07) * z, 0.02 * z, LowPolyMesh.turn(Vector3(0.05, 0.0, 0.11) * z, heading),
-		NUGGET.phased(0.5), heading + Vector3(0, 30, 0))
+		s.box(Vector3(0.03, 0.12, 0.15) * wide, at.call(Vector3(side * 0.12, -0.07, 0.14)), Parts.GOLD_TRIM, heading)
+	s.box(Vector3(0.24, 0.1, 0.03) * wide, at.call(Vector3(0, -0.07, 0.22)), Parts.GOLD_TRIM, heading)
+	s.pyramid(0.2 * HAULER_WIDTH / 0.26, 0.1 * z, at.call(Vector3(0, -0.04, 0.14)), NUGGET, heading)
 	# The thrusters: a nozzle under each side of the hull, a glow on its mouth.
 	for side: float in [-1.0, 1.0]:
+		# Spread as the hauler's own size, not its width, so they stay clear of the derrick's collar.
 		var nozzle := LowPolyMesh.turn(Vector3(side * 0.08, -0.05, -0.1) * z, heading)
-		s.prism(0.045 * z, 0.035 * z, 0.04 * z, 10, nozzle, Parts.GUNMETAL, Vector3(180, 0, 0))
-		s.disc(0.03 * z, 10, nozzle - Vector3(0, 0.041, 0) * z, HAULER_THRUST, Vector3(180, 0, 0))
+		s.prism(0.045 * z, 0.035 * z, 0.04 * z, 8, nozzle, Parts.GUNMETAL, Vector3(180, 0, 0))
+		s.disc(0.03 * z, 8, nozzle - Vector3(0, 0.041, 0) * z, HAULER_THRUST, Vector3(180, 0, 0))
 
 
 ## The collectors' armour by tier: obsidian from the Obsidian tier, chrome at the Chrome tier,
@@ -1219,13 +1220,13 @@ const GAUGE_RING_RADIUS := 0.5
 ## The L7 beacon mast's height over the deck: its beacon clears the L9 gauge ring,
 ## which turns round the mast.
 const BEACON_MAST := 0.8
-## The L10 security bot's patrol: the crystal silo's round about the middle, over the tanks'
-## shoulders, since lower it would pass through the tanks (they reach 1.45 out). The far tank's
-## gold vent cap (3.67) is the highest point under the round: the bot's skirt clears it by 0.07 at
-## its bob's low point, the domes' tops (3.45) by 0.3, and the gauge ring and beacon mast inside.
-const SILO_GUARD_RADIUS := 1.38
-const SILO_GUARD_HEIGHT := 3.95
-const SILO_GUARD_RATE := 0.5
+## The L10 inspector, the silo's own robot: where it rises and falls in front of the pump's riser
+## between the tanks' feet (over the valves, under the pump), the middle of its travel, how far
+## either way and the seconds a round trip takes, its body's radius.
+const INSPECTOR := Vector3(0.74, 1.17, 0.74)
+const INSPECTOR_TRAVEL := 0.32
+const INSPECTOR_PERIOD := 5.0
+const INSPECTOR_RADIUS := 0.3
 ## To L5, before the pump on the pipe: the plunger pump on the near corner, past the tank's plinth
 ## and the valves, its plunger's stroke either way of its middle and its period.
 const PLUNGER_PUMP := Vector3(1.1, 0, 1.1)
@@ -1246,8 +1247,8 @@ const PLUNGER_PERIOD := 1.2
 ## tanks, metal-lit lenses on the gauges and an obsidian pump housing; L9 an obsidian gauge ring
 ## hovering over the deck between the tanks, turning; L10 gold filigree bands, gold rims and
 ## railings, the violet antimatter core glowing in a gold cage on the pump at the pipe's junction,
-## gold-capped vents, and a security bot patrolling round the silo over the tanks' domes as its
-## escort.
+## gold-capped vents, and the silo's own robot, an inspector rising and falling in front of the
+## pump's riser (_inspector).
 static func build_metal_silo(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -1287,7 +1288,7 @@ static func build_metal_silo(p: Parts, level: int) -> void:
 	if level >= 9:
 		_gauge_ring(p, Vector3(0, deck + GAUGE_RING_LIFT, 0), GAUGE_RING_RADIUS, p.tier)
 	if level >= 10:
-		Parts.escort_guard(p, SILO_GUARD_RADIUS, SILO_GUARD_HEIGHT, SILO_GUARD_RATE)
+		_inspector(p.moving(INSPECTOR, Motion.slide(Vector3.UP, INSPECTOR_TRAVEL, INSPECTOR_PERIOD, 0.0, Motion.Ease.LINEAR)))
 
 
 ## One metal tank standing at `base`: plinth, banded shell, gauge, ladder, domed top with its
@@ -1388,6 +1389,26 @@ static func _catwalk(m: LowPolyMesh, pos: Vector3, radius: float, level: int, ti
 			var degrees := 21.0 + 24.0 * i
 			m.box(Vector3(0.08, 0.06, 0.08), Parts.around(radius + 0.2, degrees, pos.y + 0.16) + Vector3(pos.x, 0, pos.z),
 				CATWALK_LAMP.phased(fposmod(phase + Parts.chase(i, 3), 1.0)), Vector3(0, 90.0 - degrees, 0))
+
+
+## The L10 inspector, in its own space about the middle of its travel: a round cream hover-pod
+## INSPECTOR_RADIUS round under a gold lip, banded in the metal accent, a wide teal visor glowing
+## towards the camera and a teal ingot slung under it, glowing, rising and
+## falling at an even speed like a lift as it reads the pump's riser.
+static func _inspector(s: LowPolyMesh) -> void:
+	var r := INSPECTOR_RADIUS
+	s.lathe(PackedVector2Array([
+		Vector2(0, -0.12), Vector2(r - 0.04, -0.12), Vector2(r, -0.08), Vector2(r, 0.07), Vector2(r - 0.06, 0.13),
+		Vector2(0, 0.15),
+	]), 16, Vector3.ZERO, Parts.HULL_LIGHT_ROUND)
+	s.lathe(PackedVector2Array([Vector2(r + 0.015, -0.06), Vector2(r + 0.015, 0.0)]), 16, Vector3.ZERO, METAL_ACCENT_ROUND)
+	s.lathe(PackedVector2Array([Vector2(r + 0.02, 0.0), Vector2(r + 0.02, 0.03), Vector2(r - 0.02, 0.03)]), 16, Vector3.ZERO,
+		Parts.GOLD_ROUND)
+	# The visor on the side to the camera, a quarter of the way round.
+	s.lathe(PackedVector2Array([Vector2(r + 0.02, 0.035), Vector2(r + 0.02, 0.1)]), 16, Vector3.ZERO, GAUGE,
+		Vector3(0, -45, 0), -50.0, 50.0)
+	s.dome(0.07, 0.06, 8, 2, Vector3(0, 0.14, 0), GAUGE)
+	s.box_chamfered(Vector3(0.3, 0.1, 0.14), 0.03, Vector3(0, -0.21, 0), NUGGET, Vector3(0, 45, 0))
 
 
 ## The pump on the liquid-metal pipe from L6, its housing's middle at `centre`, standing on a
@@ -1491,11 +1512,14 @@ const PANEL_ROW := 0.2
 const GROWN_SILO_RADIUS := [0.96, 0.96, 1.0, 1.0, 1.0]
 const GROWN_PANEL_ROW := [0.32, 0.32, 0.36, 0.36, 0.36]
 const GROWN_ROWS := [5, 6, 6, 6, 6]
-## The L10 mega crystal's height on the lid, and the security bot's round about the container.
+## The L10 mega crystal's height on the lid; the L10 washer, the silo's own robot, polishing the
+## glass up and down the face to the camera: how far out from the face it hangs, the share of the
+## container's height its middle rides at and its travel either way, a round trip's seconds.
 const MEGA_CRYSTAL := 1.1
-const CRYSTAL_GUARD_RADIUS := 1.38
-const CRYSTAL_GUARD_HEIGHT := 2.0
-const CRYSTAL_GUARD_RATE := 0.5
+const WASHER_OUT := 0.2
+const WASHER_SHARE := 0.5
+const WASHER_TRAVEL := 0.32
+const WASHER_PERIOD := 6.0
 ## The finial's turn and the L9 crown's, the other way (radians a second); the panels' wave, the
 ## phase it falls by a row up and a face round.
 const FINIAL_RATE := 1.4
@@ -1515,7 +1539,8 @@ const PANEL_FACE_PHASE := 0.07
 ## the panels deeper pink and taller, crystal inlays round the plinth; L9 a crystal crown hovering
 ## over the finial, turning the other way; L10 a gold filigree frame and violet light bars, a mega
 ## crystal on the lid lit from within by the violet core in a gold cradle, a gold finial over it
-## with the crown hovering round the crystal, and a security bot patrolling round the container.
+## with the crown hovering round the crystal, and the silo's own robot, a washer polishing the
+## glass up and down the face to the camera (_washer).
 static func build_crystal_silo(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -1670,7 +1695,26 @@ static func _grown_crystal_silo(p: Parts, level: int) -> void:
 	Parts.pipe_run(m, PackedVector3Array([pump + Vector3(0.14, 0.3, -0.14), Parts.around(radius - 0.05, 150, base + 0.18)]),
 		0.065, Parts.GUNMETAL, 12)
 	if crown:
-		Parts.escort_guard(p, CRYSTAL_GUARD_RADIUS, CRYSTAL_GUARD_HEIGHT, CRYSTAL_GUARD_RATE)
+		var face := Parts.around(radius * cos(PI / 6.0) + WASHER_OUT, 45.0, base + height * WASHER_SHARE)
+		_washer(p.moving(face, Motion.slide(Vector3.UP, height * WASHER_TRAVEL, WASHER_PERIOD)))
+
+
+## The L10 washer, in its own space about the middle of its travel up the face to the camera,
+## facing out from it: a cream body 0.52 across under a gold lip with a crystal-pink visor, two
+## gunmetal arms reaching back to a broad glowing cyan squeegee on the glass, wider than the body so
+## it shows past it and cyan so it parts from the pink glass, and a cyan thruster glowing under it.
+static func _washer(s: LowPolyMesh) -> void:
+	var out := Vector3(0, 45, 0)
+	var at := func(offset: Vector3) -> Vector3: return LowPolyMesh.turn(offset, out)
+	s.box_chamfered(Vector3(0.52, 0.3, 0.24), 0.06, at.call(Vector3(0, -0.16, 0.02)), Parts.HULL_LIGHT, out)
+	# The lip stands proud of the body's top, so their faces never share a plane.
+	s.box_chamfered(Vector3(0.54, 0.04, 0.26), 0.015, at.call(Vector3(0, 0.12, 0.02)), Parts.GOLD_TRIM, out)
+	s.box_chamfered(Vector3(0.38, 0.08, 0.03), 0.01, at.call(Vector3(0, -0.03, 0.145)), CRYSTAL_GLOW, out)
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(0.05, 0.05, 0.06), at.call(Vector3(side * 0.18, -0.06, -0.12)), Parts.GUNMETAL, out)
+	# The squeegee in cyan, so it parts from the pink glass it polishes.
+	s.box_chamfered(Vector3(0.7, 0.24, 0.05), 0.02, at.call(Vector3(0, -0.12, -0.13)), BAY_GLOW, out)
+	s.box(Vector3(0.44, 0.03, 0.2), at.call(Vector3(0, -0.19, 0.02)), Parts.CYAN_STRIP, out)
 
 
 ## The phase of the crystal silo's panel in `row` (from the bottom) on face `k`: a wave of light
@@ -1724,6 +1768,9 @@ static var CONTAINMENT_VEINS := Surf.make(MaterialKit.Layer.VEINS, MaterialKit.A
 static var CONTAINMENT_RIM := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
 	true, 0.7)
 static var PYLON_INLAY := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT | Surf.PULSE)
+## The L8 warden's visor and horn tips, in the core's violet, pulsing and bobbing with its body.
+static var WARDEN_VISOR := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true,
+	true, Parts.GUARD_PHASE)
 
 ## The antimatter vault's armoured cube, its glowing seams' width, its door's radius and the height
 ## of the door's centre over the cube's foot, and its containment pylons' corners.
@@ -1738,17 +1785,19 @@ const VAULT_CORNERS := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2
 const VAULT_ROUND := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 ## From L4: the core's radius by level from L4, its lift over its cradle, and at L8 the gold
 ## pedestal raising the cradle off the lid's cap, so the core clears the front pylon's cap; the
-## containment rings' radii about it (the L7 second ring wider, a gimbal round the first); the L8
-## security bot's round, the other way from the rings, over the pylons' caps and their arcs (lower,
-## it would pass through the corner pylons) and outside the rings.
+## containment rings' radii about it (the L7 second ring wider, a gimbal round the first).
 const VAULT_CORE_RADII := [0.2, 0.24, 0.26, 0.28, 0.3]
 const VAULT_CORE_LIFT := 0.12
 const VAULT_PEDESTAL := 0.5
 const CONTAINMENT_RADIUS := 0.46
 const OUTER_CONTAINMENT_RADIUS := 0.64
-const VAULT_GUARD_RADIUS := 1.25
-const VAULT_GUARD_HEIGHT := 3.3
-const VAULT_GUARD_RATE := -0.5
+## The L8 warden, the vault's own robot: the middle of its beat along the vault's side round the
+## corner from the door (the face to the camera's right, by its control screen), so the door stays in
+## the clear, low over the skirt and under the screen, how far it paces either way along that face
+## (clear of the corner pylon and the bollard) and the seconds a round trip takes.
+const WARDEN := Vector3(1.22, 0.46, 0.0)
+const WARDEN_BEAT := 0.24
+const WARDEN_PERIOD := 4.0
 ## The door's handwheel's turn, and the containment rings' (radians a second), counter-turning.
 const VAULT_WHEEL_RATE := 1.0
 const CONTAINMENT_RATE := 1.0
@@ -1769,7 +1818,8 @@ const OUTER_CONTAINMENT_RATE := -1.2
 ## wider ring tilted the other way, counter-turning, a gyroscope round the core; L8 gold filigree
 ## bands round the pylons' heads and round the lid, the core raised on a gold pedestal clear of
 ## the pylons' caps, in the violet core's glow under a halo, the loudest arcs (doubled between the
-## tips) and a security bot patrolling over the pylons' caps.
+## tips) and the vault's own robot, a warden pacing the side round the corner from the door
+## (_warden).
 static func build_antimatter_vault(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -1860,7 +1910,23 @@ static func build_antimatter_vault(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([Vector2(0.725, 0.0), Vector2(0.725, 0.08)]), 24, Vector3(0, top + 0.01, 0), Parts.FILIGREE)
 		# The halo over the core, bobbing and pulsing with it.
 		Parts.torus(m, core_radius + 0.08, 0.04, 24, 6, core + Vector3(0, core_radius + 0.22, 0), VAULT_CROWN_CORE)
-		Parts.escort_guard(p, VAULT_GUARD_RADIUS, VAULT_GUARD_HEIGHT, VAULT_GUARD_RATE)
+		_warden(p.moving(WARDEN, Motion.slide(Vector3.BACK, WARDEN_BEAT, WARDEN_PERIOD)))
+
+
+## The L8 warden, in its own space about the middle of its beat, facing out from the vault's side by
+## the door: a squat cream body 0.62 across under a gold lip, a wide violet visor over a dark chest
+## plate, two gold horns on its crown, and a cyan thruster skirt under it, bobbing
+## together.
+static func _warden(s: LowPolyMesh) -> void:
+	var out := Vector3(0, 90, 0)
+	var at := func(offset: Vector3) -> Vector3: return LowPolyMesh.turn(offset, out)
+	s.box_chamfered(Vector3(0.62, 0.32, 0.3), 0.07, at.call(Vector3(0, -0.16, 0)), Parts.GUARD_ARMOUR, out)
+	s.box_chamfered(Vector3(0.64, 0.045, 0.32), 0.015, at.call(Vector3(0, -0.15, 0)), Parts.GUARD_LIP, out)
+	s.box_chamfered(Vector3(0.36, 0.09, 0.03), 0.012, at.call(Vector3(0, -0.09, 0.15)), Parts.GUARD_CHEST, out)
+	s.box_chamfered(Vector3(0.52, 0.08, 0.03), 0.01, at.call(Vector3(0, 0.03, 0.15)), WARDEN_VISOR, out)
+	for side: float in [-1.0, 1.0]:
+		s.cone(0.05, 0.18, 8, at.call(Vector3(side * 0.19, 0.155, 0)), Parts.GOLD_ROUND, out + Vector3(0, 0, -side * 20.0))
+	s.box_chamfered(Vector3(0.65, 0.04, 0.33), 0.01, at.call(Vector3(0, -0.2, 0)), Parts.GUARD_GLOW, out)
 
 
 ## The vault's lid by tier: hull mid, chrome from the Chrome tier, obsidian from the Obsidian tier.
