@@ -1035,7 +1035,7 @@ static var ANTIMATTER_GLASS := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.AN
 ## torus's section (along the strips: the screen layer's rows, carried by FLOW, as the glow
 ## layer's faint stripes barely show); and the arcs that jump to it, and on the vault between
 ## its pylons.
-static var SIPHON_CORE_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.ANTIMATTER, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true)
+static var SIPHON_CORE_GLOW := Surf.make(MaterialKit.Layer.GLOW, CORE_LIGHT, 1.0, Surf.UNLIT | Surf.PULSE | Surf.BOB, true)
 static var COIL_CURRENT := Surf.make(MaterialKit.Layer.SCREEN, MaterialKit.ANTIMATTER, 3.0, Surf.UNLIT | Surf.FLOW, true, true, 0.75)
 static var ARC := Parts.spark(MaterialKit.ANTIMATTER)
 
@@ -1066,36 +1066,34 @@ const EMITTER_HEAD := 0.3
 ## where its pipe meets the pedestal.
 const THIRD_CAPACITOR := Vector3(0.72, 0, -1.12)
 const THIRD_PIPE_END := Vector3(0.37, 0, -0.57)
-## The horizontal direction towards the camera (IsoCamera's yaw): the obsidian pylons' vein panels
-## go on the faces turned to it.
+## The horizontal direction towards the camera (IsoCamera's yaw): the pylons' light strip goes on
+## the face turned most to it.
 const TOWARD_CAMERA := Vector3(0.70710678, 0, 0.70710678)
 ## The L6 ring hovering over the core and the L8 halo over it: their heights over the core.
 const SIPHON_HOVER_LIFT := 0.62
 const HALO_LIFT := 0.95
 
-## The high levels' arcs: cyan at the Chrome tier, violet from the Obsidian tier. From the Obsidian
-## tier the pylons' faces to the camera carry glowing violet vein panels (the walls' violet field:
-## the glow layer's stripes drawn a third as fine and lifted up the panel by FLOW).
+## The high levels' arcs: cyan at the Chrome tier, violet from the Obsidian tier.
 static var CYAN_ARC := Parts.spark(MaterialKit.ENERGY)
 static var VIOLET_ARC := Parts.spark(Parts.CORE_GLOW_TINT)
-static var VEIN_PANEL := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT, 1.0 / 3.0, Surf.UNLIT | Surf.FLOW, false, true, 0.45)
 
 
-## A fat antimatter-violet torus turning round a big pulsing violet core floating on a cream
-## pedestal, wound with fat field coils whose current flows, three chamfered field pylons leaning
-## in, aiming fat emitter heads at it with arcs crackling from their tips to the core's upper half,
-## a capacitor piped to the pedestal.
+## A fat dark containment torus (gunmetal, obsidian from the Obsidian tier) turning round a big
+## pulsing core glowing light violet, the one bright violet thing on it, floating on a cream
+## pedestal, wound with fat light field coils (cream, chrome from the Chrome tier) whose current
+## flows, three chamfered field pylons leaning in, aiming fat emitter heads at it with arcs
+## crackling from their tips to the core's upper half, a capacitor piped to the pedestal.
 ## Unlocked at Command Center 4, so it looks advanced from L1. L2 adds pylon armour and
 ## a second capacitor; L3 a second, larger torus tilted round the first, and gold trim.
 ##
 ## From L4 the pylons grow PYLON_GROWTH a level, their heads aimed down at the core, which floats
-## higher and grows. L4 (Chrome): chrome pylons with cyan strips up them, six chrome coils on the
-## violet torus (obsidian coils from the Obsidian tier), cyan arcs. L5 two cyan rings round each pylon and a third capacitor on the right
-## corner. L6 (Obsidian): obsidian pylons with glowing violet vein panels and violet rings, an
-## obsidian ring hovering over the core, violet arcs. L7 crystal inlays at the pylons' feet and
-## crystal crowns on their heads. L8 (Crown): gold filigree bands round the pylons, a halo glowing over the core (its crown),
-## and the loudest arcs (a second from each tip to the halo, and one between each two tips). It
-## has no escort: its arcs and halo are its life.
+## higher and grows; each carries one light strip up its face turned most to the camera. L4
+## (Chrome): chrome pylons with cyan strips, cyan arcs. L5 two cyan rings round each pylon and a
+## third capacitor on the right corner. L6 (Obsidian): obsidian pylons, each with one violet vein
+## strip and gold rings, never a violet column, an obsidian ring hovering over the core, violet
+## arcs. L7 crystal inlays at the pylons' feet and crystal crowns on their heads. L8 (Crown): the
+## tilted gold ring twice as broad, a halo glowing over the core (its crown), and two arcs from the
+## pylons either side of the view to the halo. It has no escort: its arcs and halo are its life.
 static func build_antimatter_siphon(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -1156,24 +1154,34 @@ static func build_antimatter_siphon(p: Parts, level: int) -> void:
 		var halo := Vector3(0, core_y + HALO_LIFT, 0)
 		Parts.torus(m, 0.3, 0.045, 24, 8, halo, Parts.CORE_GLOW)
 		m.ring(0.36, 0.42, 0.06, 24, halo + Vector3(0, 0.015, 0), Parts.GOLD_ROUND)
-		for k: int in tips.size():
+		# Two arcs to the halo, from the pylons either side of the camera's view: with the three to
+		# the core, five fat bolts where nine thin ones crowded.
+		for k: int in [0, 2]:
 			var to_halo := halo + Vector3(0, 0.045, 0)
 			Parts.arc(m, tips[k], to_halo + (tips[k] - to_halo).normalized() * 0.45, 4, 0.05, arc.phased(fposmod(k / 3.0 + 0.5, 1.0)))
-			Parts.arc(m, tips[k], tips[(k + 1) % tips.size()], 6, 0.06, arc.phased(fposmod(k / 3.0 + 0.17, 1.0)))
 
+	# The torus is the dark containment ring it is drawn as (gunmetal, obsidian from the Obsidian
+	# tier), its coils the light clamps on it (cream, chrome from the Chrome tier), so the glowing
+	# core inside is the bright violet thing and the ring has an edge on the violet ground.
 	var s := p.moving(Vector3(0, core_y, 0), Motion.spin(Vector3.UP, 1.4))
-	Parts.torus(s, TORUS_MAJOR, TORUS_MINOR, 24, 10, Vector3(0, -TORUS_MINOR, 0), ANTIMATTER_ACCENT_ROUND)
+	Parts.torus(s, TORUS_MAJOR, TORUS_MINOR, 24, 10, Vector3(0, -TORUS_MINOR, 0),
+		Parts.OBSIDIAN_ROUND if obsidian else Parts.GUNMETAL)
 	var coils := SIPHON_COILS
 	for k: int in coils:
 		var degrees := 360.0 * k / coils
 		var yaw := Vector3(0, 90.0 - degrees, 0)
-		s.box_chamfered(Vector3(COIL_WIDTH, 0.48, 0.44), 0.05, Parts.around(TORUS_MAJOR, degrees, -0.24), _rig_armour(p.tier, Parts.HULL_DARK),
-			yaw)
+		s.box_chamfered(Vector3(COIL_WIDTH, 0.48, 0.44), 0.05, Parts.around(TORUS_MAJOR, degrees, -0.24),
+			Parts.CHROME if chrome else Parts.HULL_LIGHT, yaw)
 		s.box(Vector3(COIL_WIDTH + 0.01, 0.07, 0.45), Parts.around(TORUS_MAJOR, degrees, 0.1), COIL_CURRENT, yaw)
 	if level >= 3:
+		# The tilted ring round it, gold from the Gold tier; at the Crown a band twice as broad, as tall
+		# as the ring is round but reaching no further out, so it clears the pylons as it turns.
 		var tilt := Vector3(12, 0, 0)
-		Parts.torus(s, 0.94, 0.06, 24, 10, -LowPolyMesh.turn(Vector3(0, 0.06, 0), tilt),
-			Parts.GOLD_ROUND if gold else Parts.HULL_LIGHT_ROUND, tilt)
+		if p.tier >= Parts.Tier.CROWN:
+			s.ring(0.88, 1.0, 0.24, 24, -LowPolyMesh.turn(Vector3(0, 0.12, 0), tilt), Parts.GOLD_ROUND, tilt)
+		else:
+			Parts.torus(s, 0.94, 0.06, 24, 10, -LowPolyMesh.turn(Vector3(0, 0.06, 0), tilt),
+				Parts.GOLD_ROUND if gold else Parts.HULL_LIGHT_ROUND, tilt)
 
 
 ## A field pylon on the pedestal's rim: a chamfered column PYLON_WIDTH across leaning in, its top
@@ -1201,27 +1209,24 @@ static func _field_pylon(m: LowPolyMesh, degrees: float, level: int, gold: bool,
 	m.box(Vector3(w + 0.03, 0.14, w + 0.03), foot + LowPolyMesh.turn(Vector3(0, height * 0.62, 0), lean), ANTIMATTER_ACCENT, lean)
 	if level >= 2:
 		m.box_chamfered(Vector3(w + 0.07, 0.42, w + 0.07), 0.04, foot + Vector3(0, 0.12, 0), _rig_armour(tier, PYLON_ARMOUR), lean)
-	if level >= 4 and tier < Parts.Tier.OBSIDIAN:
-		m.box(Vector3(0.07, height - 0.75, 0.02), foot + LowPolyMesh.turn(Vector3(0, 0.6, w * 0.5 + 0.005), lean), _rig_strip(tier),
-			lean)
-	elif level >= 4:
-		# A glowing violet vein panel on each face turned to the camera.
-		for normal: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
-			if LowPolyMesh.turn(normal, yaw).dot(TOWARD_CAMERA) > 0.2:
-				var size := Vector3(0.15, height - 0.77, 0.02) if normal.x == 0.0 else Vector3(0.02, height - 0.77, 0.15)
-				m.box(size, foot + LowPolyMesh.turn(normal * (w * 0.5 + 0.01) + Vector3(0, 0.62, 0), lean), VEIN_PANEL, lean)
+	if level >= 4:
+		# One light strip up the face turned most to the camera: cyan, a violet vein from the
+		# Obsidian tier, never a whole violet column.
+		var face := Vector3.BACK
+		for normal: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT]:
+			if LowPolyMesh.turn(normal, yaw).dot(TOWARD_CAMERA) > LowPolyMesh.turn(face, yaw).dot(TOWARD_CAMERA):
+				face = normal
+		var size := Vector3(0.07, height - 0.75, 0.02) if face.x == 0.0 else Vector3(0.02, height - 0.75, 0.07)
+		m.box(size, foot + LowPolyMesh.turn(face * (w * 0.5 + 0.005) + Vector3(0, 0.6, 0), lean), _rig_strip(tier), lean)
 	if level >= 5:
-		# Two glowing rings round the column, between the accent band and the filigree's places, a
-		# step proud of the vein panels so their faces never share a plane.
+		# Two rings round the column, between the accent band and the head, a step proud of the strip
+		# so their faces never share a plane: cyan glowing, gold from the Obsidian tier.
 		for ring: float in [0.42, 0.78]:
 			m.box(Vector3(w + 0.06, 0.06, w + 0.06), foot + LowPolyMesh.turn(Vector3(0, height * ring, 0), lean),
-				Parts.CORE_GLOW if tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP, lean)
+				Parts.GOLD_TRIM if tier >= Parts.Tier.OBSIDIAN else Parts.CYAN_STRIP, lean)
 	if level >= 7:
 		m.prism(0.07, 0.07, 0.04, 4, foot + LowPolyMesh.turn(Vector3(0, 0.06, 0.2), yaw), INLAY.phased(degrees / 360.0),
 			Vector3(90, yaw.y, 0))
-	if level >= 8:
-		for band: float in [0.3, 0.88]:
-			m.box(Vector3(w + 0.05, 0.1, w + 0.05), foot + LowPolyMesh.turn(Vector3(0, height * band, 0), lean), Parts.FILIGREE, lean)
 	var head := foot + LowPolyMesh.turn(Vector3(0, height, 0), lean)
 	m.box_chamfered(Vector3(EMITTER_HEAD, 0.16, EMITTER_HEAD), 0.05, head, Parts.GOLD_TRIM if gold else Parts.HULL_LIGHT, lean)
 	if level >= 7:
