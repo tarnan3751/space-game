@@ -214,11 +214,15 @@ static var METAL_ORE := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.METAL, 
 ## The ore nuggets riding the conveyors, pulsing.
 static var NUGGET := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.METAL, 1.0, Surf.UNLIT | Surf.PULSE, true)
 static var CRYSTAL_ACCENT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.CRYSTAL)
+static var CRYSTAL_ACCENT_ROUND := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.CRYSTAL, 1.0, Surf.LIT, true)
 ## The emitter's prongs: too thin for the outline.
 static var CRYSTAL_PRONG := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.CRYSTAL, 1.0, Surf.LIT, false, false)
 static var CRYSTAL_GLOW := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.CRYSTAL, 1.0, Surf.UNLIT, true)
-## The shards pulse, each on a phase of its own.
+## The shards pulse, each on a phase of its own; from the Obsidian tier in a hot magenta, pushed
+## off the ground's violet, so the cluster reads as the harvester's big bright mass.
 static var CRYSTAL_SHARD := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 1.5, Surf.GLOSSY | Surf.PULSE)
+const HOT_MAGENTA := Color("ff5fd2")
+static var HOT_SHARD := Surf.make(MaterialKit.Layer.CRYSTAL, HOT_MAGENTA, 1.5, Surf.GLOSSY | Surf.PULSE)
 ## A laser beam: a solid, steady glow, white-hot over the crystal pink so it reads against the
 ## shards it cuts; no outline, which would darken a part this thin.
 const HOT_CRYSTAL := Color("f6dcff")
@@ -249,21 +253,28 @@ const HOUSING_WIDTH := 1.2
 const HOUSING_HEIGHTS := [0.7, 0.75, 0.8, 0.85, 0.9, 1.15, 1.3, 1.45, 1.6, 1.75]
 const BELT_HEIGHT := 0.2
 const BELT_TALL := 0.32
+## From L8 the metal belt round the obsidian housing is twice as tall, so the bright teal band, not
+## the obsidian, is what the play camera sees of it.
+const BELT_OBSIDIAN := 0.64
 const DERRICK_LEGS := [80.0, 200.0, 320.0]
 const LEG_FOOT := 0.48
 const LEG_TOP := 0.26
 const LEG_WIDTH := 0.22
 const DERRICK := 0.85
-const DERRICK_TALL := 1.0
+const DERRICK_TALL := 1.2
+## The level from which the derrick stands DERRICK_TALL, a storey over the first levels'.
+const TALL_DERRICK_LEVEL := 3
 const CROWN_WIDTH := 0.8
 const CROWN_HEIGHT := 0.3
 const DRIVE_TOP := 0.58
-## The one hopper, fed by a conveyor out of the housing's front, the height of its rim, and the ore
-## tub beside it from L4; the one exhaust stack on the housing's right side and its radius.
+## The hopper, fed by a conveyor out of the housing's front, the height of its rim, and from L2 a
+## second beside it on the corner to the camera, fed by a second conveyor; the exhaust stack on the
+## housing's right side, from L4 a second, shorter, in front of it, and their radius.
 const HOPPER := Vector3(-0.6, 0, 0.98)
 const HOPPER_RIM := 0.55
-const ORE_TUB := Vector3(0.05, 0, 1.0)
+const SECOND_HOPPER := Vector3(0.22, 0, 1.0)
 const STACK_SPOT := Vector3(0.62, 0, -0.42)
+const SECOND_STACK := Vector3(0.68, 0, 0.08)
 const STACK_RADIUS := 0.18
 ## The walking beam on the derrick's crown: its pin's height over the crown block's foot, its
 ## length, and its swing. It lies across the camera's view (ACROSS) and rocks about the
@@ -330,16 +341,18 @@ static var BRIGHT_CORE := Surf.make(MaterialKit.Layer.GLOW, CORE_LIGHT, 1.0, Sur
 ## cream legs on its roof under a solid crown block with a walking beam rocking on it, the drill
 ## string spinning out of the roof up into the crown, a conveyor running pulsing ore out of the
 ## housing up into one hopper whose whole top glows with ore, and one fat exhaust stack puffing
-## smoke. L2 adds an armour skirt round the housing's foot, L3 a winch on the crown, L4 an ore tub
-## beside the hopper, L5 gold caps on the crown, the hopper's rim and the stack; the housing grows
-## each level.
+## smoke. Each Base level adds a big part of a different kind: L2 a second hopper on the corner to
+## the camera, fed by its own conveyor, and an armour skirt round the housing's foot, L3 the
+## derrick a storey taller and a winch on the crown, L4 a second, shorter stack, L5 gold caps on
+## the crown, the hoppers' rims and the stacks; the housing grows each level.
 ##
-## L6 (Chrome): a taller housing and derrick in chrome, cyan strips up the legs; the hopper chrome,
-## tipping ore down a cyan-lit chute into the tub. L7 a taller housing still and a pumpjack on the
-## right corner, its walking beam rocking out of step with the crown's. L8 (Obsidian): an obsidian
-## housing keeping its metal belt under a violet vein, crystal inlays on its front, the strips
-## violet veins, the drill's kelly veined violet, an obsidian hopper and tub, and an ore crystal
-## hovering over the hopper. L9 an obsidian collar hovering round the derrick under its crown. L10
+## L6 (Chrome): a taller housing in chrome, cyan strips up the legs, chrome stacks; the hoppers
+## chrome, the first tipping ore down a cyan-lit chute onto the second's heap. L7 a taller housing
+## still and a pumpjack on the right corner, its walking beam rocking out of step with the crown's.
+## L8 (Obsidian): an obsidian housing banded twice as broad in the metal accent under a violet vein
+## (the bright teal band the camera sees), crystal inlays on its front, the strips violet veins, the
+## drill's kelly veined violet, obsidian hoppers and stacks under their gold lips, and ore crystals
+## hovering over the hoppers. L9 an obsidian collar hovering round the derrick under its crown. L10
 ## (Crown): gold filigree round the housing, the crown block and the hopper, the antimatter core
 ## glowing on a gold mount on the crown and in a gold housing on the housing's roof, and an ore
 ## hauler shuttling glowing ore from over the housing down to the hopper as the escort.
@@ -363,7 +376,11 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 		shell = Parts.CHROME
 	var w := HOUSING_WIDTH
 	m.box_chamfered(Vector3(w, housing_height, w), 0.08, housing, shell)
-	var belt_height := BELT_TALL if level >= 6 else BELT_HEIGHT
+	var belt_height := BELT_HEIGHT
+	if obsidian:
+		belt_height = BELT_OBSIDIAN
+	elif level >= 6:
+		belt_height = BELT_TALL
 	var belt := housing + Vector3(0, housing_height * 0.55 - belt_height * 0.5, 0)
 	m.box_chamfered(Vector3(w + 0.03, belt_height, w + 0.03), 0.06, belt, METAL_ACCENT)
 	if obsidian:
@@ -384,7 +401,7 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 		Parts.torus(m, 0.17, 0.035, 16, 6, core + Vector3(0, 0.16, 0), Parts.CORE_GLOW)
 
 	# The derrick on the roof: three fat legs leaning in to a solid crown block.
-	var height := DERRICK_TALL if level >= 6 else DERRICK
+	var height := DERRICK_TALL if level >= TALL_DERRICK_LEVEL else DERRICK
 	var crown := DRILL + Vector3(0, roof + height, 0)
 	var leg := Parts.CHROME if chrome else Parts.HULL_LIGHT
 	for degrees: float in DERRICK_LEGS:
@@ -428,28 +445,33 @@ static func build_metal_extractor(p: Parts, level: int) -> void:
 		m.lathe(PackedVector2Array([Vector2(0.64, 0.062), Vector2(0.52, 0.062)]), 24, collar, HOVER_VEINS)
 		m.lathe(PackedVector2Array([Vector2(0.665, 0.01), Vector2(0.665, 0.05)]), 24, collar, HOVER_RIM)
 
-	# The hopper, fed by a conveyor out of the housing's front; from L4 the ore tub beside it.
+	# The hopper, fed by a conveyor out of the housing's front; from L2 a second beside it, fed by its
+	# own, from L6 the first's ore also tipping down a lit chute into it.
 	var hopper := HOPPER + Vector3(0, ground, 0)
 	_hopper(m, hopper, gold, level, p.tier)
 	_belt(m, Vector3(hopper.x, ground + 0.42, DRILL.z + w * 0.5 + 0.02),
 		Vector3(hopper.x, ground + HOPPER_RIM + 0.12, hopper.z - 0.22), 0.0, NUGGET)
-	if level >= 4:
-		var tub := ORE_TUB + Vector3(0, ground, 0)
-		m.box_chamfered(Vector3(0.34, 0.22, 0.26), 0.05, tub, _rig_armour(p.tier, Parts.HULL_LIGHT))
-		m.box(Vector3(0.28, 0.04, 0.2), tub + Vector3(0, 0.2, 0), METAL_ORE.phased(0.25))
-		m.box_chamfered(Vector3(0.36, 0.07, 0.28), 0.02, tub + Vector3(0, 0.15, 0), Parts.GOLD_TRIM if gold else METAL_ACCENT)
+	if level >= 2:
+		var second := SECOND_HOPPER + Vector3(0, ground, 0)
+		_hopper(m, second, gold, level, p.tier)
+		_belt(m, Vector3(second.x, ground + 0.42, DRILL.z + w * 0.5 + 0.02),
+			Vector3(second.x, ground + HOPPER_RIM + 0.12, second.z - 0.22), 0.5, NUGGET)
 	if level >= 6:
-		# The chute from the hopper's right face down into the tub, its rails lit.
-		_chute(m, hopper + Vector3(0.3, HOPPER_RIM - 0.2, 0), ORE_TUB + Vector3(-0.12, ground + 0.24, 0), _rig_strip(p.tier),
-			NUGGET.phased(0.5))
+		# The chute from the first hopper's right face down onto the second's heap, its rails lit.
+		_chute(m, hopper + Vector3(0.36, HOPPER_RIM - 0.08, 0), SECOND_HOPPER + Vector3(-0.3, ground + HOPPER_RIM + 0.02, 0),
+			_rig_strip(p.tier), NUGGET.phased(0.5))
 
-	# The stack on the housing's right side, puffing two puffs to L5 and Parts.puffs' full column of
-	# four from the Chrome tier.
-	_stack(m, STACK_SPOT + Vector3(0, ground, 0), housing_height + 0.5, gold, 0.0, 4 if chrome else 2)
+	# The stack on the housing's right side, puffing three puffs to L5 and Parts.puffs' full column of
+	# four from the Chrome tier; from L4 a second, shorter, in front of it, half a cycle apart.
+	var stack_body := _stack_surface(p.tier)
+	_stack(m, STACK_SPOT + Vector3(0, ground, 0), housing_height + 0.5, gold, 0.0, 4 if chrome else 3, stack_body)
+	if level >= 4:
+		_stack(m, SECOND_STACK + Vector3(0, ground, 0), housing_height + 0.15, gold, 0.5, 4 if chrome else 3, stack_body)
 
 	var pivot := Vector3(DRILL.x, roof, DRILL.z)
+	# From L9 the drive's metal band is out of every camera's sight: left out.
 	_drill(p.moving(pivot, Motion.spin(Vector3.UP, DRILL_RATE)), crown.y - pivot.y, DRIVE_TOP,
-		Parts.VEINS if obsidian else Parts.GUNMETAL)
+		Parts.VEINS if obsidian else Parts.GUNMETAL, level < 9)
 	if level >= 7:
 		_pumpjack(p, p.tier)
 	if level >= 10:
@@ -490,6 +512,17 @@ static func _ore_hauler(p: Parts, roof: float) -> void:
 		var nozzle := LowPolyMesh.turn(Vector3(side * 0.08, -0.05, -0.1) * z, heading)
 		s.prism(0.045 * z, 0.035 * z, 0.04 * z, 8, nozzle, Parts.GUNMETAL, Vector3(180, 0, 0))
 		s.disc(0.03 * z, 8, nozzle - Vector3(0, 0.041, 0) * z, HAULER_THRUST, Vector3(180, 0, 0))
+
+
+## The extractor's stacks by tier: the cream ribbed pipe, chrome at the Chrome tier, obsidian from the
+## Obsidian tier (under the Gold tier's gold lip), so no Base part stands as tall as the housing on
+## the high levels.
+static func _stack_surface(tier: int) -> Surf:
+	if tier >= Parts.Tier.OBSIDIAN:
+		return Parts.OBSIDIAN_ROUND
+	if tier >= Parts.Tier.CHROME:
+		return Parts.CHROME_ROUND
+	return STACK
 
 
 ## The collectors' armour by tier: obsidian from the Obsidian tier, chrome at the Chrome tier,
@@ -562,13 +595,13 @@ static func _belt(m: LowPolyMesh, from: Vector3, to: Vector3, phase: float, nugg
 	m.box_chamfered(Vector3(Parts.STRUCTURAL_MIN, middle.y - foot.y, Parts.STRUCTURAL_MIN), 0.03, foot, Parts.GUNMETAL)
 
 
-## An exhaust stack STACK_RADIUS round: a collar, a ribbed pipe, a lipped mouth with soot inside, and
-## `puffs` puffs of smoke rising from it, climbing, drifting and fading on phases from `phase`
-## (Parts.puffs).
-static func _stack(m: LowPolyMesh, pos: Vector3, height: float, gold: bool, phase: float, puffs: int) -> void:
+## An exhaust stack STACK_RADIUS round: a collar, a ribbed pipe of `body`, a lipped mouth with soot
+## inside, and `puffs` puffs of smoke rising from it, climbing, drifting and fading on phases from
+## `phase` (Parts.puffs).
+static func _stack(m: LowPolyMesh, pos: Vector3, height: float, gold: bool, phase: float, puffs: int, body: Surf) -> void:
 	var r := STACK_RADIUS
 	m.prism(r + 0.05, r + 0.04, 0.12, 16, pos, Parts.HULL_DARK_ROUND)
-	m.prism(r, r, height, 16, pos, STACK)
+	m.prism(r, r, height, 16, pos, body)
 	m.ring(r - 0.03, r + 0.04, 0.12, 16, pos + Vector3(0, height, 0), Parts.GOLD_ROUND if gold else Parts.HULL_DARK_ROUND)
 	m.disc(r - 0.03, 16, pos + Vector3(0, height + 0.06, 0), SOOT)
 	Parts.puffs(m, pos + Vector3(0, height + 0.12, 0), phase, puffs)
@@ -586,8 +619,9 @@ static func _rocker(s: LowPolyMesh, gold: bool) -> void:
 
 
 ## The drill string that spins out of the housing's roof: a ribbed chuck, a square kelly `length`
-## tall up into the crown on `kelly`, and a finned round top drive whose top is at `drive_top`.
-static func _drill(s: LowPolyMesh, length: float, drive_top: float, kelly: Surf) -> void:
+## tall up into the crown on `kelly`, and a finned round top drive whose top is at `drive_top`, banded
+## in the metal accent where `band`.
+static func _drill(s: LowPolyMesh, length: float, drive_top: float, kelly: Surf, band: bool) -> void:
 	s.lathe(PackedVector2Array([
 		Vector2(0.04, -0.04), Vector2(0.18, 0.08), Vector2(0.27, 0.16), Vector2(0.27, 0.24),
 		Vector2(0.16, 0.3), Vector2(0, 0.3),
@@ -597,7 +631,8 @@ static func _drill(s: LowPolyMesh, length: float, drive_top: float, kelly: Surf)
 	s.lathe(PackedVector2Array([
 		Vector2(0.15, 0), Vector2(0.15, 0.24), Vector2(0.12, 0.28), Vector2(0, 0.28),
 	]), 16, drive, Parts.HULL_MID_ROUND)
-	s.lathe(PackedVector2Array([Vector2(0.16, 0), Vector2(0.16, 0.07)]), 16, drive + Vector3(0, 0.15, 0), METAL_ACCENT_ROUND)
+	if band:
+		s.lathe(PackedVector2Array([Vector2(0.16, 0), Vector2(0.16, 0.07)]), 16, drive + Vector3(0, 0.15, 0), METAL_ACCENT_ROUND)
 	for k: int in 4:
 		s.box_chamfered(Vector3(0.06, 0.2, 0.08), 0.02, drive + Parts.around(0.17, 90 * k + 45, 0.02), Parts.HULL_DARK,
 			Vector3(0, 45 - 90 * k, 0))
