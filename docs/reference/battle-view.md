@@ -306,7 +306,10 @@ moving part (`UnitModels.MAX_MOVING` is 0); the gunship's rotors are spun by the
   state it is drawn in (`Rig.posed`, the CPU mirror of the shaders' angles), with the record's
   muzzle flash, or from its middle, with none, where the model has no such socket. An aiming
   unit's is held until its aim's share reaches `AIM_READY` (0.9), so a shot never leaves a rifle
-  still rising; the sim's hit is instant and the shot is the view's. A melee blow brings no shot,
+  still rising; the sim's hit is instant and the shot is the view's. A shot still held when its
+  unit dies (its hit and its death on one tick, or its aim still rising) is not drawn: only its hit
+  is reported (`arrived`: the building's flash and sound), so no beam or bolt leaves a dying unit.
+  A melee blow brings no shot,
   so `after_step` also marks each unit's `UNIT_HIT` from the sim's events: a blow no shot follows
   starts the fire phase and counts as a shot all the same (the brawler's punches, the walker's
   recoil). `socket_point(id, name)` gives any of a unit's sockets (`muzzle`, `muzzle_2`, `bay`,
@@ -389,7 +392,10 @@ The primitives (`BattleEffects`), none with a shadow or an outline:
   streak (the railgun's) leaves up to `STREAK_RINGS` (3) ring flashes along its path,
   `STREAK_RING_SPACING` (1.3) apart from the muzzle, as many as fit short of the target, one
   `STREAK_RING_GAP` (0.04 s) after another. A grav trap's pull is a beam too (`pull`), the only one
-  whose start follows its unit (`follow_beams`). A full pool refuses the newest beam.
+  whose start follows its unit (`follow_beams`). A full pool refuses the newest beam. Each beam
+  keeps the unit at its start (the one that fired it, a trap's caught unit) and the unit and the
+  building it is aimed at, and ends at once when any of them goes (`end_beams`, from the view's
+  death of a unit and fall of a building), so a held beam never hangs on after its skimmer falls.
 - **Ground rings** (`MAX_GROUND_RINGS` 96, `ground_ring`): flat level rings of 40 sides, on the
   ground or at a height, closing on or swelling to their radius over their life (Timed's RIPPLE):
   the strike's countdown and the rings down its bolt, the swarm's pulse, the EMP's rings.

@@ -674,8 +674,9 @@ class Flights:
 ## its seconds by its share of its life raised to `power` (1: a streak fading at once; higher: a
 ## beam held, then gone), by its colour's alpha and its sheath's fade, narrowing to half its width
 ## as it goes and never under BEAM_LEAST, so it never thins into dots. Each keeps the unit at its
-## start (0 for none: a grav trap's caught unit) and whether its start follows that unit (a pull's:
-## follow_beams). A full pool refuses the newest.
+## start (0 for none: the unit that fired it, a grav trap's caught unit) and the unit and the building
+## it is aimed at (0 for none), so it ends when any of them goes (end_beams), and whether its start
+## follows that unit (a pull's: follow_beams). A full pool refuses the newest.
 class Beams:
 	var multimesh: MultiMesh
 	var buffer: Instances
@@ -688,6 +689,8 @@ class Beams:
 	var power := PackedFloat32Array()
 	var color := PackedColorArray()
 	var unit := PackedInt32Array()
+	var target := PackedInt32Array()
+	var building := PackedInt32Array()
 	var follows := PackedByteArray()
 	var _empty := false
 	## Harness hooks, read by no game code: beams refused because the pool was full, and of them the
@@ -706,10 +709,12 @@ class Beams:
 		power.resize(capacity)
 		color.resize(capacity)
 		unit.resize(capacity)
+		target.resize(capacity)
+		building.resize(capacity)
 		follows.resize(capacity)
 
 	func add(a: Vector3, b: Vector3, now: float, length: float, across: float, thinning: float, tint: Color,
-			at_start: int = 0, following: bool = false) -> void:
+			at_start: int = 0, aimed_unit: int = 0, aimed_building: int = 0, following: bool = false) -> void:
 		if a.distance_squared_to(b) < 0.0001:
 			return
 		if count == from.size():
@@ -725,6 +730,8 @@ class Beams:
 		power[count] = thinning
 		color[count] = tint
 		unit[count] = at_start
+		target[count] = aimed_unit
+		building[count] = aimed_building
 		follows[count] = 1 if following else 0
 		count += 1
 
@@ -738,6 +745,8 @@ class Beams:
 		power[i] = power[count]
 		color[i] = color[count]
 		unit[i] = unit[count]
+		target[i] = target[count]
+		building[i] = building[count]
 		follows[i] = follows[count]
 
 	func draw(now: float, scale: float) -> void:
@@ -1288,9 +1297,10 @@ func setup(walls: int, area: AABB) -> void:
 ## with `building` and `unit`, with its muzzle flash at `from` when `flash_on`. `seconds` is a
 ## flight the sim timed (a shell's, landing then); 0 flies at the record's speed. A burst draws
 ## its later shots `burst_gap` apart, each with its flash and its sound; only the first calls
-## `arrived`.
+## `arrived`. `shooter` is the unit that fired it (0 for a building): a held beam ends when it dies
+## (end_beams).
 func fire(weapon: Weapons.Weapon, from: Vector3, to: Vector3, building: int, unit: int, impact: float, now: float,
-		flash_on: bool = true, seconds: float = 0.0) -> void:
+		flash_on: bool = true, seconds: float = 0.0, shooter: int = 0) -> void:
 	_count_shot(from, weapon.color)
 	var key := Sounds.fire_key(weapon.type)
 	for k: int in weapon.burst:
@@ -1332,7 +1342,7 @@ func fire(weapon: Weapons.Weapon, from: Vector3, to: Vector3, building: int, uni
 		Weapons.Kind.STREAK, Weapons.Kind.BEAM:
 			var streak := weapon.kind == Weapons.Kind.STREAK
 			var hold := STREAK_SECONDS if streak else (seconds if seconds > 0.0 else weapon.hold)
-			_beams.add(from, to, now, hold, weapon.width, 1.0 if streak else 6.0, weapon.color)
+			_beams.add(from, to, now, hold, weapon.width, 1.0 if streak else 6.0, weapon.color, shooter, unit, building)
 			if streak:
 				# Rings left along its path, one after another from the muzzle.
 				# Spaced by distance from the muzzle, so a close shot leaves fewer rather than bunched ones.
@@ -1525,7 +1535,16 @@ func pull(weapon: Weapons.Weapon, unit: int, from: Vector3, to: Vector3, now: fl
 		pulls += _beams.follows[i]
 	if pulls >= MAX_PULLS:
 		return
-	_beams.add(from, to, now, seconds, weapon.width * PULL_WIDTH, PULL_THINNING, weapon.color, unit, true)
+	_beams.add(from, to, now, seconds, weapon.width * PULL_WIDTH, PULL_THINNING, weapon.color, unit, 0, 0, true)
+
+
+## Ends now every beam fired by or aimed at unit `unit` (0 for none: it died) or aimed at building
+## `building` (0 for none: it fell), so no held beam hangs on after either end has gone.
+func end_beams(unit: int, building: int, now: float) -> void:
+	for i: int in _beams.count:
+		if (unit != 0 and (_beams.unit[i] == unit or _beams.target[i] == unit)) \
+				or (building != 0 and _beams.building[i] == building):
+			_beams.seconds[i] = maxf(now - _beams.start[i], 0.001)
 
 
 ## Every pull starting at unit `unit` (a grav trap's: no shot follows) now starts at `at`.

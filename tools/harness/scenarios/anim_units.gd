@@ -103,6 +103,9 @@ const DEATH_TURRET_LEVEL := 7
 const DEATH_FRAMES := 16
 const DEATH_STEP_MS := 80
 const DEATH_VIEW := 3.5
+## The battle's step a frame (seconds of battle) for the skimmer killed as its shot is held
+## (_shot_as_it_dies): the phone's frame rate.
+const SHOT_STEP := 1.0 / 60.0
 const WAIT_SPEED := 2
 ## The hit strips: the turret's level (20 a shot, every 0.4 s), the frames and their step.
 const HIT_TURRET_LEVEL := 1
@@ -204,6 +207,7 @@ func run(main: MainScript) -> void:
 		await _hit(main, unit)
 	for unit: String in types:
 		await _death(main, unit)
+	await _shot_as_it_dies(main)
 	for unit: String in TIERED:
 		await _move_and_fire(main, unit, int(TIERED[unit]), false)
 	check(_turn_seconds.has("titan") and _turn_seconds.has("ranger") and float(_turn_seconds["titan"])
@@ -667,6 +671,47 @@ func _hit(main: MainScript, unit: String) -> void:
 	await strip("%s-hit" % unit, HIT_FRAMES, HIT_STEP_MS, true)
 	await _until(view, func() -> bool: return view.clock() >= ends)
 	check(view.sim.unit_hp(1) < hp, "%s was hit in its hit strip (hull %d, %d before)" % [unit, view.sim.unit_hp(1), hp])
+	await _leave(main)
+
+
+## A skimmer killed on the frame its shot is held (its hit and its death on one tick, as the sim
+## can bring them): killed in the view (BattleUnits.die and the view's death) from the view's
+## `stepped`, which comes after the step's events and before the draw that would fire the shot, the
+## battle on the battle's clock (SHOT_STEP a frame). Checks: no beam ever starts at it after
+## (BattleEffects' beams by the unit at their start), and the silo's hit is still heard
+## (`building_hit`).
+func _shot_as_it_dies(main: MainScript) -> void:
+	var target := {"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}
+	if not _open(main, [target], "skimmer"):
+		return
+	var view: BattleView = main.battle
+	view.frame_step = SHOT_STEP
+	var reach := int(_catalog.unit_level_stats("skimmer", LEVEL).get("range_units", 0))
+	check(view.deploy("skimmer", _start_cell(reach + 1000, _catalog.size_of(TARGET))) == "", "a skimmer deployed by the %s" % TARGET)
+	var killed := [false]
+	var heard := [{}]
+	var kill := func() -> void:
+		if not killed[0] and view.units._held_at[0] >= 0.0:
+			killed[0] = true
+			heard[0] = heard_counts(main)
+			view.units.die(1, view.clock())
+			view._death(1)
+	view.stepped.connect(kill)
+	await _until(view, func() -> bool: return killed[0])
+	view.stepped.disconnect(kill)
+	var beams := [0]
+	var watch := func() -> void:
+		var list := view.effects._beams
+		for i: int in list.count:
+			if list.unit[i] == 1:
+				beams[0] += 1
+	main.get_tree().process_frame.connect(watch)
+	await frames(30)
+	main.get_tree().process_frame.disconnect(watch)
+	view.frame_step = 0.0
+	check(killed[0] and beams[0] == 0, "a skimmer killed as its shot is held draws no beam after (%d frames with one)" % beams[0])
+	if killed[0]:
+		check_heard(main, heard[0], &"building_hit", 1, "the held shot's hit on the silo")
 	await _leave(main)
 
 

@@ -528,7 +528,7 @@ func has_socket(id: int, name: String) -> bool:
 ## Unit `id` fired at `to` (a hit on `building`) at `now`: its type's weapon from its next socket,
 ## making an impact of `impact` radius at least on arrival, with a muzzle flash where the model has
 ## the socket; a rigged unit holds it until its aim's share reaches AIM_READY. Fired on the next
-## draw.
+## draw, unless the unit is dying by then: no shot is drawn, only its hit reported (`arrived`).
 func shoot(id: int, to: Vector3, building: int, impact: float, now: float) -> void:
 	var u := id - 1
 	if u < 0 or u >= _count:
@@ -797,13 +797,19 @@ func draw(alpha: float, now: float, delta: float, effects: BattleEffects, far: b
 			if _held_at[u] < 0.0:
 				_fired_at[u] = now
 				_shots[u] += 1
-		if _held_at[u] >= 0.0 and (_aims[t] == 0 or _aim[u] >= AIM_READY or not aiming):
+		if _held_at[u] >= 0.0 and dying:
+			# Held as it died (its blow and its death on one tick, or its aim still rising): no shot
+			# leaves a dying unit, but the sim's hit stands, so the building is flashed and heard.
+			_held_at[u] = -1.0
+			if effects.arrived.is_valid() and _held_building[u] != 0:
+				effects.arrived.call(_held_building[u], 0, false)
+		elif _held_at[u] >= 0.0 and (_aims[t] == 0 or _aim[u] >= AIM_READY or not aiming):
 			_held_at[u] = -1.0
 			_fired_at[u] = now
 			_shots[u] += 1
 			var from := _muzzle_at(u, basis, origin)
 			effects.fire(_weapons[t], from, _held_to[u], _held_building[u], 0, _held_impact[u], now,
-				_socket_of(u) != null)
+				_socket_of(u) != null, 0.0, id)
 		_drawn[t] += 1
 		if not dying:
 			var whole := float(_sim.unit_max_hp(id))

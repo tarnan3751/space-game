@@ -957,7 +957,9 @@ strip. Each battle is surrendered and left before the next.
   and `<unit>-death` (16, 80 ms, close on the unit, cropped) from when one shot is left in it and
   a railgun has it as its target, two level 7 Railguns shooting it down (the sim's death, so its
   effects show), the battle run at speed 2 while it waits, the ticks the strip ran over logged
-  beside the tick it died by. Then one type of each class above the Base tier at its top level (the
+  beside the tick it died by; and a skimmer killed in the view on the frame its shot is held (its
+  hit and its death on one tick), the battle stepped 1/60 s a frame, checked to draw no beam after
+  and its hit on the silo still heard (`building_hit`). Then one type of each class above the Base tier at its top level (the
   ranger at 8, the titan at 4, the hover tank and the gunship at 6): `<unit>-L<level>-close-move`
   and `-close-fire`. Last the play camera: a squad of every type (six rangers, three brawlers, two of
   the breachers, jet troopers, dune runners and skimmers, one of each machine and aircraft) deployed

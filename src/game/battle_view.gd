@@ -998,9 +998,10 @@ func _land_blows() -> void:
 ## its death_seconds): a wreck's fireball as it rolls, smoke and a scorch left; a crash's smoke
 ## trailing from it as it spirals down (_trail_crashes) and its blast as it hits the ground; a
 ## small blast as it hits the ground; a figure a cloud of dust over where it lies (but a charging
-## unit, gone under its own blast).
+## unit, gone under its own blast). Any beam it held, or held on it, ends at once (end_beams).
 func _death(unit: int) -> void:
 	var weapon := Weapons.of(sim.unit_type(unit))
+	effects.end_beams(unit, 0, _clock)
 	effects.sound(Sounds.DEATH[weapon.death], _clock)
 	if weapon.death == Weapons.Death.NONE and units.charging(unit):
 		return
@@ -1127,6 +1128,7 @@ func _on_arrived(building: int, unit: int, blast: bool = false) -> void:
 func _fall(id: int) -> void:
 	_falls += 1
 	effects.end_vortices(id, 0, _clock)
+	effects.end_beams(0, id, _clock)
 	var cell: Vector2i = _cells.get(id, Vector2i.ZERO)
 	var size: int = _sizes.get(id, 1)
 	var at := field.cell_to_world(cell, size)
