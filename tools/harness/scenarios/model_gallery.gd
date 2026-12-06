@@ -13,12 +13,13 @@ extends HarnessScenario
 ## instance beside it on the ink material casting no shadow unless all its parts are ones never
 ## outlined (Surf.NO_OUTLINE); every vertex's kit layer (UV2.x) within the kit; the body
 ## triangles, both surfaces, within the art style's budget for its footprint and tier
-## (docs/reference/art-style.md, **Budgets**); its reach in x and z (the body's bounds, each
-## moving part's over its whole motion) within its footprint plus EXTENT_SLACK; and its top (the
-## body's bounds, each moving part's over its whole motion) within its height cap,
-## CC_HEIGHT_CAP for the Command Center and HEIGHT_CAP for every other type. For the Command
-## Center, also that its dome with its gold ring, and the L8 ring hovering over it, reach no further
-## out than the storey they ride (CoreModels.dome_fit).
+## (docs/reference/art-style.md, **Budgets**); its reach in x and z (the static body's bounds, each
+## moving part's over its whole motion, a folded one split out of the body by its channels) within
+## its footprint plus EXTENT_SLACK; and its top (likewise) within its height cap, CC_HEIGHT_CAP for
+## the Command Center and HEIGHT_CAP for every other type; and that the static body measured has
+## vertices at all, so neither check can pass on an empty measure. For the Command Center, also
+## that its dome with its gold ring, and the L8 ring hovering over it, reach no further out than
+## the storey they ride (CoreModels.dome_fit).
 ##
 ## Rows follow the catalog's categories: "core" (the Command Center), then catalog.categories
 ## in tab order. The views hang under a Node3D of the scenario's own under main, not under
@@ -267,6 +268,11 @@ func _check_budget(catalog: Catalog, entry: Dictionary) -> void:
 		var bodies := _bodies(model)
 		var reach := _reach(model, bodies)
 		var top := _top(model, bodies)
+		# The static body's own vertices, so the reach and the top can never pass on an empty measure.
+		var still := 0
+		for body: MeshInstance3D in bodies:
+			if body.get_parent() == model:
+				still += (_parts_of(body.mesh)[0]["vertices"] as PackedVector3Array).size()
 		var bound := size * 0.5 + EXTENT_SLACK
 		var triangles := 0
 		var outlined := 0
@@ -289,9 +295,9 @@ func _check_budget(catalog: Catalog, entry: Dictionary) -> void:
 		model.free()
 		var over := "" if reach <= bound else ", over by %.2f" % (reach - bound)
 		check(bodies.size() >= 1 and bodies.size() <= 1 + Parts.max_moving(tier) and outlined == need_outline
-			and top_layer < MaterialKit.LAYERS.size() and triangles <= limit and reach <= bound and top <= cap,
-			"%s %d: %d body instance(s), %d of %d outlined, top kit layer %d, %d triangles (limit %d), reach %.2f (limit %.2f%s), %s tier, top %.2f (cap %.1f)"
-			% [type, level, bodies.size(), outlined, need_outline, top_layer, triangles, limit, reach, bound, over,
+			and top_layer < MaterialKit.LAYERS.size() and triangles <= limit and reach <= bound and top <= cap and still > 0,
+			"%s %d: %d body instance(s), %d of %d outlined, top kit layer %d, %d triangles (limit %d), %d static vertices measured, reach %.2f (limit %.2f%s), %s tier, top %.2f (cap %.1f)"
+			% [type, level, bodies.size(), outlined, need_outline, top_layer, triangles, limit, still, reach, bound, over,
 			str(Parts.Tier.keys()[tier]).to_lower(), top, cap])
 		if type == Catalog.HQ_TYPE:
 			# The dome caps the tower: with its gold ring, and the ring hovering over it, it reaches no
@@ -326,9 +332,13 @@ func _top(model: Node3D, bodies: Array[MeshInstance3D]) -> float:
 ## decoded from CUSTOM0 and CUSTOM3): {"motion", "pivot", "vertices"} per part, its vertices in its
 ## own space, and the static body's with a null motion.
 func _parts_of(mesh: Mesh) -> Array[Dictionary]:
-	var still := {"motion": null, "pivot": Vector3.ZERO, "vertices": PackedVector3Array()}
-	var parts: Array[Dictionary] = [still]
+	# Each vertex is first given its part's index, then each part's vertices are gathered in a local
+	# array stored once: a packed array read out of a Dictionary or through a cast is a copy, so an
+	# append to it is lost (as it was: the checks measured no static body from the fold on).
+	var parts: Array[Dictionary] = [{"motion": null, "pivot": Vector3.ZERO}]
 	var by_motion := {}
+	var points := PackedVector3Array()
+	var owners := PackedInt32Array()
 	for surface: int in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(surface)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -336,18 +346,24 @@ func _parts_of(mesh: Mesh) -> Array[Dictionary]:
 		var first: Variant = arrays[Mesh.ARRAY_CUSTOM0]
 		var second: Variant = arrays[Mesh.ARRAY_CUSTOM3]
 		for i: int in vertices.size():
+			points.append(vertices[i])
 			if (roundi(uv2s[i].y) & Surf.MOVE) == 0 or typeof(first) != TYPE_PACKED_FLOAT32_ARRAY:
-				(still["vertices"] as PackedVector3Array).append(vertices[i])
+				owners.append(0)
 				continue
 			var c0 := Vector4(first[i * 4], first[i * 4 + 1], first[i * 4 + 2], first[i * 4 + 3])
 			var c3 := Vector4(second[i * 4], second[i * 4 + 1], second[i * 4 + 2], second[i * 4 + 3])
 			var key := [c0, c3]
 			if not by_motion.has(key):
-				by_motion[key] = {"motion": Motion.from_channels(c0, c3), "pivot": Vector3(c0.x, c0.y, c0.z),
-					"vertices": PackedVector3Array()}
-				parts.append(by_motion[key])
-			var part: Dictionary = by_motion[key]
-			(part["vertices"] as PackedVector3Array).append(vertices[i] - (part["pivot"] as Vector3))
+				by_motion[key] = parts.size()
+				parts.append({"motion": Motion.from_channels(c0, c3), "pivot": Vector3(c0.x, c0.y, c0.z)})
+			owners.append(by_motion[key])
+	for k: int in parts.size():
+		var pivot: Vector3 = parts[k]["pivot"]
+		var own := PackedVector3Array()
+		for i: int in points.size():
+			if owners[i] == k:
+				own.append(points[i] - pivot)
+		parts[k]["vertices"] = own
 	return parts
 
 
@@ -369,28 +385,42 @@ func _box(vertices: PackedVector3Array) -> AABB:
 	return box
 
 
-## A moving part's highest point over its whole motion: its bounds' corners turned about the
-## axis every SWING_STEP degrees (a whole turn for a SPIN, -amplitude to +amplitude for a SWING),
-## or at both ends of a SLIDE.
+## A moving part's highest point over its whole motion, from its vertices, never a box (a box's
+## corners stand further from the axis than any vertex, so a part off the axis would over-count).
+## SPIN: each vertex's circle about the axis, whose top is its centre's height plus its radius times
+## how far the axis leans from the vertical. SWING: every vertex turned every SWING_STEP degrees from
+## -amplitude to +amplitude, both ends included, plus what a vertex can rise between two steps (its
+## radius about the axis times 1 - cos of half a step), so it errs high only by that rounding.
+## SLIDE: its bounds at both ends of the slide.
 func _moving_top(vertices: PackedVector3Array, motion: Motion, pivot: Vector3) -> float:
-	var box := _box(vertices)
-	var poses: Array[Transform3D] = []
-	match motion.kind:
-		Motion.Kind.SPIN, Motion.Kind.SWING:
-			var sweep := TAU if motion.kind == Motion.Kind.SPIN else 2.0 * deg_to_rad(absf(motion.amplitude))
-			var steps := maxi(1, ceili(rad_to_deg(sweep) / SWING_STEP))
-			var start := 0.0 if motion.kind == Motion.Kind.SPIN else -deg_to_rad(absf(motion.amplitude))
-			for k: int in steps + 1:
-				poses.append(Transform3D(Basis(motion.axis, start + sweep * k / steps), pivot))
-		_:
-			var shift := motion.axis * motion.amplitude
-			poses.append(Transform3D(Basis.IDENTITY, pivot + shift))
-			poses.append(Transform3D(Basis.IDENTITY, pivot - shift))
 	var top := -INF
-	for at: Transform3D in poses:
-		for corner: int in 8:
-			top = maxf(top, (at * box.get_endpoint(corner)).y)
+	match motion.kind:
+		Motion.Kind.SPIN:
+			var lean := sqrt(maxf(0.0, 1.0 - motion.axis.y * motion.axis.y))
+			for vertex: Vector3 in vertices:
+				var centre := motion.axis * vertex.dot(motion.axis)
+				top = maxf(top, pivot.y + centre.y + (vertex - centre).length() * lean)
+		Motion.Kind.SWING:
+			var poses := _swing_poses(motion)
+			var slack := 1.0 - cos(deg_to_rad(SWING_STEP) * 0.5)
+			for vertex: Vector3 in vertices:
+				var radius := (vertex - motion.axis * vertex.dot(motion.axis)).length()
+				for basis: Basis in poses:
+					top = maxf(top, pivot.y + (basis * vertex).y + radius * slack)
+		_:
+			var box := _box(vertices)
+			top = box.end.y + pivot.y + absf(motion.axis.y * motion.amplitude)
 	return top
+
+
+## A SWING's poses: its turn about its axis every SWING_STEP degrees from -amplitude to +amplitude,
+## both ends included.
+func _swing_poses(motion: Motion) -> Array[Basis]:
+	var poses: Array[Basis] = []
+	var steps := maxi(1, ceili(2.0 * absf(motion.amplitude) / SWING_STEP))
+	for k: int in steps + 1:
+		poses.append(Basis(motion.axis, deg_to_rad(motion.amplitude) * (2.0 * k / steps - 1.0)))
+	return poses
 
 
 ## How far a model reaches from its centre in x or z, in world units, times the model's scale:
@@ -418,11 +448,11 @@ func _reach(model: Node3D, bodies: Array[MeshInstance3D]) -> float:
 ## pivot than the circle's centre's offset plus its radius (the sweep), so the part reaches the
 ## pivot's x plus the sweep in x and the pivot's z plus the sweep in z: per axis, as the extent is,
 ## so a round pushed along a diagonal is not over-counted.
-## SWING: the part's bounds turned every SWING_STEP degrees from -amplitude to +amplitude, both
-## ends included. SLIDE: its
-## bounds at both ends of the slide.
+## SWING: every vertex turned every SWING_STEP degrees from -amplitude to +amplitude, both ends
+## included, plus what a vertex can move between two steps (its radius about the axis times 1 - cos
+## of half a step): a box's corners would over-count a part off the axis, so the vertices are posed,
+## erring wide only by that rounding. SLIDE: its bounds at both ends of the slide.
 func _moving_reach(vertices: PackedVector3Array, motion: Motion, pivot: Vector3) -> float:
-	var box := _box(vertices)
 	match motion.kind:
 		Motion.Kind.SPIN:
 			var sweep := 0.0
@@ -432,12 +462,16 @@ func _moving_reach(vertices: PackedVector3Array, motion: Motion, pivot: Vector3)
 			return maxf(absf(pivot.x), absf(pivot.z)) + sweep
 		Motion.Kind.SWING:
 			var reach := 0.0
-			var steps := maxi(1, ceili(2.0 * absf(motion.amplitude) / SWING_STEP))
-			for k: int in steps + 1:
-				var angle := deg_to_rad(motion.amplitude) * (2.0 * k / steps - 1.0)
-				reach = maxf(reach, _box_reach(box, Transform3D(Basis(motion.axis, angle), pivot)))
+			var poses := _swing_poses(motion)
+			var slack := 1.0 - cos(deg_to_rad(SWING_STEP) * 0.5)
+			for vertex: Vector3 in vertices:
+				var radius := (vertex - motion.axis * vertex.dot(motion.axis)).length()
+				for basis: Basis in poses:
+					var point := pivot + basis * vertex
+					reach = maxf(reach, maxf(absf(point.x), absf(point.z)) + radius * slack)
 			return reach
 		_:
+			var box := _box(vertices)
 			var shift := motion.axis * motion.amplitude
 			return maxf(_box_reach(box, Transform3D(Basis.IDENTITY, pivot + shift)),
 				_box_reach(box, Transform3D(Basis.IDENTITY, pivot - shift)))

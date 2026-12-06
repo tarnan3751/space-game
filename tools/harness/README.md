@@ -382,12 +382,19 @@ whole motion, at the model's scale, a part folded into the body read back from i
 `CUSTOM0` and `CUSTOM3` (`Motion.from_channels`). A SPIN part's vertices sweep circles about its axis (each
 reaches its circle's centre's offset plus its radius from the pivot, so the part reaches the
 pivot's x plus that in x and the pivot's z plus that in z);
-a SWING part's bounds are turned every 5 degrees from -amplitude to +amplitude, both ends
-included; a SLIDE part's are shifted to both ends. A failure says by how much it reaches over.
-And its top within its height cap, 7 units for the Command Center and 5 for every other type:
-the body's bounds, and each moving part's bounds' corners over its whole motion (turned every 5
-degrees through a SPIN's whole turn or a SWING's range, shifted to a SLIDE's ends). Each model's
-line names its tier, its budget and its top. For the Command Center it also checks that the dome with its gold ring,
+a SWING part's vertices are turned every 5 degrees from -amplitude to +amplitude, both ends
+included, plus what a vertex can move between two steps (its radius about the axis times 1 - cos
+2.5 degrees), never its bounds' corners, which stand further from the axis than any vertex and
+would over-count a part off it; a SLIDE part's bounds are shifted to both ends. A failure says by
+how much it reaches over. And its top within its height cap, 7 units for the Command Center and 5
+for every other type: the body's bounds, and each moving part's highest point over its whole
+motion (a SPIN vertex's circle's top, a SWING's vertices posed as for the reach, a SLIDE's bounds
+at its ends). Both are
+measured on the static body's own vertices, the folded parts split out of it by their `CUSTOM0` and
+`CUSTOM3`, and a model whose static body measures no vertex fails, so the checks never pass on an
+empty measure (from the fold to this fix they did: a lost append left the static body and every
+folded part empty). Each model's line names its tier, its budget, the static vertices measured and
+its top. For the Command Center it also checks that the dome with its gold ring,
 and from L8 the ring hovering over it, reach no further out than the lip of the storey they ride
 (`CoreModels.dome_fit`), its line saying the three radii.
 
