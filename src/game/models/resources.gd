@@ -1622,10 +1622,16 @@ static var CROWN_GOLD_RING := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.CORE
 static var MEGA_SHELL := Surf.make(MaterialKit.Layer.CRYSTAL, MaterialKit.CRYSTAL, 1.0, Surf.HOLO)
 
 ## The crystal silo's hexagons are turned so a flat face looks at the camera; its container's
-## corner radius and the height of one row of panels (a row per level, plus two).
+## corner radius, the height of one storey of glass panels to L5, and the storeys by level (the
+## height is the step: one more a level to L3, then a crystal cluster at L4 and the gold cap at L5).
 const HEXAGON := Vector3(0, -15, 0)
 const CRYSTAL_SILO_RADIUS := 0.86
-const PANEL_ROW := 0.2
+const PANEL_ROW := 0.3
+const EARLY_ROWS := [2, 3, 4, 4, 4]
+## To L5: the finial crystal's height and radius, twice the first models', and from L4 the two
+## crystals flanking it on the cap.
+const FINIAL_HEIGHT := 0.86
+const FINIAL_RADIUS := 0.2
 ## From L6 the container is wider, of bigger panels in fewer rows, by level from L6: its corner
 ## radius, the height of a row and the rows.
 const GROWN_SILO_RADIUS := [0.96, 0.96, 1.0, 1.0, 1.0]
@@ -1647,10 +1653,12 @@ const PANEL_ROW_PHASE := 0.2
 const PANEL_FACE_PHASE := 0.07
 
 
-## A tall hexagonal container of glass panels shimmering with the crystal inside, framed by
-## corner posts and bands, under a chamfered lid with a turning crystal finial, on a hexagonal
-## plinth with a feed pump at its side. It grows a row of panels a level; L5 adds gold on the
-## lid and the bands.
+## A tall hexagonal container of glass panels shimmering with the crystal inside, framed by cream
+## corner posts and bands, roofed in the same glass round a cream cap smaller than it, so the glass
+## shows from above too, a big crystal finial turning on the cap, on a hexagonal plinth with a feed
+## pump at its side: the glass is the building. To L3 it grows a storey of panels a level
+## (EARLY_ROWS); L4 two crystals flank the finial, a cluster of three; L5 adds gold on the cap and
+## the bands.
 ##
 ## From L6 it grows wider, of bigger panels: L6 a chrome frame and lid, cyan light bars between
 ## the rows, a chrome pump and a bigger finial turning in a chrome collar; L7 a row more, cyan
@@ -1673,7 +1681,7 @@ static func build_crystal_silo(p: Parts, level: int) -> void:
 		Vector2(1.12, 0), Vector2(1.12, 0.1), Vector2(1.04, 0.18), Vector2(0, 0.18),
 	]), 6, Vector3(0, ground, 0), Parts.HULL_DARK, HEXAGON)
 	var base := ground + 0.18
-	var rows := level + 2
+	var rows: int = EARLY_ROWS[level - 1]
 	var height := rows * PANEL_ROW
 	# The panels, one per face and row, each on its own phase.
 	for row: int in rows:
@@ -1690,22 +1698,31 @@ static func build_crystal_silo(p: Parts, level: int) -> void:
 		var band := Parts.GOLD_TRIM if gold and row == rows else (CRYSTAL_ACCENT if row == 0 else Parts.HULL_LIGHT)
 		m.lathe(PackedVector2Array([Vector2(radius + 0.04, 0), Vector2(radius + 0.04, 0.035), Vector2(radius, 0.035)]), 6,
 			Vector3(0, base + row * PANEL_ROW - 0.0175, 0), band, HEXAGON)
-	var lid := base + height + 0.03
+	# The roof: crystal glass round a cream cap smaller than the container, so the glass shows from
+	# above too (gold from the Gold tier).
+	var lid := base + height + 0.018
+	m.lathe(PackedVector2Array([Vector2(radius, 0), Vector2(0.5, 0.08)]), 6, Vector3(0, lid, 0),
+		CRYSTAL_PANEL.phased(_panel_phase(rows, 0)), HEXAGON)
 	m.lathe(PackedVector2Array([
-		Vector2(radius + 0.08, 0), Vector2(radius + 0.08, 0.1), Vector2(radius - 0.12, 0.22), Vector2(0, 0.22),
-	]), 6, Vector3(0, lid, 0), Parts.GOLD_TRIM if gold else Parts.HULL_MID, HEXAGON)
+		Vector2(0.52, 0.04), Vector2(0.52, 0.12), Vector2(0.34, 0.22), Vector2(0, 0.22),
+	]), 6, Vector3(0, lid, 0), Parts.GOLD_TRIM if gold else Parts.HULL_LIGHT, HEXAGON)
 	m.lathe(PackedVector2Array([Vector2(0.24, 0), Vector2(0.24, 0.05), Vector2(0.2, 0.08), Vector2(0, 0.08)]), 6,
 		Vector3(0, lid + 0.22, 0), Parts.HULL_DARK, HEXAGON)
-	var finial := p.moving(Vector3(0, lid + 0.28, 0), Motion.spin(Vector3.UP, FINIAL_RATE))
-	_shard(finial, Vector3.ZERO, 0.46, 0.12, Vector3(0, 15, 0), FINIAL_SHARD)
-	Parts.landing_light(m, Vector3(0.4, lid + 0.18, 0.24), 0.09, CRYSTAL_GLOW)
+	# Floating clear of the cap, at the bottom of its bob too.
+	var finial := p.moving(Vector3(0, lid + 0.42, 0), Motion.spin(Vector3.UP, FINIAL_RATE))
+	_shard(finial, Vector3.ZERO, FINIAL_HEIGHT, FINIAL_RADIUS, Vector3(0, 15, 0), FINIAL_SHARD)
+	if level >= 4:
+		# Two crystals flanking the finial on the cap's shoulders, leaning out: a cluster of three.
+		for side: float in [-1.0, 1.0]:
+			var at := Parts.around(0.36, 45.0 + 90.0 * side, lid + 0.1)
+			_shard(m, at, FINIAL_HEIGHT * 0.6, FINIAL_RADIUS * 0.7, Vector3(side * 18.0, -45.0, 0), CRYSTAL_SHARD.phased(0.3 + 0.2 * side))
 	# A ladder up the face on the camera's right.
 	var apothem := radius * cos(PI / 6.0)
 	Parts.ladder(m, Parts.around(apothem + 0.05, 345, base), height + 0.06, 0.2, 90.0 - 345.0, Parts.ROD)
 
 	# The feed pump on the lit side, piped into the bottom row.
 	var pump := Vector3(-1.08, ground, 0.62)
-	m.box_chamfered(Vector3(0.34, 0.36, 0.42), 0.05, pump, Parts.HULL_MID)
+	m.box_chamfered(Vector3(0.34, 0.36, 0.42), 0.05, pump, Parts.HULL_LIGHT)
 	m.box(Vector3(0.2, 0.1, 0.44), pump + Vector3(0, 0.2, 0), CRYSTAL_GLOW)
 	Parts.pipe_run(m, PackedVector3Array([pump + Vector3(0.12, 0.26, -0.12), Vector3(-0.66, base + 0.15, 0.36)]), 0.055, Parts.GUNMETAL, 12)
 
