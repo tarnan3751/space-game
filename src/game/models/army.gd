@@ -225,9 +225,10 @@ const BEACON_DISH_RATE := 1.0
 ## From 6 the tower grows taller at each level and the apron's lights stand in two rows before
 ## the main door, chasing apart: L6 chrome roofs with cyan ribs, a chrome tower with cyan strips
 ## and a bigger radar dish, chrome lamps, a skiff parked on a pad on the apron; L7 a third, small
-## bay on the apron's right and a chrome gallery round the tower; L8 obsidian walls and tower,
+## bay on the apron's right and a chrome gallery round the tower; L8 obsidian walls, roofs and
+## tower, a violet vein along each roof's crest,
 ## violet-veined doors, the ribs orange as at the Base tier, crystal beacons in the second row,
-## crystal inlays on the tower; L9 a landing ring hovering over the skiff, obsidian rimmed in
+## crystal inlays on the tower; L9 a broad landing ring hovering over the skiff, obsidian rimmed in
 ## violet, and a second gallery; L10 an obsidian roof under gold filigree ribs with the antimatter core glowing in
 ## broad bands along its crests, filigree banners on the bays' gables and bands up the tower, a
 ## violet core beacon on a gold spire atop it, and a marshaller bot hovering on the apron before
@@ -379,11 +380,12 @@ static func _apron(p: Parts, level: int, g: float) -> void:
 	m.disc(0.34, 24, pad + Vector3(0, 0.004, 0), _plating(p.tier, ARMOUR))
 	_parked_skiff(m, pad + Vector3(0, 0.004, 0), p.tier)
 	if level >= 9:
+		# Broad, so the level's step shows at the play camera.
 		var ring := pad + Vector3(0, 0.85, 0)
-		m.ring(0.3, 0.42, 0.06, 24, ring, HOVER)
-		m.lathe(PackedVector2Array([Vector2(0.425, 0.01), Vector2(0.425, 0.05)]), 24, ring, HOVER_RIM)
-		m.lathe(PackedVector2Array([Vector2(0.4, 0.062), Vector2(0.32, 0.062)]), 24, ring, HOVER_RIM)
-		m.ring(0.16, 0.2, 0.03, 24, ring + Vector3(0, 0.16, 0), HOLO_VIOLET)
+		m.ring(0.38, 0.58, 0.1, 24, ring, HOVER)
+		m.lathe(PackedVector2Array([Vector2(0.585, 0.015), Vector2(0.585, 0.085)]), 24, ring, HOVER_RIM)
+		m.lathe(PackedVector2Array([Vector2(0.56, 0.102), Vector2(0.4, 0.102)]), 24, ring, HOVER_RIM)
+		m.ring(0.2, 0.26, 0.04, 24, ring + Vector3(0, 0.2, 0), HOLO_VIOLET)
 
 
 ## A skiff parked on `foot`, nose to +X: a chamfered hull on landing skids, a glass canopy, two
@@ -467,11 +469,13 @@ static func _trim(tier: int, base: Surf) -> Surf:
 	return Parts.GOLD_TRIM if tier >= Parts.Tier.GOLD else base
 
 
-## A dish on a chamfered post at `foot`, turned to the right of the view, with a glowing feed. One
-## that `sweeps` stands on a taller post, clear of the roof, and swings to and fro about it.
+## A dish on a chamfered post at `foot`, its face turned to the camera so the cream (gold from the
+## Gold tier) shows, with a glowing feed; the post stands on an orange pedestal sunk into the roof.
+## One that `sweeps` stands on a taller post, clear of the roof, and swings to and fro about it.
 static func _roof_dish(p: Parts, foot: Vector3, radius: float, sweeps: bool) -> void:
-	var aim := Vector3(55, 135, 0)
+	var aim := Vector3(55, 45, 0)
 	var stub := 0.42 if sweeps else 0.22
+	p.body.box_chamfered(Vector3(0.3, 0.16, 0.3), 0.04, foot - Vector3(0, 0.06, 0), ORANGE)
 	p.body.box_chamfered(Vector3(0.16, stub, 0.16), 0.04, foot, Parts.GUNMETAL)
 	var m := p.body
 	var centre := foot + Vector3(0, stub - 0.02, 0)
@@ -489,8 +493,9 @@ static func _roof_dish(p: Parts, foot: Vector3, radius: float, sweeps: bool) -> 
 ## +Z end. `back` is the middle of its back wall on the pad. A door that `opens` is a moving
 ## part: it rises behind its lintel and a hood over it, as far as the roof leaves room, and the
 ## lit bay shows under it. The tier paints it (_hangar's levels): from Chrome a chrome roof
-## with cyan ribs and a cyan strip along its +X wall; from Obsidian obsidian walls, veined door
-## leaves, the ribs staying orange; at Crown an obsidian roof under filigree ribs, and from 10 the
+## with cyan ribs and a cyan strip along its +X wall; from Obsidian obsidian walls and roof, a
+## violet vein along its crest, veined door leaves, the ribs staying orange; at Crown filigree ribs
+## over the obsidian roof, and from 10 the
 ## antimatter core glowing in a broad band along its crest and a filigree banner with a violet
 ## emblem on a gable wide enough for it.
 static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: float,
@@ -506,13 +511,13 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 	var axis := back + Vector3(0, wall, 0)
 	# The barrel roof: the half of a cylinder lying along +Z that stands above the walls,
 	# which, turned so, is 180 to 360 degrees round its own axis.
-	var roof := Parts.OBSIDIAN_ROUND if crown else (Parts.CHROME_ROUND if chrome else HULL_ROUND)
+	var roof := Parts.OBSIDIAN_ROUND if obsidian else (Parts.CHROME_ROUND if chrome else HULL_ROUND)
 	m.prism(radius, radius, length, 24, axis, roof, Vector3(90, 0, 0), 180.0, 360.0)
 	var gable := PackedVector3Array()
 	for k: int in 13:
 		var angle := PI * k / 12
 		gable.append(axis + Vector3(radius * cos(angle), radius * sin(angle), length + 0.012))
-	m.polygon(gable, Parts.OBSIDIAN if crown else (Parts.CHROME if chrome else Parts.HULL_LIGHT))
+	m.polygon(gable, Parts.OBSIDIAN if obsidian else (Parts.CHROME if chrome else Parts.HULL_LIGHT))
 	var rib := ORANGE_ROUND
 	if crown:
 		rib = FILIGREE_ROUND
@@ -521,11 +526,14 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 	# The ribs run down the walls to the pad and stop there: their arc reaches past the half the roof
 	# takes by the angle at which their inner edge meets the pad, the wall's height below the axis.
 	var reach := rad_to_deg(asin(minf(1.0, wall / (radius - 0.02))))
+	# On the dark obsidian roof below Crown the orange ribs are broader, so the vault keeps a bright
+	# share on the violet ground.
+	var rib_width := 0.24 if obsidian and not crown else 0.14
 	for k: int in 3:
 		var rib_z := back.z + length * (0.18 + 0.32 * k)
 		# The rib's inner wall runs under the roof, inside the closed bay: no camera sees its inner wall (LowPolyMesh.inner_unseen).
 		m.inner_unseen = true
-		m.ring(radius - 0.02, radius + 0.07, 0.14, 24, Vector3(back.x, axis.y, rib_z), rib, Vector3(90, 0, 0),
+		m.ring(radius - 0.02, radius + 0.07, rib_width, 24, Vector3(back.x, axis.y, rib_z), rib, Vector3(90, 0, 0),
 			180.0 - reach, 360.0 + reach)
 		m.inner_unseen = false
 	if chrome:
@@ -565,6 +573,10 @@ static func _vault(p: Parts, back: Vector3, width: float, length: float, wall: f
 		Parts.GOLD_TRIM if p.tier >= Parts.Tier.GOLD else ORANGE)
 	m.box(Vector3(door * 0.6, 0.06, 0.04), Vector3(back.x, strip, z + (0.15 if opens else 0.0)), GLOW)
 	var crest := axis.y + radius
+	if obsidian and not crown:
+		# A violet vein along the obsidian roof's crest, under the ribs.
+		m.prism(radius + 0.012, radius + 0.012, length - 0.1, 24, axis + Vector3(0, 0, 0.05), Parts.VEINS,
+			Vector3(90, 0, 0), 264.0, 276.0)
 	if level >= 10:
 		# The antimatter core's glow along the roof's crest: a band of the barrel 16 degrees wide,
 		# just proud of it, under the ribs.
