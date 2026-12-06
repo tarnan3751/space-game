@@ -37,9 +37,11 @@ static var BAY_SKIRT := Surf.make(MaterialKit.Layer.PLATE, MaterialKit.ARMY, 1.0
 const BAY_PAD := Vector3(0.52, 0.0, -0.56)
 const BAY_PAD_TOP := 0.86
 const BAY_PAD_LEGS := 0.3
-## The parked drone's lift off its cradle, either way of its middle (a slide), and its period.
+## The parked drone's lift off its cradle, either way of its middle (a slide), and its period; the
+## second drone's (L2) lift is this far out of step, so the two never rise together.
 const BAY_LIFT := 0.12
 const BAY_LIFT_PERIOD := 3.0
+const BAY_SECOND_PHASE := 0.4
 
 ## The high levels' own: the L2 landing strips' lamps chasing round the deck (cyan; violet at the
 ## Crown tier, between gold ones); the L3 gold trim on each parked drone's saucer, bobbing with
@@ -59,10 +61,12 @@ static var CORE_BEACON := Surf.make(MaterialKit.Layer.GLOW, Parts.CORE_GLOW_TINT
 ##
 ## L2 (Chrome): the deck plated in chrome, its landing lights become a chase of landing strips
 ## round its rim with two cyan strips across it, a raised chrome pad over the crates carrying a
-## second cradle and a second parked drone (builders stay one: it is for show), and the booth clad
-## in chrome under a chrome roof. L3 (Crown): the deck edged in gold filigree, the strips violet
-## and gold, both drones gold-trimmed, and a violet core pulsing on a gold mount over the booth's
-## beacon, whose lenses turn violet. It has no escort: its own drones are its life.
+## second cradle and a second parked drone (builders stay one: it is for show), lifting off its
+## cradle out of step with the first (a moving part), and the booth clad in chrome under a chrome
+## roof. L3 (Crown): the deck edged in gold filigree, the strips violet and gold, both drones
+## gold-trimmed, the booth's column obsidian with a violet vein up it, and a violet core pulsing on
+## a gold mount over the booth's beacon, whose lenses turn violet. It has no escort: its own drones
+## are its life.
 static func build_drone_bay(p: Parts, level: int) -> void:
 	var m := p.body
 	var crown := p.tier >= Parts.Tier.CROWN
@@ -95,18 +99,19 @@ static func build_drone_bay(p: Parts, level: int) -> void:
 	var lifting := p.moving(top + Vector3(0, 0.28 + BAY_LIFT, 0), Motion.slide(Vector3.UP, BAY_LIFT, BAY_LIFT_PERIOD))
 	DroneModels.add_drone(lifting, Vector3.ZERO, true)
 	if level >= 2:
-		_raised_pad(m, level, p.tier)
-	if level >= 3:
-		# Over each saucer's top shoulder, round the canopy.
-		lifting.ring(0.095, 0.16, 0.03, 12, Vector3(0, 0.06, 0), PARKED_GOLD)
-		m.ring(0.095, 0.16, 0.03, 12, BAY_PAD + Vector3(0, BAY_PAD_TOP + 0.28 + 0.06, 0), PARKED_GOLD)
+		var second := _raised_pad(p, level, p.tier)
+		if level >= 3:
+			# Over each saucer's top shoulder, round the canopy.
+			lifting.ring(0.095, 0.16, 0.03, 12, Vector3(0, 0.06, 0), PARKED_GOLD)
+			second.ring(0.095, 0.16, 0.03, 12, Vector3(0, 0.06, 0), PARKED_GOLD)
 
 	# The control booth on the far corner: a column, a glazed cab and a roof, army orange, gold at
 	# the Gold tier. From L2 the column and the cab are clad in chrome under a chrome roof, gold
-	# again at the Crown tier.
+	# again at the Crown tier, where the column is obsidian with a violet vein up its face, so each
+	# level's tower is its tier's.
 	var cladding := Parts.CHROME if p.tier >= Parts.Tier.CHROME else Parts.HULL_LIGHT
 	var booth := Vector3(-0.5, Parts.PAD_HEIGHT, -0.5)
-	m.box_chamfered(Vector3(0.44, 0.7, 0.44), 0.05, booth, cladding)
+	m.box_chamfered(Vector3(0.44, 0.7, 0.44), 0.05, booth, Parts.OBSIDIAN if crown else cladding)
 	var cab := booth + Vector3(0, 0.7, 0)
 	m.box_chamfered(Vector3(0.62, 0.34, 0.62), 0.06, cab, cladding)
 	m.box(Vector3(0.64, 0.14, 0.64), cab + Vector3(0, 0.12, 0), BAY_WINDOWS)
@@ -121,7 +126,7 @@ static func build_drone_bay(p: Parts, level: int) -> void:
 		# A second screen on the cab's front under the windows, and a cyan strip up the column's
 		# corner facing the camera.
 		m.box(Vector3(0.36, 0.06, 0.02), cab + Vector3(0, 0.03, 0.31), BAY_SCREEN.phased(0.7))
-		m.box(Vector3(0.08, 0.56, 0.06), booth + Vector3(0.19, 0.08, 0.19), Parts.CORE_GLOW if crown else Parts.CYAN_STRIP,
+		m.box(Vector3(0.08, 0.56, 0.06), booth + Vector3(0.19, 0.08, 0.19), Parts.VEINS if crown else Parts.CYAN_STRIP,
 			Vector3(0, 45, 0))
 	var beacon := cab + Vector3(0, 0.4, 0)
 	_beacon(p.moving(beacon, Motion.spin(Vector3.UP, 2.4)), CORE_BEACON if crown else BAY_GLOW)
@@ -168,8 +173,10 @@ static func _landing_strips(m: LowPolyMesh, top: Vector3, crown: bool) -> void:
 
 
 ## The second cradle's raised pad from L2, over the crates: four chrome legs braced under a round
-## deck with a hazard ring, the cradle and the second parked drone on it.
-static func _raised_pad(m: LowPolyMesh, level: int, tier: int) -> void:
+## deck with a hazard ring, the cradle and the second parked drone on it, lifting off its cradle out
+## of step with the first (a moving part). Returns the second drone's moving part.
+static func _raised_pad(p: Parts, level: int, tier: int) -> LowPolyMesh:
+	var m := p.body
 	var plating := Parts.CHROME_ROUND if tier >= Parts.Tier.CHROME else Parts.HULL_MID_ROUND
 	var legs := Parts.CHROME if tier >= Parts.Tier.CHROME else Parts.HULL_MID
 	var deck := BAY_PAD + Vector3(0, BAY_PAD_TOP - 0.1, 0)
@@ -184,7 +191,10 @@ static func _raised_pad(m: LowPolyMesh, level: int, tier: int) -> void:
 	if level >= 3:
 		m.lathe(PackedVector2Array([Vector2(0.41, 0.0), Vector2(0.41, 0.06)]), 16, deck, Parts.FILIGREE)
 	_cradle(m, top)
-	DroneModels.add_drone(m, top + Vector3(0, 0.28, 0), true)
+	var lifting := p.moving(top + Vector3(0, 0.28 + BAY_LIFT, 0),
+		Motion.slide(Vector3.UP, BAY_LIFT, BAY_LIFT_PERIOD, BAY_SECOND_PHASE))
+	DroneModels.add_drone(lifting, Vector3.ZERO, true)
+	return lifting
 
 
 ## The booth's rotating beacon: a dark housing with two lenses glowing in `glow` back to back under a cap.
