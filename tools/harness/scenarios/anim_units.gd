@@ -160,10 +160,29 @@ const BUNCH := 8
 const BUNCH_WALL := 3
 const BUNCH_UPRIGHT := 0.8
 ## How many breachers that gave up a dive the harness kills (BattleUnits.die and the view's death),
-## so the death after a given-up dive is tested every run; the bunch strip's frames, from the first
+## so the death after a given-up dive is tested every run: as many as the bunch at BUNCH_STEP sees
+## getting up, the same in every run, headless or rendered; the bunch strip's frames, from the first
 ## dive.
 const BUNCH_FORCED := 2
 const BUNCH_FRAMES := 24
+## The bunch's battle step a frame (seconds of battle): the phone's frame rate, and the others it is
+## run again at, for the charges alone; its strip's step; and how far from a killed breacher's body
+## its dust must stand (its puffs are thrown within POOF_SIZE of it).
+const BUNCH_STEP := 1.0 / 60.0
+const BUNCH_STEPS: Array[float] = [1.0 / 30.0, 1.0 / 90.0, 1.0 / 120.0, 1.0 / 144.0, 1.0 / 240.0]
+## The bunch's changing steps, each frame's in turn: a hitch (BUNCH_HITCH a frame once every
+## BUNCH_HITCH_EVERY frames, BUNCH_STEP between) and an uneven run of steps (BUNCH_UNEVEN).
+const BUNCH_HITCH := 0.2
+const BUNCH_HITCH_EVERY := 50
+const BUNCH_UNEVEN: Array[float] = [0.016, 0.06, 0.016, 0.07, 0.016, 0.08]
+## The breachers' crowd (the bunch's `crowded` layout, the reviewer's): CROWD breachers one a tick on
+## a wall CROWD_SILOS silos long with two laser turrets and a grav trap beyond it, where some reach
+## their wall's face with no blow to come and stand at it.
+const CROWD := 40
+const CROWD_SILOS := 3
+const CROWD_SEED := 777
+const BUNCH_STRIP_STEP := 0.06
+const BUNCH_DUST_REACH := 0.4
 ## The types with a weapon on each side whose rig takes turns (the brawler's punches, the walkers'
 ## recoils), by the parity in their drawn state.
 const TWINS: Array[String] = ["brawler", "siege_walker", "titan"]
@@ -215,7 +234,19 @@ func run(main: MainScript) -> void:
 		% [float(_turn_seconds.get("titan", -1.0)), float(_turn_seconds.get("ranger", -1.0))])
 	for unit: String in PLAY_VIEW:
 		await _play_view(main, unit)
-	await _bunch(main)
+	await _bunch(main, [BUNCH_STEP], "at a %.1f ms step" % (BUNCH_STEP * 1000.0), true)
+	for step: float in BUNCH_STEPS:
+		await _bunch(main, [step], "at a %.1f ms step" % (step * 1000.0), false)
+	var hitched: Array[float] = []
+	for k: int in BUNCH_HITCH_EVERY:
+		hitched.append(BUNCH_HITCH if k == BUNCH_HITCH_EVERY / 2 else BUNCH_STEP)
+	for crowded: bool in [false, true]:
+		var tag := " (the crowd)" if crowded else ""
+		if crowded:
+			await _bunch(main, [BUNCH_STEP], "at a %.1f ms step%s" % [BUNCH_STEP * 1000.0, tag], false, true)
+		await _bunch(main, hitched, "with a %.0f ms hitch every %d frames%s" % [BUNCH_HITCH * 1000.0, BUNCH_HITCH_EVERY, tag],
+			false, crowded)
+		await _bunch(main, BUNCH_UNEVEN, "at uneven steps%s" % tag, false, crowded)
 	await _squad(main)
 
 
@@ -474,20 +505,48 @@ func _play_view(main: MainScript, unit: String) -> void:
 ## dive, its wait and its rise; every breacher that dies with no charge of its own plays a death
 ## (its drawn fade above 0); every charge that goes off was drawn pitched, at its dive's end, as its
 ## blow came (none popping upright to dive again); and the first BUNCH_FORCED breachers seen getting
-## up from a given-up dive are killed by the harness, each checked to play its death with its dust
-## (none seen fails the check). "breacher-bunch" (BUNCH_FRAMES, 60 ms) frames the wall from the
-## first dive.
-func _bunch(main: MainScript) -> void:
+## up from a given-up dive are killed by the harness, each checked to play its death and to throw
+## its dust: the view marks the puffs thrown (its `_wrecked`) and Weapons.DUST puffs stand over its
+## body (BUNCH_DUST_REACH); exactly BUNCH_FORCED must be seen. The whole battle runs on the battle's
+## clock (BattleView.frame_step, each frame the next of `steps` in turn, `named` in its checks), so
+## every frame shows the same seconds of battle headless and rendered: the view's give-ups, which it
+## times by its own clock, and so the breachers the harness kills, are the same in every run. Every
+## run also checks that no dive cuts short the rise from a dive given up on the same target. Run
+## `asserted` at BUNCH_STEP, the phone's frame rate, with every check and "breacher-bunch"
+## (BUNCH_FRAMES, 60 ms of battle apart, shot as _battle_strip does) framing the wall from the first
+## dive; then again at each of BUNCH_STEPS, with a hitch and at uneven steps, with no strip, checked
+## that no charge goes off upright, no walking breacher stays pitched, none vanishes and none dives
+## again from a rise on the same target, so a charge's dive holds at any frame rate; and `crowded`,
+## the breachers' crowd (CROWD), at BUNCH_STEP, with the hitch and at uneven steps.
+func _bunch(main: MainScript, steps: Array[float], named: String, asserted: bool, crowded: bool = false) -> void:
 	var size := _catalog.size_of(TARGET)
-	var buildings: Array = [{"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]}]
-	buildings.append({"id": 2 + BUNCH_WALL, "type": "laser_turret", "level": 3,
-		"cell": [TARGET_CELL.x + size + 3, TARGET_CELL.y + 4]})
-	for k: int in BUNCH_WALL:
-		buildings.append({"id": 2 + k, "type": "barrier_wall", "level": 1,
-			"cell": [TARGET_CELL.x + size + 1, TARGET_CELL.y + k]})
+	var buildings: Array = []
+	var count := BUNCH
+	var seed := SEED
+	if crowded:
+		count = CROWD
+		seed = CROWD_SEED
+		var id := 1
+		for k: int in CROWD_SILOS:
+			buildings.append({"id": id, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y + k * (size + 1)]})
+			id += 1
+		for k: int in CROWD_SILOS * (size + 1):
+			buildings.append({"id": id, "type": "barrier_wall", "level": 1, "cell": [TARGET_CELL.x + size + 1, TARGET_CELL.y + k]})
+			id += 1
+		for row: int in [4, 10]:
+			buildings.append({"id": id, "type": "laser_turret", "level": 3, "cell": [TARGET_CELL.x - 3, TARGET_CELL.y + row]})
+			id += 1
+		buildings.append({"id": id, "type": "grav_trap", "level": 1, "cell": [TARGET_CELL.x + size + 4, TARGET_CELL.y + 6]})
+	else:
+		buildings.append({"id": 1, "type": TARGET, "level": TARGET_LEVEL, "cell": [TARGET_CELL.x, TARGET_CELL.y]})
+		buildings.append({"id": 2 + BUNCH_WALL, "type": "laser_turret", "level": 3,
+			"cell": [TARGET_CELL.x + size + 3, TARGET_CELL.y + 4]})
+		for k: int in BUNCH_WALL:
+			buildings.append({"id": 2 + k, "type": "barrier_wall", "level": 1,
+				"cell": [TARGET_CELL.x + size + 1, TARGET_CELL.y + k]})
 	var setup := {
-		"seed": SEED,
-		"attacker": {"army": {"breacher": BUNCH + 1}, "unit_levels": {"breacher": LEVEL}, "abilities": {},
+		"seed": seed,
+		"attacker": {"army": {"breacher": count + 1}, "unit_levels": {"breacher": LEVEL}, "abilities": {},
 			"ability_levels": {}},
 		"defender": {"buildings": buildings, "resources": {}},
 		"commands": [],
@@ -499,9 +558,10 @@ func _bunch(main: MainScript) -> void:
 	main.battle_hud.visible = false
 	main.battle.select_unit("")
 	var view: BattleView = main.battle
+	view.frame_step = steps[0]
 	var commands: Array[Dictionary] = []
-	for k: int in BUNCH:
-		var cell := Vector2i(TARGET_CELL.x + size + 7, TARGET_CELL.y + k % 3)
+	for k: int in count:
+		var cell := Vector2i(TARGET_CELL.x + size + 7, TARGET_CELL.y + (4 if crowded else 0) + k % 3)
 		commands.append({"op": "deploy", "tick": k, "unit": "breacher", "cell": [cell.x, cell.y]})
 	view.script_commands(commands)
 	var limit := BattleUnits.CHARGE_DIVE + BattleUnits.CHARGE_WAIT + BattleUnits.CHARGE_RISE + 0.1
@@ -515,13 +575,35 @@ func _bunch(main: MainScript) -> void:
 	var forced: Dictionary[int, bool] = {}
 	var dusted: Dictionary[int, bool] = {}
 	var dived := [false]
+	# The frames so far and whether the strip holds the step; per breacher, its rise and dive as
+	# last seen and the target of the dive it last gave up; dives begun from a rise on that target.
+	var frame := [0, false]
+	var last_rise: Dictionary[int, float] = {}
+	var last_dive: Dictionary[int, float] = {}
+	var gave_on: Dictionary[int, int] = {}
+	var again := [0]
 	var watch := func() -> void:
+		if not frame[1]:
+			view.frame_step = steps[frame[0] % steps.size()]
+		frame[0] += 1
 		for unit: int in range(1, view.sim.unit_count() + 1):
+			var u := unit - 1
+			var rise: float = view.units._rise_at[u]
+			var dive: float = view.units._dive_at[u]
+			if rise >= 0.0 and last_rise.get(unit, -1.0) < 0.0:
+				gave_on[unit] = view.units._dive_for[u]
+			if dive >= 0.0 and last_dive.get(unit, -1.0) < 0.0 and last_rise.get(unit, -1.0) >= 0.0 \
+					and not view.units.charging(unit) and gave_on.get(unit, 0) == view.units._dive_for[u]:
+				again[0] += 1
+			last_rise[unit] = rise
+			last_dive[unit] = dive
 			var state := view.sim.unit_state(unit)
 			var up := view.units.drawn_transform(unit).basis.y.normalized().y
 			if forced.has(unit):
 				if view.units.drawn_state(unit).a > 0.0:
 					played[unit] = true
+				if view._wrecked.has(unit) and _dust_over(view, unit):
+					dusted[unit] = true
 				continue
 			if state == BattleArmy.DEAD:
 				if not died.has(unit):
@@ -538,7 +620,6 @@ func _bunch(main: MainScript) -> void:
 				forced[unit] = true
 				view.units.die(unit, view.clock())
 				view._death(unit)
-				dusted[unit] = view._dying.has(unit)
 				continue
 			if state != BattleArmy.WALKING or up >= BUNCH_UPRIGHT:
 				pitched_since.erase(unit)
@@ -548,11 +629,19 @@ func _bunch(main: MainScript) -> void:
 				worst[0] = maxf(worst[0], view.clock() - pitched_since[unit])
 	main.get_tree().process_frame.connect(watch)
 	await _until(view, func() -> bool: return dived[0])
-	frame_world(main, 6.0, Vector3(view.building_centre(2).x + 1.0, 0.4, view.building_centre(3).z))
-	await strip("breacher-bunch", BUNCH_FRAMES, 60, true)
+	if asserted:
+		frame_world(main, 6.0, Vector3(view.building_centre(2).x + 1.0, 0.4, view.building_centre(3).z))
+		frame[1] = true
+		view.frame_step = BUNCH_STRIP_STEP
+		var started := Engine.get_process_frames()
+		await strip("breacher-bunch", BUNCH_FRAMES, 1, true)
+		while Engine.get_process_frames() - started < BUNCH_FRAMES + 2:
+			await main.get_tree().process_frame
+		frame[1] = false
 	await _until(view, func() -> bool: return view.sim.army.alive == 0 and view.sim.army.left_total() <= 1)
 	await frames(30)
 	main.get_tree().process_frame.disconnect(watch)
+	view.frame_step = 0.0
 	var vanished := 0
 	for unit: int in died:
 		if not died[unit] and not played.has(unit):
@@ -563,18 +652,32 @@ func _bunch(main: MainScript) -> void:
 			upright += 1
 	var forced_ok := 0
 	for unit: int in forced:
-		if played.has(unit) and dusted[unit]:
+		if played.has(unit) and dusted.has(unit):
 			forced_ok += 1
-	say("breachers: %d died, %d by their own charge; the longest a walking one was drawn pitched %.2f s; %d killed after giving up a dive" % [died.size(),
-		died.values().count(true), worst[0], forced.size()])
-	check(worst[0] <= limit, "no walking breacher stays drawn in a dive (%.2f s at most, %.2f allowed)" % [worst[0], limit])
-	check(vanished == 0, "every breacher that dies without its charge plays its death (%d vanished)" % vanished)
-	check(blows.size() > 0 and upright == 0, "every charge goes off at its dive's end, not upright (%d of %d charges drawn upright as their blow came)"
-		% [upright, blows.size()])
-	check(forced.size() > 0 and forced_ok == forced.size(),
-		"a breacher killed after giving up a dive dies its death with its dust (%d of %d; at least one needed)" % [forced_ok,
-		forced.size()])
+	var at := named
+	say("breachers %s: %d died, %d by their own charge; the longest a walking one was drawn pitched %.2f s; %d killed after giving up a dive; %d dives again from a rise on the same target"
+		% [at, died.size(), died.values().count(true), worst[0], forced.size(), again[0]])
+	check(again[0] == 0, "no breacher dives again from its rise on the target it gave up %s (%d did)" % [at, again[0]])
+	check(worst[0] <= limit, "no walking breacher stays drawn in a dive %s (%.2f s at most, %.2f allowed)" % [at, worst[0], limit])
+	check(vanished == 0, "every breacher that dies without its charge plays its death %s (%d vanished)" % [at, vanished])
+	check(blows.size() > 0 and upright == 0, "every charge goes off at its dive's end, not upright, %s (%d of %d charges drawn upright as their blow came)"
+		% [at, upright, blows.size()])
+	if asserted:
+		check(forced.size() == BUNCH_FORCED and forced_ok == forced.size(),
+			"a breacher killed after giving up a dive dies its death and throws its dust (%d of %d; %d needed)" % [forced_ok,
+			forced.size(), BUNCH_FORCED])
 	await _leave(main)
+
+
+## Whether a Weapons.DUST puff stands within BUNCH_DUST_REACH of unit `unit`'s body (on the ground).
+func _dust_over(view: BattleView, unit: int) -> bool:
+	var puffs := view.effects._puffs
+	var body := view.units.body_point(unit)
+	for i: int in puffs.count:
+		if puffs.color[i] == Weapons.DUST \
+				and Vector2(puffs.at[i].x - body.x, puffs.at[i].z - body.z).length() <= BUNCH_DUST_REACH:
+			return true
+	return false
 
 
 # --- The effects' strips -----------------------------------------------------------

@@ -976,12 +976,21 @@ strip. Each battle is surrendered and left before the next.
   shoots the ranger, the dune runner and the gunship firing as the
   player sees them, from down the screen, `<unit>-play-24` and `-play-10` (16, 40 ms, cropped to the
   player's pixels); and runs eight breachers a tick apart on a three-cell barrier wall with a laser
-  turret by it, `breacher-bunch` (24, 60 ms, from the first dive), checking every frame that no
-  walking breacher is drawn pitched longer than a dive, its wait and its rise (one whose wall
-  another's charge took gives its dive up and gets back up), that every breacher that dies without
-  its own charge plays its death, that every charge that goes off was drawn at its dive's end as
-  its blow came, not upright, and, killing the first two breachers it sees getting up from a
-  given-up dive (`BattleUnits.die` and the view's death), that each plays its death with its dust.
+  turret by it, the battle stepped a fixed 1/60 s a frame (`frame_step`, the phone's frame rate),
+  so every run, headless or rendered, sees the same frames, `breacher-bunch` (24, 60 ms of battle,
+  from the first dive), checking every frame that no walking breacher is drawn pitched longer than
+  a dive, its wait and its rise (one whose wall another's charge took gives its dive up and gets
+  back up), that every breacher that dies without its own charge plays its death, that every charge
+  that goes off was drawn at its dive's end as its blow came, not upright, and, killing the first
+  two breachers it sees getting up from a given-up dive (`BattleUnits.die` and the view's death:
+  two in every run), that each plays its death and throws its dust (the view's mark that it threw
+  it, and `Weapons.DUST` puffs over the body); then the bunch again at steps of 1/30, 1/90, 1/120,
+  1/144 and 1/240 s, with a 200 ms hitch every 50 frames of 1/60 s, and at uneven steps (16, 60,
+  16, 70, 16, 80 ms), and the breachers' crowd (forty one a tick on a wall three silos long with two
+  laser turrets and a grav trap, where some stand at a face with no blow to come) at 1/60 s, with
+  the hitch and at uneven steps, all with no strip, checking the charges, the pitched walkers and
+  the deaths at each, and in every run that no breacher dives again from its rise on the target it
+  gave a dive up on.
 - `scenarios/anim_defences.gd`: every type with a targets class (the guns and the traps) at
   level 1 and at its top level beside a level 1 Metal Silo, a Brawler (a Jet Trooper for an air
   defence: neither throws a shot that could be taken for the defence's) deployed by the silo, two
