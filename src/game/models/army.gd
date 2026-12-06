@@ -69,12 +69,9 @@ static var GOO_FLOW := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.NANITE_GRE
 	Surf.UNLIT | Surf.FLOW_U, true, true, 0.55)
 static var GOO_SWIRL := Surf.make(MaterialKit.Layer.GLASS, MaterialKit.NANITE_GREEN, 1.0,
 	Surf.UNLIT | Surf.FLOW_U | Surf.PULSE, false, true, 0.65)
-## A bubble is nearly white with a hint of the goo's green, so it shows against the goo: a
-## hologram rising through it and fading; too small for an outline.
-static var BUBBLE := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN.lerp(Color.WHITE, 0.85), 1.0,
-	Surf.HOLO | Surf.RISE, true, false)
-## RISE's sideways drift over a whole climb, in world units: RISE_DRIFT in effects.gdshaderinc.
-const RISE_DRIFT := Vector3(0.12, 0.0, 0.08)
+## A bubble welling up out of the open vat's goo and sinking back (BOB) where the camera sees it
+## from above: the goo's green deep and shaded, inked, so it reads against the bright goo.
+static var BUBBLE := Surf.make(MaterialKit.Layer.HULL, MaterialKit.NANITE_GREEN.darkened(0.45), 1.0, Surf.BOB, true)
 ## The meniscus is the goo's green half way to white, steady: too thin for an outline.
 static var MENISCUS := Surf.make(MaterialKit.Layer.GLOW, MaterialKit.NANITE_GREEN.lerp(Color.WHITE, 0.5), 1.0,
 	Surf.UNLIT, true, false)
@@ -226,6 +223,8 @@ const TELESCOPE_NOD_LOW := 10.0
 const HOLOGRAM_RATE := 1.2
 const HOLOGRAM_PHASE := 0.6
 const STIRRER_RATE := 2.4
+## The foundry's bubbles' radius on the big vat's open goo (the third a size smaller than the first).
+const BUBBLE_SIZE := 0.1
 const GANTRY_PERIOD := 4.0
 ## The drydock's welder bots' size, times their first model's, so a bot is about 0.6 across.
 const WELDER_SCALE := 1.9
@@ -1544,9 +1543,10 @@ static func _screen(m: LowPolyMesh, radius: float, degrees: float, y: float, wid
 
 ## Vats of glowing green nanite goo seen through glass bands, round a pump block, with pipes
 ## and their elbows running between them. A vat more at each level; gold rims at 4. The goo
-## laps round every vat under its bright meniscus, bubbles rise through it, the pipes and the
-## pump's screens flow, and a stirrer turns in the big vat's open top. That vat, 0.62 in radius
-## with its open top 0.5 in radius, is the main mass the others stand round.
+## laps round every vat under its bright meniscus, the pipes and the pump's screens flow, a stirrer
+## turns in the big vat's open top and deep green bubbles well up out of its goo and sink again.
+## That vat, 0.62 in radius with its open top 0.5 in radius, is the main mass the others stand
+## round.
 ##
 ## From 5 the vats stand taller at each level and the pump block rises to a tower: L5 chrome vats
 ## with cyan rims, a chrome pump tower and cyan pipes; L6 a sixth vat, a tall column on the right;
@@ -1604,7 +1604,7 @@ static func build_nanite_foundry(p: Parts, level: int) -> void:
 	var stirrer := p.moving(vats[0][0] + Vector3(0, stir, 0), Motion.spin(Vector3.UP, STIRRER_RATE))
 	stirrer.prism(0.1, 0.08, 0.14, 12, Vector3(0, -0.02, 0), ORANGE_ROUND)
 	for yaw: float in [0.0, 90.0]:
-		stirrer.box_chamfered(Vector3(0.76, 0.08, 0.07), 0.02, Vector3(0, -0.04, 0), ORANGE, Vector3(0, yaw, 0))
+		stirrer.box_chamfered(Vector3(0.56, 0.08, 0.07), 0.02, Vector3(0, -0.04, 0), ORANGE, Vector3(0, yaw, 0))
 	for i: int in mini(level + 1, vats.size()):
 		var spot: Vector3 = vats[i][0]
 		var radius: float = vats[i][1]
@@ -1629,14 +1629,14 @@ static func build_nanite_foundry(p: Parts, level: int) -> void:
 				10, false)
 	if level >= 7:
 		# The stirrer ring hovering over the big vat, turning against the stirrer: obsidian rimmed
-		# in violet, four crystal vanes pointing in.
+		# in violet, three crystal vanes pointing in.
 		var hover := p.moving(vats[0][0] + Vector3(0, stir + 0.42, 0), Motion.spin(Vector3.UP, -STIRRER_RATE * 0.5))
 		hover.ring(0.44, 0.56, 0.06, 24, Vector3.ZERO, HOVER)
 		hover.lathe(PackedVector2Array([Vector2(0.565, 0.01), Vector2(0.565, 0.05)]), 24, Vector3.ZERO, HOVER_RIM)
 		hover.lathe(PackedVector2Array([Vector2(0.54, 0.062), Vector2(0.46, 0.062)]), 24, Vector3.ZERO, HOVER_RIM)
-		for k: int in 4:
-			var degrees := 45.0 + 90.0 * k
-			hover.cone(0.04, 0.16, 8, Parts.around(0.45, degrees, 0.03), HOVER_CRYSTAL,
+		# Three vanes unevenly round it (Parts.SPIN_MARKS), so its turn shows.
+		for degrees: float in Parts.SPIN_MARKS:
+			hover.cone(0.05, 0.18, 8, Parts.around(0.45, degrees, 0.03), HOVER_CRYSTAL,
 				Parts.facing(Parts.around(-1.0, degrees, 0.0)))
 
 
@@ -1677,9 +1677,9 @@ static func _goo_pipe(m: LowPolyMesh, points: PackedVector3Array, surface: Surf,
 
 
 ## A vat standing on `foot`, the `index`th of the foundry's: an armoured lower shell, a band of
-## glowing goo lapping round behind glass framed by rims, a bright meniscus at its surface and
-## bubbles rising up it, and an upper shell with a chamfered lid and an orange cap. The first vat
-## is open at the top instead, over a swirl of goo for the stirrer to turn in. `glass` is the goo
+## glowing goo lapping round behind glass framed by rims, a bright meniscus at its surface, and an
+## upper shell with a chamfered lid and an orange cap. The first vat is open at the top instead,
+## over a swirl of goo for the stirrer to turn in, deep green bubbles welling up out of it. `glass` is the goo
 ## band's share of the height. The tier paints it: gold rims from the Gold tier; chrome shells and
 ## cyan rims at the Chrome tier; obsidian shells veined violet, violet rims and the goo brighter
 ## from the Obsidian tier; at Crown filigree rims and gold caps.
@@ -1711,25 +1711,6 @@ static func _vat(m: LowPolyMesh, foot: Vector3, radius: float, height: float, ti
 		foot + Vector3(0, band, 0), (GOO_BRIGHT if bright else GOO_FLOW).phased(0.54 + 0.01 * index))
 	m.lathe(PackedVector2Array([Vector2(radius - 0.008, lit - 0.045), Vector2(radius - 0.008, lit)]), 16,
 		foot + Vector3(0, band, 0), MENISCUS)
-	# Two bubbles a vat, half a climb apart, rising up the goo's face. RISE drifts a part
-	# RISE_DRIFT sideways in world space as it climbs, so in plan a bubble rides a straight chord of
-	# the vat: it is placed so that chord runs at right angles to the vat's radius at its middle
-	# (123.7 degrees round, on the side the camera sees), the middle standing just proud of the goo
-	# and both ends, its start and 0.9 of its climb (where its fade leaves it under 0.1 alpha), just
-	# inside the shell. So it shows on the goo's face through the band and stays inside the opaque
-	# shell above it. A vat too short to keep the climb under its lid's chamfer starts them lower,
-	# in the lower shell, or, under 0.78 tall, has none.
-	const BUBBLE_SIZE := 0.035
-	var start := minf(band + 0.03, height - 0.75)
-	if start >= 0.03:
-		var drift := RISE_DRIFT * 0.9
-		var across := Vector3(-drift.z, 0, drift.x).normalized()
-		var ends := radius - BUBBLE_SIZE - 0.005
-		var middle := across * sqrt(ends * ends - drift.length_squared() * 0.25)
-		# The second a size smaller: half a cycle apart, they would otherwise be one shape twice.
-		for k: int in 2:
-			m.orb(BUBBLE_SIZE * (1.0 - 0.15 * k), 8, 2, foot + middle - drift * 0.5 + Vector3(0, start, 0),
-				BUBBLE.phased(fposmod(0.37 * index + 0.5 * k, 1.0)))
 	var upper := band + lit
 	var top := height - upper
 	# The upper rim stands flush with the shell, so it never hides the meniscus under it.
@@ -1747,6 +1728,12 @@ static func _vat(m: LowPolyMesh, foot: Vector3, radius: float, height: float, ti
 			Vector2(radius - 0.12, top), Vector2(radius - 0.12, top - 0.05),
 		]), 16, foot + Vector3(0, upper, 0), upper_shell)
 		m.disc(radius - 0.12, 16, foot + Vector3(0, height - 0.05, 0), GOO_BRIGHT_SWIRL if bright else GOO_SWIRL)
+		# Bubbles on the goo between the stirrer's paddles and the rim, on its side to the camera and
+		# clear of the lip, as big as the room between them allows, each welling up out of the goo and sinking under it again (BOB lifts it
+		# 0.08 either way, so at its low it is under the surface), out of step.
+		for k: int in 3:
+			m.orb(BUBBLE_SIZE * (1.0 - 0.15 * k), 10, 4, foot + Parts.around(0.385, 15.0 + 45.0 * k, height - 0.075),
+				BUBBLE.phased(k / 3.0))
 		return
 	m.lathe(PackedVector2Array([
 		Vector2(radius, 0.05), Vector2(radius, top - 0.08), Vector2(radius - 0.08, top), Vector2(0, top),
