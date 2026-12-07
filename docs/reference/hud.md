@@ -121,7 +121,8 @@ way across (`InkBox.dots`, `corner_fade`); on a build card, its header block. A 
 (`docked`: the build panel and the army panel) has no border and no shadow, only a 6 px ink line
 along its top (`PANEL_LINE`), and the halftone. The whole box is one triangle array (`HudIcon.Pen`),
 so one draw call however much it draws, and it keeps the arrays it built for each rect it is drawn
-in (the eight it drew in last; a ninth drops the oldest), so a redraw (a press, a show) only hands them to the renderer again; the
+in (eight at most: a ninth rect drops the first of them it kept, whatever was drawn in since, as a
+drawing in a rect it keeps does not count as newer), so a redraw (a press, a show) only hands them to the renderer again; the
 halftone's dots are built once. A pressed button or card is 15 % lighter (`PRESSED_LIGHTEN`) and
 moves onto its shadow (`sink`, the shadow's offset), its text with it (the content margins shift); a
 card's content, which is not the button's text, sinks with it (`_card_body`, `_sink`, by the card's
