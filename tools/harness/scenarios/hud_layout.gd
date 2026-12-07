@@ -32,7 +32,8 @@ func run(main: MainScript) -> void:
 	await frames(2)
 	var inner := inset.grow(-Hud.MARGIN + 0.5)
 	var turret := hud.entry_button("laser_turret")
-	check(inner.encloses(hud.resource_panel("metal").get_global_rect()), "the top bar keeps inside the inset")
+	check(inner.encloses(hud.resource_panel("metal").get_global_rect())
+		and inner.encloses(hud.drones_panel().get_global_rect()), "the top bar keeps inside the inset")
 	check(inner.encloses(hud.build_button().get_global_rect()) and not hud.build_button().visible,
 		"the Build button keeps inside the inset, hidden under the open panel")
 	check(inner.encloses(hud.gear_button().get_global_rect()), "the settings gear keeps inside the inset")

@@ -2674,7 +2674,7 @@ func _build_top_bar() -> void:
 	for i: int in _catalog.resources.size():
 		var res := _catalog.resources[i]
 		_build_meter(bar, res, _resource_color(res), fmod(i * GLINT_STAGGER, 1.0))
-	_drone_ring = DroneRing.new()
+	_drone_ring = DroneRing.new(DroneRing.most_drones(_catalog))
 	bar.add_child(_drone_ring)
 
 

@@ -338,15 +338,22 @@ outlines cover their edges; the halftone's dots are six-sided fans with no feath
 a shade blends a colour per point across a convex polygon (`add_shade`, the strip's fade).
 `Pen.triangle_count()` says how many triangles have been added, for the harness (`icon_sheet`).
 
-**Drone meter.** `DroneRing`, 218×48, at the row's right end, shows how many of the base's drones
+**Drone meter.** `DroneRing`, at the row's right end, shows how many of the base's drones
 (`state.builders_total()`, kept with the capacities, **Refresh**) are free
 (`state.builders_free()`). It is a resource meter's twin, built from the same parts, so the theme
 styles it as it styles the meters: the slanted trough (`Hud.meter_trough`), the drone icon in the
 select cyan on its paper disc over the trough's left end (`Hud.meter_icon`), and "free / all"
-right-aligned 18 px in from the end in `MeterText`. In the trough, from 62 px in, a slanted slot per
-drone (-14 degrees, as the trough), 15 px wide at most and 4 apart, 22 tall, in a 2 px ink border
-(`InkBox.slab`): free slots in the select cyan, busy ones in the panel's colour; with more drones than
-fit before the text, the slots narrow. Like a resource meter it costs five draws: the trough, the
+right-aligned 18 px in from the end in `MeterText`. The trough is divided: the slots fill its left
+part and the count has its right part to itself, so no slot is ever drawn under a digit. From 62 px
+in, a slanted slot per drone (-14 degrees, as the trough), 15 px wide and 4 apart, 22 tall, in a 2 px
+ink border (`InkBox.slab`): free slots in the select cyan, busy ones in the panel's colour; at a low
+count they keep their size and stay left. The count's room is as wide as the widest count up to the
+most drones the data allows, measured in `MeterText` when the theme reaches the meter (52 px for five:
+"5 / 5" is as wide as any), 12 px (`COUNT_GAP`, the outline reaching 5 into it) clear of the last
+slot's slanted edge at the most drones (`DroneRing.most_drones`: each type's most builders at any
+level times the most of it at any Command Center level; five Drone Bays, so five), and the meter is
+as wide as that needs: 238×48 for five. A count wider than its room would grow left, over the slots,
+where the harness's check sees it. Like a resource meter it costs five draws: the
 slots, the text and its outline, and the icon; the slots are one triangle array (**One draw call
 each**), redrawn only when `refresh` changes a count (`set_counts`), never per frame. The "All drones
 are busy" toast and the cards' "No free drone" also name the drones.
