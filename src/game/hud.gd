@@ -627,6 +627,10 @@ class StripFade:
 			_right = right
 			queue_redraw()
 
+	## Whether the fade shows at the left edge (`left`) or at the right.
+	func shows(left: bool) -> bool:
+		return _left if left else _right
+
 	func _draw() -> void:
 		var pen := HudIcon.Pen.new()
 		if _left:

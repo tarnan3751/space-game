@@ -37,8 +37,9 @@ const KEPT := 8
 @export var fill: Color = Color.WHITE
 ## The lighter band over the left share; transparent for none.
 @export var band: Color = Color.TRANSPARENT
-## The ink border's width, in pixels.
+## The border's width, in pixels, and its colour: ink, but for a selected card's cyan.
 @export var border: float = 4.0
+@export var border_color: Color = Hud.INK
 ## The hard shadow's offset; zero for none.
 @export var shadow: Vector2 = Vector2.ZERO
 ## Degrees: negative leans the box right at the top, as italics do.
@@ -105,7 +106,7 @@ func paint(pen: HudIcon.Pen, rect: Rect2) -> void:
 	if halftone:
 		dots(pen, place, local.grow(-border), DOT_PERIOD, DOT_RADIUS, Color(Hud.INK, DOT_STRENGTH), local)
 	if border > 0.0:
-		pen.add_stroke(place * corners(local.grow(-border / 2.0)), border, Hud.INK, true)
+		pen.add_stroke(place * corners(local.grow(-border / 2.0)), border, border_color, true)
 
 
 ## A docked panel: its fill, the ink line along its top and the halftone.
