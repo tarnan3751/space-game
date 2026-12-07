@@ -467,7 +467,9 @@ any of them can be reversed as a data or model change.
   defeat, a refusal's edge). Cards share one anatomy: the picture on a plinth of the category's
   colour, chips for counts and levels, cost rows with the resource's coin, a locked card desaturated
   with a lock chip and never a 55 % fade. The meters are pills with the icon on a coin, on one strip,
-  with a gold full state; the glint stays but rarer and fainter (the owner likes motion). The ability
+  with a gold full state; the glint stays but rarer and fainter (the owner likes motion). (The
+  build cards' anatomy, the meters' shape and the strip are superseded by the Ink and Action style,
+  below; the floors, the outline rule and the colour roles stand.) The ability
   icons are emblems with mass on coins, not rendered stills of the effects (a frozen translucent
   ring reads worse than an emblem). The sector map's thumbnails are stylised scan plates (one
   polygon for the compound, a diamond, discs and squares, a ribbon and a chip); a rendered outpost
@@ -484,6 +486,27 @@ any of them can be reversed as a data or model change.
   foundation the other two build on, so it landed as the default and the roll-out went on it; B and
   C stay behind `Hud.Look` until the owner picks, when the follow-up is their deletion or a cream
   pass over the rolled-out surfaces. On 2026-10-29 the owner chose A; B and C were deleted.
+  Superseded on 2026-12-07 by the Ink and Action style, below.
+- **The HUD's style: Ink and Action** (the owner, 2026-12-07; `docs/reference/hud.md`, **Theme**):
+  after auditing the HUD ("still looks pretty basic and low quality") the owner was shown four style
+  directions as mock-ups at the HUD's own 1280×720 and chose B, Ink and Action, superseding skin A:
+  the shapes of a comic page, square boxes slanted like italics (-8 degrees on the buttons, -10 on
+  the tabs and close buttons, -14 on the meters) with 4 to 5 px ink borders and hard black offset
+  shadows (5 to 10 px, no blur), a lighter cel band over the left 30 % of a bright fill, ink
+  halftone dots in a panel's corner and on a card's header block, 12-point yellow starbursts for
+  counts, paper-white cards and secondary buttons on an opaque dark indigo panel, one alert-red close
+  button with a paper cross on every panel. The palette is the style's (ink `0D0A1A`, panel
+  `2B2080`, paper `FFFDF3`, yellow `FFE135`, select cyan `3EDCFF`, raid orange `FF4A2E`, alert red
+  `FF3B5C`); the colour roles are unchanged (yellow commits a spend, orange starts a raid, cyan
+  selects). Each meter stands on its own slanted trough with the resource's icon in full colour on a
+  paper disc; resource icons never sit on a dark coin. The build panel spans the full width and owns
+  the bottom edge, so Build and Expedition hide while it is open; its strip has no scroll bar and
+  fades at an edge beyond which more cards lie; its cards are paper with the category's header
+  block, the name on an ink strip, the count in a burst, a shortfall as "Need N more" on a red strip,
+  a locked card grey under a yellow "CC N" strip. Every shape is drawn by `InkBox` as one draw call,
+  so the style costs no draws (the HUD's own fell, a fresh base's tabs from 79 to 97 draws down to
+  64 to 79). The info panel, the army, research and making panels, the settings' controls, the sector
+  map and the attack HUD take the style's theme but are restyled in later lanes.
 - **The music** (the owner, 2026-10-29; `docs/reference/audio.md`, **Music**): from CC0 candidates
   the owner picked "Gravity Turn" by vitalezzz, its calm version for the base and its action version
   for battle, written by the composer to crossfade from the calm into the start of the action. Both

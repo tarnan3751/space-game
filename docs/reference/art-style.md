@@ -1991,20 +1991,21 @@ unmeasured. Nothing runs per frame beyond the shaders.
 
 ## HUD
 
-The HUD follows the same comic look in 2D (`hud.md`, **Theme**): two display fonts, Bangers
-for its loudest labels and Lilita One for the rest; a UI palette of the same ink (`1B1A2E`), deep
-violet panels and cards, a near-white text, the energy cyan for the selected and the safe, a
-build gold for a spend and the army's orange for a raid; every shape a flat fill with a 3 px ink
-border, round corners and a flat ink shadow offset down and right, the panels with a cel edge (a
-light line inside the ink, a lighter band across a bottom panel's top); white text over a bright
-fill or the world outlined in ink, ink text on the bright fills. Its
+The HUD follows the same comic look in 2D, in the shapes of a comic page (`hud.md`, **Theme**:
+style B, Ink and Action): two display fonts, Bangers for its loudest labels and Lilita One for the
+rest; a UI palette of its own deep ink (`0D0A1A`), an opaque indigo panel, paper-white cards and
+secondary buttons, a select cyan for the selected and the safe, yellow for a spend and raid orange
+for a raid; every shape a square box with an ink border and a hard ink shadow offset down and
+right, slanted like italics, a bright fill's lighter cel band, ink halftone dots in a panel's
+corner and on a card's header block, starbursts for counts (`InkBox`); paper or yellow text over a
+bright fill or the world outlined in ink, ink text on the bright fills and on paper. Its
 icons (the resource meters' ingot, shards and orb, seen from an angle, and the drone meter's
 construction drone, seen from the front)
 are vector shapes drawn in code, flat fills with a lighter facet and an ink outline, with no
-asset file, the meters' on coins. The meters' stripes drift, a soft glint crosses each fill in
-turn every 8 s and a change flashes it, all from `anim_time` (`meter.gdshader`, `hud.md`, **Top
-bar**). The build cards carry their category's accent from **Colour** as a stripe and as the
-plinth their picture stands on.
+asset file, the meters' in full colour on paper discs. The meters' stripes drift, a soft glint
+crosses each fill in turn every 8 s and a change flashes it, all from `anim_time`
+(`meter.gdshader`, `hud.md`, **Top bar**). The build cards carry their category's accent from
+**Colour** as the header block their picture stands on.
 
 ## Cost
 

@@ -533,16 +533,16 @@ closest zoom (camera size 10) and screenshots them, then again 0.3 and 1.0 secon
 PULSE, the flickers and the orbits show.
 
 `scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**, **Marks**,
-**Coins**): over the game, a page per background, the panel's, the card's and the accent's (a
-selected card), each with every `HudIcon` kind in two columns, a row per kind with its name in
-`InfoTitle`, the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and
-the hull-dark of a star not won); then a block of the three ability emblems and the three unit
-glyphs on their coins at 128 px on the card's colour. In both modes it paints every kind into a
-`HudIcon.Pen` of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind
-but the fallback draws the fallback's gem, and that a coin adds to it. Rendered, it shoots the
-pages (`sheet-panel`, `sheet-card`, `sheet-accent`) and the block (`emblems-2x`), and checks that
-a row of 17 coined icons costs at most a draw call each (the draw calls with the row shown and
-hidden).
+**Coins**): over the game, a page per background, the panel's, the card's, the accent's (a
+selected card) and the paper's (a build card, where the resource icons stand bare), each with every
+`HudIcon` kind in two columns, a row per kind with its name in `InfoTitle` (in ink on the accent and
+the paper), the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and the
+hull-dark of a star not won); then a block of the three ability emblems and the three unit glyphs on
+their coins at 128 px on the card's colour. In both modes it paints every kind into a `HudIcon.Pen`
+of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but the fallback
+draws the fallback's gem, and that a coin adds to it. Rendered, it shoots the pages (`sheet-panel`,
+`sheet-card`, `sheet-accent`, `sheet-paper`) and the block (`emblems-2x`), and checks that a row of
+20 coined icons costs at most a draw call each (the draw calls with the row shown and hidden).
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete
@@ -660,10 +660,11 @@ field.
 `scenarios/hud_menu.gd` checks the HUD on a fresh base. The top bar: antimatter hidden, each
 meter's fill as wide as its track times amount over capacity (to a pixel) and the drone meter's
 free and total drones. The build panel: closed at start with Build showing, and a tap where it
-opens reaching the world; Build opens it on the first tab; a tap on each tab shows exactly that
-category's cards; a locked card is disabled with its "Needs Command Center N"; taps on the panel's
-empty top row, on a meter, on the drone meter and on the close button reach nothing behind them,
-and the close button closes the panel. A card: Metal Extractor reads "0 / 2"; a finger on it shows
+opens reaching the world; Build opens it on the first tab, and Build and Expedition hide under it;
+a tap on each tab shows exactly that category's cards; a locked card is disabled with its "Needs
+Command Center N"; taps on the panel's empty top row, on a meter, on the drone meter and on the close
+button reach nothing behind them, and the close button closes the panel, Build and Expedition
+coming back. A card: Metal Extractor reads "0 / 2"; a finger on it shows
 it pressed, and lifting it closes the panel and begins placing, with the place bar in place of
 Build, which comes back on cancelling. A purchase (Crystal Harvester, through the menu, confirmed)
 lowers the metal fill and busies the drone meter's one drone, both checked as at the start. Last, Build
@@ -681,7 +682,7 @@ build's Template base with the build panel closed (`top`, the meters at their ca
 to show its full state exactly when it is at its cap); the build panel on the Army tab with its
 pictures made (`build-army`); the Cadet Academy's training page with two Rangers queued
 (`training`); then, on a fresh base (Reset base, as every card on the template is maxed and
-disabled), the Hangar's card held down by a real touch (`pressed`: its content sunk 4 px, checked
+disabled), the Hangar's card held down by a real touch (`pressed`: its content sunk 7 px onto its shadow, checked
 in a rendered run, as a headless one never draws the press) and the Resources tab with its locked
 cards (`locked`, checked disabled with their "Needs Command Center" state). Five shots; headless
 it checks the wiring and the full states.
@@ -690,7 +691,8 @@ it checks the wiring and the full states.
 resource meters and then the drone meter, and nothing else. Under a notch-like safe-area
 inset (48 at the sides, 44 at the top, 34 at the bottom) with the build panel open on the
 defence tab, the top bar, the Build button, the tabs and the first card keep inside the inset
-less `Hud.MARGIN`, while the panel reaches the screen's sides and bottom edge; it screenshots
+less `Hud.MARGIN` (Build hidden under the open panel), while the panel reaches the screen's sides
+and bottom edge; it screenshots
 that. Back on the whole screen, a real one-finger drag across the card strip scrolls it and
 presses nothing. Last, it presses Build, resizes the window to 1280x900 two frames into the
 opening slide, and checks that the panel ends open on the new bottom edge, and screenshots it.
