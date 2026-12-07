@@ -501,7 +501,10 @@ any of them can be reversed as a data or model change.
   `2B2080`, paper `FFFDF3`, yellow `FFE135`, select cyan `3EDCFF`, raid orange `FF4A2E`, alert red
   `FF3B5C`); the colour roles are unchanged (yellow commits a spend, orange starts a raid, cyan
   selects). Each meter stands on its own slanted trough with the resource's icon in full colour on a
-  paper disc; resource icons never sit on a dark coin. The build panel spans the full width and owns
+  paper disc; resource icons never sit on a dark coin. (Later the same day the owner, shown three
+  replacement icon sets, chose set A, "Sticker": every icon a full-colour sticker with a paper
+  keyline, an ink edge and a hard shadow, standing alone with no disc or coin, the cards' pictures
+  edged the same and shown without their ground slab; `hud.md`, **Icons**, **Pictures**.) The build panel spans the full width and owns
   the bottom edge, so Build and Expedition hide while it is open; its strip has no scroll bar and
   fades at an edge beyond which more cards lie; its cards are paper with the category's header
   block, the name on an ink strip, the count in a burst, a shortfall as "Need N more" on a red strip,

@@ -3,7 +3,7 @@
 `src/game/hud.gd`: the on-screen UI, a `CanvasLayer` built in code. It reads `BaseState` for
 display and reports presses as signals; it never changes game state. `main.gd` wires the
 signals to `PlacementController` (`input-camera.md`). Two controls of its own draw in code:
-`HudIcon` (`hud_icon.gd`), the vector icons and the unit glyphs, and `DroneRing`
+`HudIcon` (`hud_icon.gd`), the vector icons, and `DroneRing`
 (`drone_ring.gd`), the drones.
 `InkBox` (`ink_box.gd`), a `StyleBox`, is the shape every button, panel, trough and chip takes
 from the theme (**Shapes**). `ModelPreview` (`model_preview.gd`), a node under it, renders the cards'
@@ -85,11 +85,11 @@ space every other text, the building view's timer label included, wider.
 | --- | --- | --- |
 | Ink `INK` | `0D0A1A` | every outline and every hard shadow, at full strength (`SHADOW` is the same), text outlines, text on paper and on the bright fills, the information toast's mark |
 | Panel `PANEL` | `2B2080`, opaque | the build panel, the army panel, the info panel, the place bar, the settings; busy drone slots |
-| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Move), the gear, a meter's icon disc, the close buttons' cross, the info panel's level and "MAX LEVEL" chips |
+| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Move), the gear, the close buttons' cross, the info panel's level and "MAX LEVEL" chips |
 | Trough `TROUGH` | `1A124F` | the meters' troughs, the info panel's stats' bars, a refused upgrade button |
 | Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
 | Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
-| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, Scan, Keep fighting, free drones, the unit glyphs' visors |
+| Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, Scan, Keep fighting, free drones |
 | Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button |
 | Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark; in battle End and End battle, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
@@ -98,9 +98,9 @@ space every other text, the building view's timer label included, wider.
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
 | Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | `CARD` no surface's since the sector map's restyle (the icon sheet's card page); `CARD_DISABLED` the debug row's chips |
-| Resource colours | `rules.json`, `Catalog.resource_color` | the meters' fills and icons, the cost rows' icons |
+| Resource colours | `rules.json`, `Catalog.resource_color`: metal `7FB2EE`, crystal `D05CFF`, antimatter `6B5BFF`, the set's own (**Icons**) | the meters' fills (the icons have their own colours) |
 | Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
-| Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's colour (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill and figure, the training queue's head fill, a training card's housing figure, the unit glyphs |
+| Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's colour (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill, the training queue's head fill |
 | Nanite green | `MaterialKit.NANITE_GREEN` | the abilities' cards' header blocks and tiles (`ABILITIES`), the making queue's head fill |
 
 **Colour roles.** Gold commits a spend (Build, Place, Upgrade, Attack), raid orange starts a raid
@@ -205,9 +205,9 @@ Portrait fits none of the bottom panels, the top bar or the sector map.
 stands on its own, 18 px from the next (`METER_GAP`), with no strip behind them; the drone meter ends
 the row. A meter's trough (`MeterTrough`: the trough's colour, a 4 px ink border, a 5 px hard shadow,
 slanted -14 degrees; `Hud.meter_trough`) runs from 22 px in (`METER_TROUGH_LEFT`) to the meter's right
-end, 5 px in from its top and bottom (`METER_TROUGH_INSET`), under the resource's icon in full colour
-on a paper disc 48 across at the meter's left (`Hud.meter_icon`; **Icons**), so the disc covers the
-trough's left end. Inside the trough's border a fill grows from the left to `amount / capacity` of
+end, 5 px in from its top and bottom (`METER_TROUGH_INSET`), under the resource's icon, a sticker
+standing alone at the meter's left (`Hud.meter_icon`, `METER_ICON`; **Icons**), over the trough's
+left end. Inside the trough's border a fill grows from the left to `amount / capacity` of
 the track (full at the cap), resized only on `refresh`: the meters' stripes (`Hud.Fill`, **Army
 panel**, "Progress fills"), a `TextureRect` tiling an 18×18 mask (a 45-degree band 9 wide, built
 once, `_make_stripe`) through `meter.gdshader`, which mixes the resource's colour and a lighter tint
@@ -217,12 +217,12 @@ second border is drawn over it. The amount, `"750 / 1,000"` (`Format.short`: in 
 million, then `"1.2M"`, `"4M"`, `"12.5M"` and from a thousand million `"1.2B"`, one decimal cut and
 its `.0` dropped; the cards and the info panel keep full numbers where they fit), set only when the amount or the
 capacity changed, sits right-aligned 18 px in from the meter's end (`METER_TEXT_RIGHT`), clear of the
-disc, in Bangers 26, paper with a 5 px ink outline. **Full:** when the amount reaches the cap, a 2 px
+icon, in Bangers 26, paper with a 5 px ink outline. **Full:** when the amount reaches the cap, a 2 px
 yellow line runs inside the trough's border (the shader's `full`) and the digits turn yellow, set
 only when that changes (`_set_full`). With the dev cheats on (`Hud.cheats`, set by `main.gd`) every
 meter shows, full, reading `∞` (Bangers has no `∞`; the meters' fallback, the engine's font, draws
 it, **Theme**), with no full state. A meter costs five draws: the trough, the stripes, the amount
-and its outline, and the icon on its disc.
+and its outline, and the icon.
 
 **The meters move.** The stripes are drawn through `meter.gdshader`, one `ShaderMaterial` per
 meter (its tint, its phase, the track's size, the fill's width, the full state), all on the one
@@ -241,91 +241,76 @@ still rises a whole unit at a time, its whole fill flashes once, brightening 45 
 and fading back over 0.25 s (`flash_time`, set to `Motion.clock()`). The per-tick trickle, a
 stalled tick's included, never flashes; a longer gap's catch-up does. The first refresh only records the
 amounts, and under the cheats, whose meters read `∞`, nothing flashes. The glint and the flash
-are in the stripes, so the shader's cut keeps them off the border, the shadow and the disc. The
+are in the stripes, so the shader's cut keeps them off the border, the shadow and the icon. The
 drift's and the glint's periods both divide the clock's hour. The shader adds no draw call
 (`art-style.md`, **Cost**).
 
-**Icons.** `HudIcon` draws its silhouette in `_draw`, vector, from no asset file, and only when it
-is built or resized. Each part is a flat fill in the icon's colour with a lighter highlight facet
-and a 2.5 px ink outline, over a 2 px ink offset shadow under the whole icon, laid out in a
-40-unit box scaled to its rect: **metal** an ingot (a trapezoid bar with a lighter top face and a
-darker end), always in steel `7FA6CC` (`HudIcon.STEEL`) whatever the icon's colour, deeper than
-the metal's text colour so it does not match the crystal in value; **crystal** a pair of shards (a
-tall kite and a smaller one leaning on it, each with a lighter left face); **antimatter** an orb
-with an orbit ring tilted across it, a lighter band over the orb's upper half and a white
-highlight, so it is no dark blob when small; **drones** the
-construction drone (`art-style.md`, **Construction drone**) from the front and a little above:
-a domed hull in the icon's colour with a light rim inside its ink round the dome, a slightly
-darker belly, a highlight lobe at its top left and an ink visor band round its middle holding a
-white eye; a rotor arm from each upper flank, over the hull, out to a light rotor disc seen at an
-angle; and the tool's nozzle under the belly, a light lens at its end; few, big
-shapes, so it reads on its 48 px disc. Any other
-resource gets a plain cut gem. The resource icons are in full colour everywhere and never on a dark
-coin: on a meter's paper disc (`disc`, below) and bare at 24 px in a build card's cost row, told apart
-there by shape (the bar, the two shards, the ringed orb) as much as colour. **army**, on the coin of the training header's housing meter (**Army
-panel**), is a figure: a head over a pair of rounded shoulders, each with a lighter facet.
-`HudIcon.paint(pen, kind, rect, color, wing, coin)` adds one to a `HudIcon.Pen`.
+**Icons.** `HudIcon` draws its icon in `_draw`, vector, from no asset file, and only when it is
+built or resized: set A, "Sticker", the owner's pick of 2026-12-07 from three rendered sets (the
+board and the specification, `gen_icons.py`'s table and `svg/A-<name>.svg`, are kept outside git
+under `tools/harness/out/ui-icons/`). Each icon is a chunky object in full colour, laid out on a
+64-unit box (`ICON_BOX`) fitted to the rect it is painted into: each part a flat fill in one of the
+icon's three colours (its body's, its light's and its dark's), or ink, paper or an accent of its own,
+with its cel shading over it and a 3-unit ink outline with round joins (a mark inside a part, not on
+its silhouette, 0.7 of that); a stroked part over a stroke of ink as much wider. Under the whole icon
+its silhouette three times: in ink grown 1.6 units past a 2.6-unit paper keyline, in paper, and the
+ink shape again offset (3, 3.6) as the HUD's hard shadow, so the icon reads cut out like a sticker on
+the panel, on paper and over the world. **Two drawings**: above 32 px (`SMALL_SIZE`, the rect's
+shorter side) the large one; at 32 and under the small one, with no keyline and no shadow, a
+4.6-unit outline, its fine details dropped and its strokes 1.25 times as wide. The size the icon is
+drawn at picks the drawing, not the caller. Curves are sampled to stray at most 0.04 units (under a
+tenth of a pixel at 128 px); a part's outline is drawn as the part grown half its width in ink under
+the part shrunk half its width (`Geometry2D.offset_polygon`, round joins), its shading cut to it, the
+same pixels as an outline stroked over them. The sticker's edge and shadow reach past the rect by up
+to about a tenth of its side (`HudIcon.extent_of`, `drawn_rect()`).
 
-**Discs.** A meter's icon stands on a flat paper disc (`HudIcon.disc`, `paint_on_disc`): the disc
-filling the rect in a 4 px ink ring (`DISC_RING`) over a 3 px hard ink shadow (`DISC_SHADOW`), the
-icon in full colour inset on it to 72 % of the rect (`DISC_INSET`, 35 px on the 48 px disc), all one
-triangle array.
+An icon has its own colours: a caller passes none. **A role's one colour** (`tint`, `paint`'s
+`tint`; transparent, the default, for none) prints the whole mark in one colour, its ink and paper
+marks in ink against a light tint and in paper against a dark one: the cross in paper on every red
+close button and queue cancel (`Hud.add_cross`), the gear in ink on its paper button, the Mute
+button's speaker in ink on paper and its muted speaker in paper on the alert red, the padlock in
+paper (with an ink shackle and keyhole) on a card's yellow lock strip, and a star not won in the
+trough's violet (the battle's status) or the result's dim violet (`BattleHud.UNWON`). **Greyed**, an
+icon takes the locked cards' shader (`locked.gdshader`, as its control's material): a locked army
+card's ability emblem, a spent deploy card's, the icon sheet's greyed column. Nothing in the HUD
+stands on a coin or a disc.
 
-**Marks.** Small glyphs for the surfaces that need them, drawn the same way: **lock** a padlock, a
-thick ink shackle over a chunky body in its colour with a lighter left face and an ink keyhole (in
-paper on a yellow lock strip, so it reads as a padlock there); **clock** a
-disc with a lighter band across its top, four ink ticks, a long ink hand up, a short one to the
-right and an ink hub; **chevron** a right-pointing chevron, two thick arms meeting 12 units ahead
-of their notch, the upper arm lighter; **star** a five-point star with a lighter facet down one
-side of each point, filled in its colour (gold for a star won, `MaterialKit.HULL_DARK` for one not
-yet); **skull** a comic skull, a round cranium over a narrower jaw with ink eye sockets, nose and
-teeth, for difficulty marks; **cross** an "x", two thick bars crossed at the centre, the upper left
-arm lighter, at the end of a queue entry and, in paper, on every close button (`Hud.add_cross`);
-**gear** a cog with a lighter band and an ink-ringed hole, in ink on the gear's paper; **speaker** a
-speaker's box and cone, the box's face lighter, with two sound waves beside it as ink bands, and
-**muted** the same speaker with an "x" where the waves were, the settings' Mute button's marks
-(**Settings**); the info panel's stat marks (**Info panel**): **hull** a shield with a flat top
-curving to a point, its left half lighter; **damage** a comic blast, sixteen uneven points round a
-lighter core; **range** a radar dish from above, a lighter rim round a disc with an inner ring and a
-dot; **targets** a reticle, a ring between four bars; **hidden** a shut eye, a lid's curve with three
-lashes, slashed through, all in ink bands; **alert** a
-disc in its colour with a lighter band across its top and a white "!" (a bar over a dot), the
-refusal's toast mark in alert red; **info** the same disc with a paper "i", the information toast's
-mark in ink (cyan stays for the selected and the safe); **starburst** a 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`),
-turned 10 degrees, flat in its colour in a 2.5 px ink outline over a 3 px hard shadow, both in pixels
-whatever its size (the Expedition button's count, a build card's count); **scan** a scanner's screen,
-the info mark's disc in its colour with a paper sweep (a wedge from straight up to the upper right),
-a paper ring inside the rim, the hub and a blip, in ink on the sector map's Scan.
+The kinds, by the set's names where the HUD's differ: **metal** an ingot, a light top face over a
+steel-blue front with a dark slot and a dark end; **crystal** three violet shards, the middle one
+tallest, each with a light and a dark face; **antimatter** a blue orb with a dark crescent and a paper
+glint, two pink orbit rings crossed round it and two yellow motes; **drones** (the set's "drone") the
+construction drone, a cyan pod with a paper eye, its rotor arm and two paper rotor discs, two legs;
+**army** (the set's "housing") a figure in orange, a head with a cyan visor over its shoulders;
+**clock** a paper face with a shaded half and an ink hand; **lock** a yellow padlock, a paper shackle,
+an ink keyhole; **star** a yellow five-point star, a light facet and two dark; **skull** a paper skull
+with ink eyes, nose and teeth; **gear** a paper cog round an ink hole; **cross** (the set's "close") a
+red "x"; **chevron** a yellow chevron, its upper arm light; **alert** a red disc with a paper "!";
+**info** an indigo disc with a paper "i"; **hull** a green shield, its right half dark, a paper "+";
+**damage** a red eight-point blast round a yellow core; **range** two cyan arcs from a yellow dot;
+**rate** (new: the info panel's "Fires every") a paper stopwatch with a yellow crown and a red bolt;
+**targets** a paper reticle round a red dot; **hidden** a paper eye with a violet iris, slashed in red;
+**speaker** a paper speaker with two sound waves, **muted** the speaker with a red "x"; **scan** a
+navy screen with a cyan sweep, a cyan ring and a yellow blip. The unit classes by their crew
+(`catalog.unit_crew`), kept on the icon sheet (`icon_sheet`; the army panel's cards and queue show the
+unit's own picture, **Pictures**): **human** an orange helmet with a cyan visor, **piloted** an orange
+tank, a cyan window on its turret, three paper wheels, **autonomous** an orange robot head, cyan eyes on
+an ink visor, an antenna. An ability's emblem by its effect (`catalog.ability_effect`, set by
+`Hud.show_ability_glyph`), on the making and research cards, the making queue's entries and the
+battle's deploy tray and result: **swarm** a green hexagon nanite with a paper "+" and two small dark
+ones, **emp** a blue ring broken by a yellow bolt, **strike** a red target struck by a yellow arrow.
+Any other kind draws a cyan gem. **starburst** is a count's badge, not an icon of the set: a
+12-point burst, its inner radius 74 % of its outer (`BURST_INNER`), turned 10 degrees, flat yellow in a
+2.5 px ink outline over a 3 px hard shadow, both in pixels whatever its size (the Expedition button's
+count, a build card's count). `HudIcon.paint(pen, kind, rect, tint)` adds one to a `HudIcon.Pen`;
+`show_icon(kind)` swaps a control's icon in place, redrawing only when it changed.
 
-**Coins.** Any icon can wear a coin, the badge the icon families share (`HudIcon.coin`, or
-`paint`'s `coin`; transparent, the default, for none): a disc filling the rect (18.5 units of the
-box's 20) in the coin's colour held to at most 55 % HSV value (`COIN_VALUE`), a lighter band
-across its upper 40 % (the cel band, the fill lightened 15 %), a 3 px ink ring and the icon's
-2 px ink offset shadow, with the silhouette inset on it to 70 % of the rect (`COIN_INSET`).
-The coin is part of the icon's one triangle array. A coin keeps its own backing on any fill, so a
-selected card's cyan does not swallow the emblem on it. The unit glyphs wear the army orange's
-coin, the abilities their effect's.
-
-**Unit glyphs.** A unit by its crew (`catalog.unit_crew`), drawn the same way in the army accent on
-an army coin, kept on the icon sheet (`icon_sheet`); the army panel's cards and queue show the
-unit's own picture instead (**Pictures**): **human** a space helmet from the front, a dome over two cheek guards
-with a cyan visor across it; **piloted** a cyan cockpit canopy on a hull over a track with three
-wheels; **autonomous** a block head with an ink sensor slit and a cyan eye, an antenna with a cyan
-bulb on top, over a darker shoulder bar. An air unit (`unit_class` `air`, `HudIcon.winged`) adds a
-wing mark at the box's lower right, a swept white wing with its ink outline. `show_icon(kind,
-winged)` swaps a glyph in place, redrawing only when either changed.
-
-**Ability glyphs.** An ability has no model, so the making and research cards, the making queue's
-entries and the battle's deploy tray and result show its emblem by its effect
-(`catalog.ability_effect`), in its effect's colour on a coin of that colour (`Hud.ABILITY_COLORS`,
-set by `Hud.show_ability_glyph`), each drawn with mass rather than lines: **swarm** three fat nanites of
-three sizes overlapping, each with a darker lower band and a white highlight, the largest in front
-with a white "+" on it, in nanite green; **emp** three thick concentric arcs opening upward, each
-with a lighter inner edge, and a slim white zigzag bolt down through them, its jog below the
-innermost arc so all three show either side of it, in hazard yellow (the EMP's colour everywhere: the EMP
-tower's pulse, the burst's rings, the stun's crackle); **strike** a thick white crosshair
-(a ring in four arcs between four bars) round a dot of defence red, broken by a hazard-yellow bolt
-falling into it from the upper right, its corner kept inside a coin's ring.
+On a meter the resource's icon stands alone at the meter's left, 52 px (`METER_ICON`), 3 px left of
+it (`METER_ICON_LEFT`), over the trough's left end, a little larger than the 48 px room it keeps clear
+(`METER_DISC`): its edge and shadow end before the amount's digits and before the drone meter's first
+slot (`hud_layout`, `drone_meter`). The resource icons are bare at 24 px in a build card's cost row,
+told apart there by shape (the ingot, the shards, the ringed orb) as much as colour. **army**, on the
+training header's housing meter (**Army panel**), stands alone at 40 px (`HOUSING_ICON`) over the
+trough's end.
 
 **One draw call each.** The renderer draws every `draw_colored_polygon` and `draw_polyline` on
 its own, so an icon drawn with them would cost a draw call per part. `HudIcon.Pen` builds a whole
@@ -336,13 +321,31 @@ corners (capped at three times their width), and in place of the renderer's anti
 feather that fades to nothing along every stroke and shadow. Fills are left hard, since their
 outlines cover their edges; the halftone's dots are six-sided fans with no feather (`add_dot`), and
 a shade blends a colour per point across a convex polygon (`add_shade`, the strip's fade).
-`Pen.triangle_count()` says how many triangles have been added, for the harness (`icon_sheet`).
+An icon of the set adds its parts as filled regions only (`HudIcon._fill`): every outline, stroke
+and silhouette is a polygon from Geometry2D's offsets (round joins), a region with a hole cut in two
+across it, each filled shrunk half a pixel and feathered a pixel out, so every edge is antialiased.
+**Each icon is tessellated once.** `HudIcon.paint` keeps every kind it has drawn at each side in each
+tint (`_drawings`, keyed "kind:side:tint"): its triangles three points at a time, no indices, for a
+square at the origin, and their colours. The side is the rect's shorter side rounded to a whole
+pixel; a rect that is not square takes that square centred in it, and a rect at a fraction of a pixel
+puts the square there, fraction and all. Painting a kept icon only copies its arrays into the pen,
+moved to the square's corner (`Pen.add_triangles`: one native transform and two appends; the kept
+arrays are copied, never handed out or changed), and a pen holding one draws unindexed, what was
+added before it moved over in order (`_flush`). The kept drawings are bounded by bytes
+(`DRAWINGS_BYTES`, 4 MB: a point eight bytes, a colour sixteen), the oldest dropped first past it; a
+walk through the base's panels keeps about twenty, under a megabyte. On the Mac a kept icon paints in
+about 0.003 ms at 24 px and 0.006 at 48; tessellating one, the first time, 0.2 ms at 24 px on average
+(0.44 at most) and 0.65 at 48 (2 at most, the ringed orb), its sampled curves thinned to 0.12 px for
+its size first (`_thin`). An icon is a few hundred to a few thousand triangles. A control's icon is
+painted again only when it is built or resized, and a card's drawing when it is laid out again or its
+state changes. `Pen.triangle_count()` says how many triangles have been added, for the harness (`icon_sheet`).
 
 **Drone meter.** `DroneRing`, at the row's right end, shows how many of the base's drones
 (`state.builders_total()`, kept with the capacities, **Refresh**) are free
 (`state.builders_free()`). It is a resource meter's twin, built from the same parts, so the theme
-styles it as it styles the meters: the slanted trough (`Hud.meter_trough`), the drone icon in the
-select cyan on its paper disc over the trough's left end (`Hud.meter_icon`), and "free / all"
+styles it as it styles the meters: the slanted trough (`Hud.meter_trough`), the drone icon standing
+over the trough's left end (`Hud.meter_icon`), its edge and shadow ending before the first slot, and
+"free / all"
 right-aligned 18 px in from the end in `MeterText`. The trough is divided: the slots fill its left
 part and the count has its right part to itself, so no slot is ever drawn under a digit. From 62 px
 in, a slanted slot per drone (-14 degrees, as the trough), 15 px wide and 4 apart, 22 tall, in a 2 px
@@ -501,7 +504,9 @@ no band, the name strip `4A4560`, its picture at full alpha but greyed half way 
 (`locked.gdshader`, one material shared by every locked card), and over the block a yellow strip with
 the `lock` mark (a paper body, an ink shackle) and the Command Center level it needs, "CC 4" (`InkLockText`, Bangers 21 in
 ink; a 4 px border and shadow, slanted -8 and turned -3 degrees); no count, and its cost never shown
-short; its last line keeps the build time. Nothing on a card fades. `entry_status(type)` keeps the
+short; its last line keeps the build time. Only the picture greys (and an army card's ability
+emblem): the cost row's icons and the clock stay in full colour, so the cost reads. Nothing on a card
+fades. `entry_status(type)` keeps the
 card's state in words: `"built / max"`, or "Needs Command Center N" (N is level 1's `requires_cc`) or
 the reason above.
 
@@ -518,14 +523,15 @@ building shows: "type:model level:tier", the model's level being what `BuildingM
 clamps the level to and the tier `tier_of`'s, so levels that show one model share one picture; a
 level showing level 1's model is keyed by the type alone, the build card's picture. The model is built for its picture alone, outside `BuildingModels`'
 cache, and freed after the readback, and it is built off the main thread: one `WorkerThreadPool`
-task at a time (`ModelPreview.PictureJob`) builds its parts (`BuildingModels.parts_of`) and every
+task at a time (`ModelPreview.PictureJob`) builds its parts (`BuildingModels.parts_of`, bare: the
+foundation pad left out, below) and every
 array of its meshes (`BuildingModels.mesh_data`, the idle moving parts folded in), which read no
 cache, write none and make no resource or node; the main thread only makes the meshes from those
 arrays (`meshes_from`, the kit's materials) and the nodes. The pictures come out byte for byte as a
 main-thread build makes them. It owns one `SubViewport` with a world of its
 own (`own_world_3d`), a transparent background and 4× MSAA: an orthographic camera at the world's
-angle (`IsoCamera.PITCH_DEG`, `YAW_DEG`) framing the model's bounds with 8 % to spare on each
-side, the key light from `main.gd`'s direction and colour with no shadow, and an environment with
+angle (`IsoCamera.PITCH_DEG`, `YAW_DEG`) framing the model's bounds with 7.5 % to spare on each
+side (`MARGIN`, room for the sticker's edge), the key light from `main.gd`'s direction and colour with no shadow, and an environment with
 no ambient and linear tonemapping. The models keep the world's toon materials; their outlines take
 a copy of the ink material whose `ink_px` is scaled by 720 / 160, so the line is as many pixels on
 the texture as it is on a 720p screen. A moving part stands where `Motion.transform_at(0)` puts
@@ -533,8 +539,9 @@ it; a part folded into the body moves on the clock (`art-style.md`, **Folded par
 picture shows it where the clock had it when drawn. It renders one model at a time, only while the panel is open or the base is idle (below):
 the frame that finds a build finished puts the model in front of the camera and has the viewport
 draw once (`UPDATE_ONCE`), and the first frame after a draw has happened since
-(`RenderingServer.frame_post_draw`) reads the image back into an `ImageTexture`, caches it by key,
-hands it to the card, takes the model out of the viewport and starts the next build. A picture is
+(`RenderingServer.frame_post_draw`) takes the model out of the viewport and has the edge pass draw
+once (below); the first frame after that draw reads its image back into an `ImageTexture`, caches it
+by key, hands it to the card and starts the next build. A picture is
 its own model's however the requests interleave and however the frames come: a frame can pass
 undrawn (a window hidden or covered), so the read waits for a draw rather than for the next frame; a
 draw can come within a frame before the frame's own (`RenderingServer.force_draw`, as the harness's
@@ -547,8 +554,29 @@ battle's deploy cards showing part of a building.) The `model_preview` scenario 
 stops is staged when it runs again; leaving the tree waits for it. Opening the panel, and selecting a
 tab while it is open, moves that tab's types to the front of the queue, so the visible cards fill
 first. A card shows no picture, only its stripe, until its own is ready. Once every type is
-cached the viewport is freed and the node stops processing, so the panel costs nothing more per
+cached the viewports are freed and the node stops processing, so the panel costs nothing more per
 frame. A headless run draws nothing: the queue is gone through but no picture is made.
+
+**The sticker's edge.** A picture is cut out like the HUD's icons (**Icons**): round the model's
+silhouette a paper keyline 4 px wide (`ModelPreview.KEYLINE`), 2.5 px of ink past it (`EDGE_INK`) and
+the same ink shape again offset (3, 3.5) px (`EDGE_SHADOW`) as the hard shadow, in the texture's
+pixels, so they scale with the picture wherever it shows (a build card, the info panel's tile, the
+queue's tiles, a deploy card, a result tile). It is baked once, when the picture is made, in two
+passes, each a 2D `SubViewport` drawn once on a frame of its own after the model's: the first
+(`picture_reach.gdshader`, 15 taps a texel) writes each texel's distance along its row to the nearest
+covered texel (alpha over a half) within 7; the second (`picture_edge.gdshader`, 31 taps: 15 down its
+column for the distance there, 15 at the shadow's offset, one for the model) takes the least of the
+distances across and down, the distance to the model, lays each edge over its last pixel, antialiased,
+and writes the layers with blending off, straight alpha; that frame is what is read back. 46 taps a
+texel in all (it was 675 in one pass). So a picture costs nothing per frame after, and a locked card's
+grey (`locked.gdshader`) greys the edge with the picture. The bake adds two frames to each picture and
+a readback of 0.1 to 0.2 ms on the Mac. The `model_preview` scenario erodes the edge off before it
+compares two silhouettes, and checks every picture carries its keyline.
+
+**No ground slab.** A picture's model is built bare (`BuildingModels.parts_of`'s `pad` false, which
+sets `LowPolyMesh.bare` on the body): `Parts.foundation` adds no concrete pad, so the picture is the
+building and is framed on it, not on a grey diamond. The world's models keep their pads. A pad a
+model builds itself (a defence's own platform, the Hangar's apron) is part of its design and stays.
 
 Units' pictures are keyed `ModelPreview.unit_key(unit, tier)` and rendered from
 `UnitModels.build(unit, tier)` the same way, on the same worker thread (the task also works out the
@@ -598,7 +626,7 @@ panel's (`CloseButton`, `add_cross`), which emits `close_pressed`.
 
 **Stats.** Under the header, beside the tile, a row per stat of the current level (level 1's while
 it is first constructed), only when the level has it, 28 tall (`STAT_HEIGHT`): its mark (24 px,
-**Marks**, or the resource's icon), its label (`InfoDetail`, at least 112 wide), a bar, and its value
+**Icons**, or the resource's icon), its label (`InfoDetail`, at least 112 wide), a bar, and its value
 right-aligned in 172 px (`STAT_VALUE`): the value and, where the next level changes it, a yellow
 `chevron` and the next value in yellow (`InfoNext`), then what follows it ("/h", "s"). Once built and
 below its top level the next level's value shows; while first built, level 1's alone. A **bar** is a
@@ -609,23 +637,25 @@ every 8 px at 45 degrees (`HAZARD_INK`, `HAZARD_PERIOD`); at the top level the f
 above none shows a fill at least 8 px wide, and a gain a segment at least 8 px wide (`STAT_MIN`), so a
 value low against its top level (the Command Center's level 1 stores, 1,000 of 640,000) still shows;
 the two never pass the trough's end, the fill giving way to the gain there. The marks
-and the bars are one triangle array over the panel (`StatArt`), redrawn when the rows are laid out.
+and the bars are one triangle array over the panel (`StatArt`), redrawn when the rows are laid out or
+what it draws changes (`_refresh_stats` keeps the rows shown and each one's bar, fill, gain and
+chevron, `_stat_drawn`; a mark's kind redraws through `set_icon`): not on a busy building's tick.
 
 | Row | Mark | Bar | From |
 | --- | --- | --- | --- |
-| Hull | `hull`, green | yes | `hp` |
+| Hull | `hull` | yes | `hp` |
 | Produces | the resource's icon | yes | `produces`, a row per resource above 0, the value "/h" |
 | Stores | the resource's icon | yes | `storage`, a row per resource above 0 |
-| Drones | `drones`, cyan | no | `builders` above 0 |
-| Capacity | `army`, the army orange | yes | `capacity` (the Hangar's, the Foundry's, the Beacon's) |
+| Drones | `drones` | no | `builders` above 0 |
+| Capacity | `army` (the Foundry's `swarm`) | yes | `capacity` (the Hangar's, the Foundry's, the Beacon's) |
 | Housed | `army` | no | the Hangar (`catalog.housing_type`): `housing_used()` / `housing_capacity()` |
 | Housing | `army` | no | a training facility (`catalog.units_of_producer`): the same; with no Hangar the row is `NO_HANGAR`'s words alone, as the training header says |
-| Stock | `swarm`, nanite green | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
-| Damage | `damage`, raid orange | yes | `damage` |
-| Range | `range`, cyan | yes | `range_cells` |
-| Fires every | `clock`, paper | no | `fire_ms` in seconds: shorter is better, so a bar would read backwards |
-| Targets | `targets`, paper | no | `catalog.targets_of(type)`: "Ground", "Air", "Air and ground" |
-| Hidden from attackers | `hidden`, paper | no | `catalog.is_hidden(type)`: the words alone |
+| Stock | `swarm` | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
+| Damage | `damage` | yes | `damage` |
+| Range | `range` | yes | `range_cells` |
+| Fires every | `rate` | no | `fire_ms` in seconds: shorter is better, so a bar would read backwards |
+| Targets | `targets` | no | `catalog.targets_of(type)`: "Ground", "Air", "Air and ground" |
+| Hidden from attackers | `hidden` | no | `catalog.is_hidden(type)`: the words alone |
 
 A stat without a bar is one with no level scale to measure it against: the army's housing and the
 stock read a state against its own capacity, the drones are one at every level, the fire interval
@@ -689,8 +719,8 @@ right the close button (`CloseButton`, `add_cross`), which slides the panel down
 building's info panel again, still selected. `army_title()` reads them as "Name   Lv N".
 
 The housing meter (`_refresh_housing`, rebuilt with the panel after every `BaseState.changed`),
-220×32 (`HOUSING_SIZE`): the army's figure (`HudIcon` "army", the army accent) on a trough coin 36
-across over the left end of a slanted trough (`MeterTrough`), the army's orange in the meters' stripes
+220×32 (`HOUSING_SIZE`): the army's housing icon (`HudIcon` "army"), a sticker 40 across standing over
+the left end of a slanted trough (`MeterTrough`), the army's orange in the meters' stripes
 grown across it by `housing_used()` over `housing_capacity()`, the ink border again over it
 (`MeterFrame`), and "12 / 280" (`Format.amount`) right-aligned on it in `HousingText` (19 px, paper
 with 2.5 px of ink); when the Hangars are full, the meters' full state, a yellow line inside the
@@ -709,10 +739,9 @@ scrolled back to its start when the panel opens.
 block in its colour with its band and halftone (a unit's its producer's category's, the army
 orange; an ability's the Foundry's nanite green, the `abilities` variations), the unit's picture
 filling the block (`ModelPreview.unit_key` at its researched level's tier, `UnitModels.tier_of`,
-cropped as a building's) or an ability's emblem on its coin, 96 px, over the block (**Ability
-glyphs**), the name on its slanted ink strip, the cost row under the same fit rule (`_show_cost`,
+cropped as a building's) or an ability's emblem, 96 px, over the block (**Icons**), the name on its slanted ink strip, the cost row under the same fit rule (`_show_cost`,
 `COST_FITS`), and one line for the time after the paper `clock`, and on a training card the unit's
-housing after the army's figure, in `InkCardTime` (17 px, ink dim). Added to a build card's parts: the
+housing after the army's icon, in `InkCardTime` (17 px, ink dim). Added to a build card's parts: the
 level on a paper chip at the top left ("LV 1", `LevelText` on a slanted paper strip with a 3 px ink
 border and a 4 px shadow, drawn by the card's `BuildArt`), and the count in the yellow starburst at
 the top right ("×12", the units housed or the abilities in stock), hidden at none. A card the
@@ -810,7 +839,7 @@ detail), every part drawn in the HUD's style.
 
 | Part | Contents |
 | --- | --- |
-| Header | A row 76 tall (`HEADER_HEIGHT`): "SECTOR" in Bangers 44 (2 px spread) in yellow (`SectorTitle`) on a slanted ink caption box (`SectorTitleBox`: ink, -8 degrees, no border, the box turned -2 degrees, `TITLE_TURN`); then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` mark in ink (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while a field's detail shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`). The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
+| Header | A row 76 tall (`HEADER_HEIGHT`): "SECTOR" in Bangers 44 (2 px spread) in yellow (`SectorTitle`) on a slanted ink caption box (`SectorTitleBox`: ink, -8 degrees, no border, the box turned -2 degrees, `TITLE_TURN`); then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` sticker (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while a field's detail shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`). The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
 | Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`), on the fields' page only (Scan hides with the detail). |
 | Fields | A paper card per field of `state.sector_fields()` in a grid (`GridContainer`, 18 apart each way, `GAP`) of three columns where the area the panel is laid out in leaves at least 1,180 px across (`WIDE_PANEL`), else two (a narrow safe area), set on `open` and on a resize. The grid fills a `ScrollContainer` (vertical, its bar hidden) that takes the rest of the panel, with 8 px kept at its right and bottom for the shadows (`SHADOW_ROOM`); the cards fill their columns' width and are as tall as two rows fill it (`_fit_cards`, again whenever it resizes, as when the hint shows), so three columns by two rows fill the panel with no empty band; in two columns the cards are shorter by a gutter and 48 px (`PEEK`), so the third row's header shows under the two above it and says the fields scroll, never shorter than 196 (`CARD_MIN`). The cards are described below. |
 | Detail | A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. Two columns 28 apart. **Left:** the **minimap** on its trough tile with a 7 px shadow (below), square, as tall as the page leaves above the legend, 300 to 540 px (`_fit_detail`), with the band on a strip over its top-left corner; under it, 12 apart, the **legend**, a row of five small swatch chips (a trough chip, slanted, a 2 px ink border, a 3 px shadow: a 14 px square swatch of the colour in a 2 px ink border and the word in Lilita One 17 in paper, `SectorLegend`): Command Center, Defences, Storages, Walls, Other; it is an `HFlowContainer`, so where the minimap is too narrow for it (a narrow safe area) it wraps to a second row, and the minimap shrinks for it. **Right**, top to bottom: the outpost's name, "RIVAL COLONY", in Bangers 52 in yellow (`SectorName`), with its Command Center on a paper chip, "CC 9" (Bangers 22 in ink, `SectorChip`; a 3 px ink border, a 4 px shadow, slanted -8); "LOOT" (`SectorHeading`, Bangers 22 in paper); the loot, the battle result's paper loot chips (`BattleLootChip`, **Battle HUD**), one per resource with a target above 0, its icon in full colour at 30 px and the amount in ink at 24 (`BattleLoot`), 16 apart, wrapping on a narrow safe area ("No loot" when none has one); what the field holds on four paper tiles in a 2×2 block, 18 apart (a 4 px ink border, a 5 px shadow, upright): each a figure in Bangers 56 in ink (`SectorFigure`) over its word in Lilita One 18 in the dim ink (`SectorTileText`), "24 / DEFENCES", "64 / WALLS", "5 / STORAGES", "2 / OUTSIDE THE WALLS" (the deposits, counted among the storages), singular at one (traps stay hidden); and, anchored to the panel's bottom right, **Back** (`BarButton`, paper, 170×72), back to the fields, and **ATTACK** (`CommitButton`, yellow, 300×72), 22 apart, which emits `attack_pressed(index, field)`. |
@@ -821,8 +850,8 @@ locked look when disabled), `MOUSE_FILTER_PASS` so a drag on it scrolls: paper w
 4 px ink border and a 7 px shadow, upright, its header block 52 tall (`CARD_HEADER`) in the band's
 colour (easy `MaterialKit.ENERGY` cyan, even `ARMY` orange, hard `DEFENCE` red, any other the accent)
 with its lighter band and halftone dots and a 4 px ink line under it, as a build card's block. On the
-block, the band on a slanted ink strip, its word in paper (`InkCardName`) and a skull (22 px, in the
-band's colour) per step of difficulty, the band's place in the catalog's order of bands (easy one, even
+block, the band on a slanted ink strip, its word in paper (`InkCardName`) and a skull (22 px, the
+set's paper skull) per step of difficulty, the band's place in the catalog's order of bands (easy one, even
 two, hard three); and at its right the Command Center on a paper chip, "CC 9" (`SectorChip`; a 3 px
 border and shadow, slanted -8). Under it, laid out to the card's size (`_lay_out_card`): the outpost's
 **scan plate** on a trough tile (the `Minimap` at a card's size, below), square, as tall as the body
@@ -830,12 +859,12 @@ leaves and at most half the width left, 16 px in, turned -1.1 or +0.9 degrees by
 (`Hud.CARD_TURNS`); beside it the outpost's name, "RIVAL COLONY", on an ink strip (`InkCardName`, as a
 build card's name), and under it a row per resource with a loot target above 0, the resource's icon
 bare in full colour at 24 px and the amount in ink (`InkCardCost`), as a build card's costs ("No loot"
-when none has one); and an ink `chevron` mark, 30 px, at the bottom right, saying the card opens.
+when none has one); and the yellow `chevron`, 30 px, at the bottom right, saying the card opens.
 Pressed, a card is 15 % lighter and sinks onto its shadow, its content with it (`Hud._sink`, 7 px).
 A cleared field's card is disabled and takes the locked build card's look: the card `LOCKED_CARD`, its
 block `LOCKED_BLOCK` without its band, and its plate and its drawn parts greyed half way by the locked
 build cards' shader (`locked.gdshader`); on its plate's tile, centred, a yellow stamp turned -8
-degrees: a gold `star` (48 px) and "CLEARED" in Bangers 34 in ink (`SectorStamp`) on a yellow strip
+degrees: the `star` (48 px) and "CLEARED" in Bangers 34 in ink (`SectorStamp`) on a yellow strip
 with a 4 px ink border and a 5 px shadow, scaled down until its turned box lies 6 px inside the tile
 (`STAMP_INSET`), so it covers neither the outpost's name nor its loot.
 
@@ -863,7 +892,7 @@ little from its footprint, with an ink outline and a shadow: the Command Center 
 storages gold, other buildings cream (`HULL_LIGHT`), walls a plain grey fill. `show_band(word, color,
 skulls)` sets the band's colour (the plate's frame) and, given a word, the band's strip over the
 top-left corner (the detail's): a slanted box of the band's colour with a 3 px ink border and a 4 px
-shadow round the word in Bangers 26 in ink (`SectorRibbon`) and a skull (24 px, in paper) per step of
+shadow round the word in Bangers 26 in ink (`SectorRibbon`) and a skull (24 px, the set's paper skull) per step of
 difficulty; a card's plate takes the colour alone, its band being on the card's header. Its drawing is
 kept (**Known cost**).
 
@@ -993,7 +1022,7 @@ the Ink and Action look (**Theme**), its parts the theme's `InkBox`es.
 
 | Part | Where | What |
 | --- | --- | --- |
-| Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px with its ink outline: yellow once won, the trough's colour until |
+| Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px: the yellow sticker once won, in the trough's colour (`tint`) until |
 | Loot | top centre, 14 apart | a paper chip per resource (`BattleLootChip`: paper, a 4 px ink border, a 5 px shadow, slanted -8 degrees): the resource's icon in full colour at 28 px and the amount taken so far (`loot()`, `Format.short`) in ink at 22 |
 | Speed and End | top right, 24 apart | speed 96×64, a paper secondary button (`BattleBarButton`), `1x`/`2x` toggling `BattleView.speed` through `SPEEDS`; End 140×64 in alert red with paper text outlined in ink (`EndButton`), which opens the confirmation; both Bangers 32 with a 5 px border and an 8 px shadow, slanted; both disabled once the battle ends |
 | Deploy tray | docked along the bottom across the screen's whole width, its content padded into the safe area | the docked panel (`BattleBar`: the panel's fill, a 6 px ink line along its top, the halftone, as the build panel) holding one strip that scrolls sideways with no scroll bar: a card per unit type brought, in sorted order, then a 4 px ink divider and a card per ability brought (above 0), in the catalog's order. Where more cards lie beyond an edge the strip fades into the panel there (`Hud.StripFade`, the build panel's), so no card is cut hard. Cards PASS, so a drag on one scrolls the strip; the panel stops every touch on it |
@@ -1007,8 +1036,8 @@ lower; a header block 80 tall (`CARD_HEADER`) in the card's colour with its ligh
 halftone, a 4 px ink line under it: the army's orange (`MaterialKit.ARMY`) for a unit, the ability's
 effect's colour (`Hud.ABILITY_COLORS`) for an ability. Their variations are
 `Hud.deploy_variation(tint, state, alternate)`, built for each of those colours in the theme. On the
-block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem on its coin
-(58 px, **Ability glyphs**); across the block's foot the name on a slanted ink strip, turned -2
+block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem
+(58 px, **Icons**); across the block's foot the name on a slanted ink strip, turned -2
 degrees, in Bangers 19 in paper with its letters spread 1 px (`DeployName`), or, when that is wider
 than 94 px (`NAME_ROOM`), tight (`DeployNameTight`), or at 17 (`DeployNameSmall`); a name wider than its room even then
 (none shipped is) is cut at 94 px with an ellipsis, so it never runs past its strip; at the
@@ -1036,8 +1065,8 @@ either side when that is less; its column, top to bottom, 10 apart:
   else "DEFEAT" in paper outlined in ink on alert red, slanted -8 and turned -2 degrees, over a slab
   9 px down and right in alert red (a victory) or ink (a defeat) in a 5 px ink rim; one triangle
   array (`BattleHud.Banner`, the theme's `BattleBannerVictory` and `BattleBannerDefeat`);
-- the three stars at 80 px, the middle one 10 px higher and 1.14 times the size, each with a 5 px
-  hard ink shadow: yellow when won, a dim violet (`UNWON`, `3B3480`) with the ink outline when not;
+- the three stars at 80 px, the middle one 10 px higher and 1.14 times the size, stickers with their
+  hard shadow: the yellow star when won, in a dim violet (`UNWON`, `3B3480`, `tint`) when not;
   one triangle array (`BattleHud.ResultStars`);
 - the destruction, "41%" in Bangers 44 in yellow, "destruction" dim at 22 beside it;
 - "LOOT" on a victory, "LOOT KEPT" on a defeat (Bangers 21 in paper), over a paper chip per
@@ -1156,9 +1185,9 @@ the badge is hidden). The sector map's own queries are under **Sector map**.
 `show_message(text, kind, sound)` shows the toast, `kind` a `Hud.ToastKind` (`INFO` when none is
 given), with its sound (**Sounds**). The toast is a yellow caption box (`ToastPanel`: a 4 px ink
 border, a 6 px shadow, slanted -8 degrees) turned -1.5 degrees (`TOAST_TURN`), its words in Bangers 25
-in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, `TOAST_COLORS`): the alert red
-disc with a white "!" for a `REFUSAL`, an ink disc with a paper "i" for `INFO`, the yellow star for a
-`REWARD`. It sits 96 px down (`TOAST_TOP`), clear of the top bar, and draws over the panels. While the
+in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, in the set's own colours): the
+red disc with a paper "!" (`alert`) for a `REFUSAL`, the indigo disc with a paper "i" (`info`) for
+`INFO`, the yellow star for a `REWARD`. It sits 96 px down (`TOAST_TOP`), clear of the top bar, and draws over the panels. While the
 sector map is open it shows in the map's header instead, so it never covers the header's controls or
 a card: the map gives it the header's room between the title and its first button
 (`toast_zone_changed`, emitted when the header is laid out and again, with no area, when the map

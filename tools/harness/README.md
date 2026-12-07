@@ -572,22 +572,26 @@ and a node draws every other frame from inside the frame (`force_draw`), as a re
 that cannot draw is drawn by the driver's `Drawer`. Then a second `ModelPreview` renders each key
 alone, in the reverse order, with the engine drawing again, as the reference, and every picture's
 silhouette (alpha over a half) must overlap its reference's, laid over it by their bounds' centres
-(a hovering unit bobs), by 0.85 of their union. On the base commit before the fix it fails: the
-pictures were the model before, blank, or misframed with their moved parts astray.
+(a hovering unit bobs), by 0.85 of their union; the sticker's edge each picture carries, the same
+round any model, is eroded off both first (by its reach, `ModelPreview.KEYLINE` and `EDGE_INK`), so
+the measure is the model's. It also checks every picture carries its paper keyline (200 opaque
+paper pixels at least). On the base commit before the fix it fails: the pictures were the model
+before, blank, or misframed with their moved parts astray.
 
-`scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**, **Marks**,
-**Coins**): over the game, a page per background, the panel's, the card's, the accent's (a
-selected card) and the paper's (a build card, where the resource icons stand bare), each with every
-`HudIcon` kind in two columns, twenty a page (the rest, the settings' speaker marks, the info
-panel's stat marks and the sector map's scan mark, on a second page per background), a row per kind with its name in `InfoTitle` (in
-ink on the accent and the paper), the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and the
-hull-dark of a star not won); then a block of the three ability emblems and the three unit glyphs on
-their coins at 128 px on the card's colour. In both modes it paints every kind into a `HudIcon.Pen`
-of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but the fallback
-draws the fallback's gem, and that a coin adds to it. Rendered, it shoots the pages (`sheet-panel`,
-`sheet-card`, `sheet-accent`, `sheet-paper`, each with its second page, `sheet-panel-2` and so on)
-and the block (`emblems-2x`), and checks that two rows of every coined icon cost at most a draw call
-each (the draw calls with the rows shown and hidden).
+`scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**): over the
+game, a page per background, the panel's and the paper's (a build card's), each with every `HudIcon`
+kind of the set, then the marks the HUD prints in one colour for their role (the star off in the
+trough's violet and unwon in the result's, the cross and the muted speaker in paper, the gear and the
+speaker in ink, the padlock in paper) and the count's starburst, in two columns, eighteen a page (three
+pages per background), a row per kind with its name in `InfoTitle` (in ink on the paper), the kind
+large at 64, 48 and 36 px, small at 32, 24 and 20, then greyed by the locked cards' shader at 48 and
+24; then every kind at 112 px on the panel, its name under it, the large drawing to lay beside its
+`tools/harness/out/ui-icons/svg/A-<name>.svg` (two shots). In both modes it paints every kind into a
+`HudIcon.Pen` of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but
+the fallback draws the fallback's gem, and that the large drawing (its keyline and shadow) adds to
+the small one. Rendered, it shoots the pages (`sheet-panel`, `sheet-panel-2`, `sheet-panel-3`,
+`sheet-paper` and its two) and the blocks (`block`, `block-2`), and checks that a row of every icon
+costs at most a draw call each (the draw calls with the row shown and hidden).
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete
@@ -746,7 +750,9 @@ less `Hud.MARGIN` (Build hidden under the open panel), while the panel reaches t
 and bottom edge; it screenshots
 that. Back on the whole screen, a real one-finger drag across the card strip scrolls it and
 presses nothing. Last, it presses Build, resizes the window to 1280x900 two frames into the
-opening slide, and checks that the panel ends open on the new bottom edge, and screenshots it.
+opening slide, and checks that the panel ends open on the new bottom edge, and screenshots it. On
+the fresh base it also checks each resource meter's icon, its sticker's edge and shadow included
+(`HudIcon.drawn_rect()`), ends before its amount's digits, at the amount shown and at "9.9M / 9.9M".
 
 `scenarios/drone_meter.gd` shows the top bar's drone meter (`docs/reference/hud.md`, **Drone
 meter**); run it `--rendered`. On a fresh base it sets the real meter to 0/1, 1/1, 1/3, 3/3, 2/5,
@@ -754,7 +760,8 @@ meter**); run it `--rendered`. On a fresh base it sets the real meter to 0/1, 1/
 `5of5`), checking the counts it shows, its text ("2 / 5"), that it ends the top bar's row and that
 its count is clear of its slots: the count's rectangle (`count_rect()`, the text with its outline)
 meets no slot's (`slot_rects()`, each with its slant and border) and both lie inside the trough
-(`trough_rect()`, inside its border and its slanted sides). The most drones the data allows
+(`trough_rect()`, inside its border and its slanted sides), and what the drone icon draws, its
+sticker's edge and shadow included (`icon_rect()`), meets neither. The most drones the data allows
 (`DroneRing.most_drones`) are shot the same, all free and all busy, when the list does not hold
 them, and before the shots every count up to the most is checked clear, unshot. Then every count
 again at 2x on the panel colour, in two columns (`2x`). The game's tick is held
