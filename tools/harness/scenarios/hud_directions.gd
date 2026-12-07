@@ -1,11 +1,13 @@
 extends HarnessScenario
 ## The HUD's gallery (docs/reference/hud.md): the debug build's Template base with the build panel
-## closed (the top bar, its meters full); the build panel open on the Army tab with its pictures
+## closed (the top bar, its meters full); the info panel on its Command Center at the top level, on
+## a Laser Turret, and on a Cadet Academy set below its top level (its three-cost upgrade beside Train,
+## checked inside the button); the build panel open on the Army tab with its pictures
 ## made; the Cadet Academy's training page with two Rangers queued; then, on a fresh base (Reset
 ## base), the Hangar's card held down on the Army tab (on the template every card is maxed), and the
 ## Resources tab with its locked cards. Checks: the meters' full state on the template, the held
 ## card's content sunk onto its shadow in a rendered run, the locked cards, and every build card's
-## cost row inside its card on both bases. Rendered, for its five shots; headless it
+## cost row inside its card on both bases. Rendered, for its eight shots; headless it
 ## checks the wiring. The sounds: Template base's soft tap and its toast, the base swapped with no
 ## completion heard (its army, research and stock are counted quietly); the held card pressed when
 ## let go; the locked card's buzz.
@@ -31,6 +33,47 @@ func run(main: MainScript) -> void:
 			"the %s meter's full state is %s at %d / %d" % [res, full, state.resources[res], state.capacity(res)])
 	await wait_seconds(main, 0.5)
 	await screenshot("top")
+
+	# The info panel on the template: the Command Center at its top level, its picture at that
+	# level and the "MAX LEVEL" chip in the upgrade's place; then a Laser Turret, every row a
+	# defence has, the panel as wide.
+	var cc := _first(state, Catalog.HQ_TYPE)
+	main.placement.select(cc.id)
+	await frames(2)
+	check(hud.info_maxed() and not hud.upgrade_button().is_visible_in_tree(),
+		"the Command Center at level %d shows MAX LEVEL and no upgrade" % cc.level)
+	check(hud.info_picture_key() == ModelPreview.building_key(catalog, cc.type, cc.level),
+		"its picture is the Command Center at level %d (%s)" % [cc.level, hud.info_picture_key()])
+	await _info_picture(main)
+	var width := hud.info_panel().size.x
+	await screenshot("info-max")
+	var turret := _first(state, "laser_turret")
+	main.placement.select(turret.id)
+	await frames(2)
+	check(hud.info_panel().size.x == width, "the info panel is %.0f px wide for the Command Center and %.0f for a Laser Turret"
+		% [width, hud.info_panel().size.x])
+	check(hud.info_picture_key() == ModelPreview.building_key(catalog, turret.type, turret.level),
+		"its picture is the turret at level %d (%s)" % [turret.level, hud.info_picture_key()])
+	await _info_picture(main)
+	await screenshot("info-defence")
+	# A producer below its top level: the upgrade's three costs share the row with Train. The
+	# template has every building at its top, so this academy is set to level 4 for the shot (its
+	# level 5 costs metal, crystal and antimatter), and set back after.
+	var producer := _first(state, PRODUCER)
+	var top := producer.level
+	producer.level = 4
+	producer.target_level = 4
+	main.placement.select(producer.id)
+	await frames(2)
+	check(hud.upgrade_button().is_visible_in_tree() and hud.action_button().is_visible_in_tree(),
+		"a level 4 producer offers its upgrade beside Train")
+	await _info_picture(main)
+	_check_upgrade_fits(hud)
+	await screenshot("info-producer")
+	main.placement.select(0)
+	producer.level = top
+	producer.target_level = top
+	await frames(2)
 
 	await open_build_menu(main)
 	await _check_cost_rows(main, "the template base")
@@ -118,6 +161,29 @@ func _check_cost_rows(main: MainScript, base: String) -> void:
 				outside.append("%s %.0f..%.0f" % [type, left, right])
 	check(outside.is_empty(), "on %s every build card's cost row fits inside its card (outside: %s)"
 		% [base, ", ".join(outside)])
+
+
+## The info panel's upgrade content keeps inside the button's border: each of its rows no wider than
+## the button less its room either side.
+func _check_upgrade_fits(hud: Hud) -> void:
+	var room := hud.upgrade_button().size.x - 2.0 * Hud.UPGRADE_PAD
+	var widest := 0.0
+	for row: Node in hud.upgrade_content().get_children():
+		if (row as Control).visible:
+			widest = maxf(widest, (row as Control).get_combined_minimum_size().x)
+	check(widest <= room, "the upgrade's content is %.0f px wide in %.0f px of room" % [widest, room])
+
+
+## Waits for the info panel's picture (a headless run draws none), and checks it came.
+func _info_picture(main: MainScript) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var waited := 0
+	while main.hud.info_picture() == null and waited < 600:
+		await frames(1)
+		waited += 1
+	check(main.hud.info_picture() != null, "the picture of %s came" % main.hud.info_picture_key())
+	await wait_seconds(main, 0.2)
 
 
 ## Waits for the open panel's pictures (a headless run draws none).

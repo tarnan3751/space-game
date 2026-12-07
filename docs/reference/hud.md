@@ -60,13 +60,16 @@ and the cards' names.
 Expedition 38 (`BIG_TEXT`), the place bar's buttons 36 (`BAR_TEXT`), the tabs 27 (`TAB_TEXT`), the
 meters' digits 26 (`MeterText`), the toast 25 (`ToastText`), the Expedition burst's count 24
 (`BadgeText`), the cards' names 23 (`InkCardName`), their counts and lock strips 21 (`BurstText`,
-`InkLockText`), titles 30 (`InfoTitle`). Lilita One: a build card's cost 22 (`InkCardCost`), its time
-and strips 17 (`InkCardTime`, `InkCardStrip`); the surfaces the later lanes restyle keep their lines at
-19 to 20 (`CardCost` 20, `CardCount` and `CardReason` 19, `InfoDetail`, `InfoNote`, `QueueName`,
-`QueueHeadName`, `HousingText`, `InfoNext` 19, `ProgressText` 20; the sector map's `SectorRow` 20 and
+`InkLockText`), titles 30 (`InfoTitle`); the info panel's name 36 (`InfoName`), its upgrade's word 34
+(`UpgradeWord`), its "MAX LEVEL" 30 (`MaxLevelText`) and its level's chip 22 (`LevelText`). Lilita One:
+a build card's cost 22 (`InkCardCost`), its time and strips 17 (`InkCardTime`, `InkCardStrip`); the
+info panel's stats 19 (`InfoDetail`, `InfoNext`), its upgrade's cost 24, or 20 where it must
+(`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the surfaces
+the later lanes restyle keep their lines at 19 to 20 (`CardCost` 20, `CardCount` and `CardReason` 19,
+`InfoNote`, `QueueName`, `QueueHeadName`, `HousingText` 19; the sector map's `SectorRow` 20 and
 `SectorRibbon`, Bangers 20 in ink), their small lines 17 (`CardTime`, `CardWarning`, `CardChip`,
-`LockText`, `QueueHeadTime`), names 22 (`CardName`, `SectorLoot`), the upgrade button 24 and the close
-buttons' (unused) text 28. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
+`LockText`, `QueueHeadTime`), names 22 (`CardName`, `SectorLoot`), and the close buttons' (unused)
+text 28. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
 phone a pixel is about 0.09 mm: 17 px is a 1.5 mm em, 22 a 2 mm one, and a 56 px button 5 mm.
 
 Bangers has no `∞`, which the meters show under the dev cheats, so the meters' digits take a
@@ -81,9 +84,10 @@ space every other text, the building view's timer label included, wider.
 | --- | --- | --- |
 | Ink `INK` | `0D0A1A` | every outline and every hard shadow, at full strength (`SHADOW` is the same), text outlines, text on paper and on the bright fills, the information toast's mark |
 | Panel `PANEL` | `2B2080`, opaque | the build panel, the army panel, the info panel, the place bar, the settings; busy drone slots |
-| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Close), the gear, a meter's icon disc, the close buttons' cross |
-| Trough `TROUGH` | `1A124F` | the meters' troughs, a busy upgrade button |
-| Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction |
+| Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Move), the gear, a meter's icon disc, the close buttons' cross, the info panel's level and "MAX LEVEL" chips |
+| Trough `TROUGH` | `1A124F` | the meters' troughs, the info panel's stats' bars, a refused upgrade button |
+| Stat green `STAT_FILL` | `6FE06A` | the one fill of the info panel's stats' bars (the mock-up's green) |
+| Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction; the info panel's name, a next level's value and its gain's stripes |
 | Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, Scan, Keep fighting, free drones, the unit glyphs' visors |
 | Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button |
 | Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark; in battle End and End battle, a defeat's banner and the slab behind a victory's |
@@ -93,7 +97,7 @@ space every other text, the building view's timer label included, wider.
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
 | Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the army panel's cards and queue entries and the sector map's fields take; the debug row's chips |
-| Warning `WARNING` | `FFB37A` | the info panel's note, a research card's lab level the lab lacks |
+| Warning `WARNING` | `FFB37A` | the sector map's hint, a research card's lab level the lab lacks |
 | Resource colours | `rules.json`, `Catalog.resource_color` | the meters' fills and icons, the cost rows' icons |
 | Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
 | Army accent | `MaterialKit.ARMY`, `FF7F11` | the training header's housing meter's fill and figure, the training queue's head fill, the unit glyphs, the stripe along a unit card's top |
@@ -133,8 +137,8 @@ meter's slots). Its border is ink but where `border_color` says otherwise: a sel
 is cyan (**Battle HUD**).
 
 **The outline rule.** Paper or yellow text takes an ink outline only over a bright fill or over the
-world: the meters' digits and Expedition's label (5 px), the housing meter's and a busy upgrade's
-digits (2.5 px), the queue head's words (2 px), the debug row's "DEV" (2 px). Text on the dark panel,
+world: the meters' digits and Expedition's label (5 px), the housing meter's digits and a busy
+building's meter's words (2.5 px), the queue head's words (2 px), the debug row's "DEV" (2 px). Text on the dark panel,
 on paper or on an ink strip takes none, and ink text on a bright fill (Build, Place, the selected
 tab, the toast, the bursts) needs none. A label's `outline_size` is four times the outline's width in
 pixels (`OUTLINE_PER_PX`), since the font's stroke reaches a quarter of `outline_size` out from each
@@ -143,15 +147,16 @@ glyph.
 **Touch sizes.** The tabs are 56 tall and at least 110 wide (`TAB_SIZE`), their words setting the
 rest, the close buttons and the gear 56×56, Build 150×72 and Expedition 220×72, the place bar's
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
-tall, the info panel's Train, Make or Research 128×56 at least and its Close 112×56 (`ACTION_SIZE`,
-`INFO_CLOSE_SIZE`) and its upgrade button 64 tall; the army cards 200×184 and the queue's entries
+tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
+and its Move 120×72 (`MOVE_SIZE`); the army cards 200×184 and the queue's entries
 220×56; the sector map's Scan 190×56, its cards 360×200 at least, Back 140×72 and Attack 240×72. In
 battle (**Battle HUD**): speed 96×64 and End 140×64, Keep fighting 220×72 and End battle 200×72,
 Return 300×72, the deploy cards 112×132. A button grows past its size when its words
 need more.
 
-The `hud_directions` scenario is the HUD's gallery: the top bar, the build panel, the training
-page, a held card and the locked cards in five shots (`tools/harness/README.md`).
+The `hud_directions` scenario is the HUD's gallery: the top bar, the info panel at a top level, on a
+defence and on a producer below its top, the build panel, the training page, a held card and the locked cards in eight shots
+(`tools/harness/README.md`).
 
 ## Layout
 
@@ -166,7 +171,7 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centred on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Shown with Build, and hidden while the build panel or the army panel is open across its corner (`_show_expedition`). |
 | Build panel | bottom, the screen's full width | Slides up over the bottom of the screen (**Build panel**). |
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
-| Info panel | bottom centre, at least 460 wide | The building's picture and its title `"Name   Lv N"` (a "MAX" chip at its top level) with Train, Make or Research (a finished producer, Foundry or research building only) and a `Close` button; stat rows (**Info panel**); the upgrade button, or its progress while busy; a note under it when the upgrade is refused. |
+| Info panel | bottom centre, 716 wide | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training or the lab's research (**Army panel**). |
 | Toast | top centre, 96 down, clear of the top bar | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
@@ -201,7 +206,7 @@ of it (60 % towards white, `METER_LIGHT`) by the mask, cuts the stripes to the t
 and to the fill's width, and ends the fill in a 4 px ink line. So nothing clips the fill and no
 second border is drawn over it. The amount, `"750 / 1,000"` (`Format.short`: in full below a
 million, then `"1.2M"`, `"4M"`, `"12.5M"` and from a thousand million `"1.2B"`, one decimal cut and
-its `.0` dropped; the cards and the info panel keep full numbers), set only when the amount or the
+its `.0` dropped; the cards and the info panel keep full numbers where they fit), set only when the amount or the
 capacity changed, sits right-aligned 18 px in from the meter's end (`METER_TEXT_RIGHT`), clear of the
 disc, in Bangers 26, paper with a 5 px ink outline. **Full:** when the amount reaches the cap, a 2 px
 yellow line runs inside the trough's border (the shader's `full`) and the digits turn yellow, set
@@ -270,7 +275,11 @@ arm lighter, at the end of a queue entry and, in paper, on every close button (`
 **gear** a cog with a lighter band and an ink-ringed hole, in ink on the gear's paper; **speaker** a
 speaker's box and cone, the box's face lighter, with two sound waves beside it as ink bands, and
 **muted** the same speaker with an "x" where the waves were, the settings' Mute button's marks
-(**Settings**); **alert** a
+(**Settings**); the info panel's stat marks (**Info panel**): **hull** a shield with a flat top
+curving to a point, its left half lighter; **damage** a comic blast, sixteen uneven points round a
+lighter core; **range** a radar dish from above, a lighter rim round a disc with an inner ring and a
+dot; **targets** a reticle, a ring between four bars; **hidden** a shut eye, a lid's curve with three
+lashes, slashed through, all in ink bands; **alert** a
 disc in its colour with a lighter band across its top and a white "!" (a bar over a dot), the
 refusal's toast mark in alert red; **info** the same disc with a paper "i", the information toast's
 mark in ink (cyan stays for the selected and the safe); **starburst** a 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`),
@@ -547,52 +556,100 @@ panel opens.
 
 ## Info panel
 
-For the selected building, the stats of its current level (level 1's while it is first being
-constructed), one line each, only when the level has the stat, in this order:
+The selected building's panel, the floating panel (`PanelContainer`'s shape, the halftone in its
+corner) at the bottom centre, `MARGIN` up from the safe area's bottom, between Expedition and Build,
+which stay shown. **One width for every building**: 716 px (`INFO_WIDTH`), narrower only where the
+safe area leaves less than that between 274 px (`INFO_CLEAR`: Expedition, its burst and some room) in
+from either side of it (`apply_safe_area`); it grows upward with its rows. The target is the chosen
+mock-up's `ref-building-selected.png`.
 
-| Line | From |
-| --- | --- |
-| Hull 600 | `hp` |
-| Produces 1,800 Metal/h | `produces`, one line per resource above 0 |
-| Stores 1,500 Metal | `storage`, one line per resource above 0 |
-| Houses 1 drone | `builders` above 0 |
-| Capacity 20 | `capacity` (army) |
-| Army housed 12 / 20 | the Hangar (`catalog.housing_type`): the base's `housing_used()` / `housing_capacity()` |
-| Housing 12 / 280 | a training facility (a type `catalog.units_of_producer` names: the Cadet Academy, the Drydock, the Fabricator, the Heavy Fabricator): the same, the army's housing where it is trained; with no Hangar (capacity 0) "No Hangar: build one to house units", as the training header says (`Hud.NO_HANGAR`) |
-| Stock 2 / 6 | the Nanite Foundry (`catalog.foundry_type`): the base's `stock_total()` / `foundry_capacity()` |
-| Damage 12   Range 7 | `damage` and `range_cells`; either alone when the level has only one |
-| Fires every 0.8 s | `fire_ms` |
-| Targets ground / air / air and ground | `catalog.targets_of(type)` |
-| Hidden from attackers | `catalog.is_hidden(type)` |
+**Header.** At the left the picture's tile, 104 px square (`INFO_TILE`), its block in the building's
+category's colour with its band and halftone as a build card's header block is, a 4 px ink border
+over a 5 px shadow, turned -3 degrees (`PictureTile_<category>`, `tile_variation`; the Command
+Center's category, which has no colour, takes the accent), showing **the building at its current
+level** (level 1's while it is first constructed) turned with it: `ModelPreview.building_key(catalog,
+type, level)`'s picture (keyed by the model that level shows, **Pictures**), the part of its texture from 8 px in on every side (`TILE_CROP`). The tile is never
+blank: until the picture is made its block shows alone, and the picture is set when it comes
+(`_on_preview_rendered`), whatever the selection did meanwhile; one not made yet is asked for and the
+preview runs while the panel waits for it (`_run_preview`). Beside the tile, the name in Bangers 36,
+yellow, letters spread 1 px, turned -2 degrees (`InfoName`), then the level on a paper chip ("LV 4",
+Bangers 22 in ink, `LevelText`, on `LevelChip`: a 3 px ink border, a 3 px shadow, slanted -8
+degrees), "BUILDING…" while it is first constructed; at the right the close button, the build
+panel's (`CloseButton`, `add_cross`), which emits `close_pressed`.
 
-Once built and below its top level, a value the next level changes is followed by the next
-level's: "Hull 600 → 800", "Produces 1,800 → 3,000 Metal/h"; while first being built it shows
-level 1's values with no change. Each line is a row of labels (Lilita One 19, `InfoDetail`), the
-change drawn as a `chevron` mark (18 px, the accent) with the next value after it in the accent
-(`InfoNext`): the line's words carry a marker (`NEXT_MARK`) between the two values, and the row
-splits on it, the next value running to the first space; a line holds two at most ("Damage 12 →
-14   Range 7 → 8"). The rows are made as the lines first grow that many and reused. Resources are
-named with `catalog.resource_name`.
+**Stats.** Under the header, beside the tile, a row per stat of the current level (level 1's while
+it is first constructed), only when the level has it, 28 tall (`STAT_HEIGHT`): its mark (24 px,
+**Marks**, or the resource's icon), its label (`InfoDetail`, at least 112 wide), a bar, and its value
+right-aligned in 172 px (`STAT_VALUE`): the value and, where the next level changes it, a yellow
+`chevron` and the next value in yellow (`InfoNext`), then what follows it ("/h", "s"). Once built and
+below its top level the next level's value shows; while first built, level 1's alone. A **bar** is a
+slanted trough (the trough's colour, a 3 px ink border, slanted -14 degrees, 18 tall) whose fill, in
+the one stat green (`STAT_FILL`, `6FE06A`, the mock-up's), is the value's share of the stat's value at
+the type's top level, and the next level's gain after it a yellow segment crossed by 3 px ink bands
+every 8 px at 45 degrees (`HAZARD_INK`, `HAZARD_PERIOD`); at the top level the fill alone. A value
+above none shows a fill at least 8 px wide, and a gain a segment at least 8 px wide (`STAT_MIN`), so a
+value low against its top level (the Command Center's level 1 stores, 1,000 of 640,000) still shows;
+the two never pass the trough's end, the fill giving way to the gain there. The marks
+and the bars are one triangle array over the panel (`StatArt`), redrawn when the rows are laid out.
 
-The header: the building's picture (64×64, its build card's, **Pictures**; asked for, and rendered
-while the panel shows, when it is not made yet), the title in Bangers 30, `"Name   Lv N"`, or
-"Name   Building..." while the building is first constructed (an ellipsis character when Bangers
-has one), and at the top level a "MAX" chip beside it (`MaxChip`: gold, a 2 px ink ring,
-`LockText` in ink). The upgrade button, gold like Build with its text in ink (Lilita One 24),
-reads "Upgrade to Lv N   cost   (duration)", disabled with the reason in the note (`InfoNote`,
-19 px, the warning colour; hidden when there is none) when `state.check_upgrade` fails. At the top
-level it hides. While the building is constructed or upgraded it is disabled and drawn as a trough
-(`ProgressButton`) with a gold progress fill across its inside (the meters' stripes,
-`meter.gdshader`; **Army panel**, "Progress fills"), the share of the level's `build_seconds` gone,
-and over it "Under construction: 10s left" or "Upgrading to Lv N: 1m 00s left" (`ProgressText`,
-20 px, white with 2.5 px of ink). Pressing emits `upgrade_pressed`; `Close` emits `close_pressed`.
+| Row | Mark | Bar | From |
+| --- | --- | --- | --- |
+| Hull | `hull`, green | yes | `hp` |
+| Produces | the resource's icon | yes | `produces`, a row per resource above 0, the value "/h" |
+| Stores | the resource's icon | yes | `storage`, a row per resource above 0 |
+| Drones | `drones`, cyan | no | `builders` above 0 |
+| Capacity | `army`, the army orange | yes | `capacity` (the Hangar's, the Foundry's, the Beacon's) |
+| Housed | `army` | no | the Hangar (`catalog.housing_type`): `housing_used()` / `housing_capacity()` |
+| Housing | `army` | no | a training facility (`catalog.units_of_producer`): the same; with no Hangar the row is `NO_HANGAR`'s words alone, as the training header says |
+| Stock | `swarm`, nanite green | no | the Nanite Foundry: `stock_total()` / `foundry_capacity()` |
+| Damage | `damage`, raid orange | yes | `damage` |
+| Range | `range`, cyan | yes | `range_cells` |
+| Fires every | `clock`, paper | no | `fire_ms` in seconds: shorter is better, so a bar would read backwards |
+| Targets | `targets`, paper | no | `catalog.targets_of(type)`: "Ground", "Air", "Air and ground" |
+| Hidden from attackers | `hidden`, paper | no | `catalog.is_hidden(type)`: the words alone |
 
-Beside `Close`, a finished producer (a type `catalog.units_of_producer` names, at level 1 or
-more) shows **Train**, the finished Foundry (`catalog.foundry_type`) **Make** and the finished
-research building (`catalog.research_type`) **Research**,
-128×56, cyan with ink text in Bangers 24 (`ConfirmButton`, like Done); `Close` is 112×56. Pressing it opens the army panel on that page
-in the info panel's place (**Army panel**). The panel is at least 460 wide and grows to fit its
-header.
+A stat without a bar is one with no level scale to measure it against: the army's housing and the
+stock read a state against its own capacity, the drones are one at every level, the fire interval
+is better lower, and the targets and the hiding are words. The rows are made as the stats first
+grow that many and reused. `info_detail()` keeps each row in words, one a line: "Hull 600 → 800",
+"Produces 1,800 → 3,000 Metal/h", "Stores 1,500 Metal", "Houses 1 drone", "Capacity 20", "Army housed
+12 / 20", "Housing 12 / 280" (or `NO_HANGAR`), "Stock 2 / 6", "Damage 12 → 14", "Range 7", "Fires every
+0.8 s", "Targets ground", "Hidden from attackers".
+
+**Actions**, along the bottom, 72 tall, 14 apart:
+
+- **Upgrade**, the yellow commit button with its band (`UpgradeButton`, a 5 px border, an 8 px
+  shadow, slanted -8 degrees), as wide as the row leaves it: "UPGRADE" (Bangers 34, `UpgradeWord`),
+  then the next level's cost, each amount (Lilita One 24 in ink, `UpgradeCost`) after its resource's
+  icon, then the `clock` mark (paper) and the time, all on the button, on one line in the first of
+  `UPGRADE_FITS` that fits it (full numbers at 24 with 24 px icons, at 20 with 20 px, then the compact
+  numbers), else "UPGRADE" over the rest (the three-cost upgrades of the producers, whose row also
+  holds Train). A cost the base cannot pay has its number in the shortfall red. Pressing it emits
+  `upgrade_pressed`.
+  - **Short of resources only**, it keeps its yellow (`UpgradeShort`, whose disabled face is its
+    normal one) with its numbers red, disabled; a tap buzzes, as a refused build card's does.
+  - **Refused for another reason** (the Command Center level the next level needs, no free drone):
+    the same layout on the trough's fill, its words in paper, disabled, and the reason on an
+    alert-red strip in place of the clock and the time, as a build card gives its reason: "Needs CC
+    5", "No free drone", else `error_text`. A tap buzzes.
+  - **Busy** (constructed or upgraded): in its place the meters' slanted trough (`MeterTrough`, 52
+    tall, 10 in from the row's top and bottom, `BUSY_INSET`) with the yellow stripes of the share of
+    the level's `build_seconds` gone (`Fill`, **Army panel**, "Progress fills"), the ink border
+    again over them, and over it "Under construction: 10s left" or "Upgrading to Lv N: 1m 00s left"
+    (`ProgressText`, 20 px, paper with 2.5 px of ink).
+  - **At the top level**, no button: a paper chip, "MAX LEVEL" (Bangers 30 in ink on `MaxLevelChip`,
+    a 4 px border, a 5 px shadow), at the row's left.
+- **Train**, **Make** or **Research**, a cyan confirm button (`ConfirmButton`, at least 150×72), for
+  a finished producer (a type `catalog.units_of_producer` names, at level 1 or more), the finished
+  Foundry (`catalog.foundry_type`) or the finished research building (`catalog.research_type`):
+  pressing it opens the army panel on that page in the info panel's place (**Army panel**).
+- **Move**, a paper secondary button (`BarButton`, at least 120×72): a building moves by dragging it
+  once selected (`input-camera.md`), so Move says so in an information toast, "Drag the building to
+  move it".
+
+The panel's words are rebuilt only when the building, its level, its target, its seconds left, the
+state, its revision, the army's housing or the stock changed (**Refresh**); the upgrade's check runs
+on every refresh and changes the button only when its result or a shortfall did.
 
 ## Army panel
 
@@ -667,7 +724,7 @@ grows that long and kept; after that a rebuild only sets text and swaps glyphs, 
 allocated per frame (**Refresh**).
 
 **Progress fills.** The top bar's meters, the housing meter, the queue's head, the research bar and
-the info panel's busy upgrade button share one piece, `Hud.Fill`: a `Control` (`clip`, whose width
+the info panel's busy building's meter share one piece, `Hud.Fill`: a `Control` (`clip`, whose width
 is the fill's, for the harness; it clips nothing) over a `TextureRect` of the meters' stripe mask
 drawn through `meter.gdshader` (the two colours, the drift, the glint, the cut to the track's slanted
 sides and the fill's ink end; **Top bar**), in its colour and that colour's lighter tint
@@ -966,7 +1023,7 @@ shows at that edge), `toast_text()`.
 | `confirm_pressed` | Place (Done while painting) | `placement.confirm_place`, which ends paint mode while painting |
 | `cancel_pressed` | Cancel | `placement.cancel_place` |
 | `upgrade_pressed` | the upgrade button | `placement.upgrade_selected` |
-| `close_pressed` | Close; Build, opening the panel over the info panel | `placement.select(0)` |
+| `close_pressed` | the info panel's close button; Build, opening the panel over the info panel | `placement.select(0)` |
 | `reset_pressed` | Reset base | `main._reset_base` |
 | `template_pressed` | Template base | `main._template_base` |
 | `practice_pressed` | Practice raid | `main._practice_raid` (`battle-view.md`) |
@@ -997,10 +1054,15 @@ Practice raid (null in a release build). `ui_theme()` and `preview()` hand the t
 pictures to the battle's HUD.
 The army: `housing_text()`, `housing_bar()` and `housing_fill()` are the training header's
 housing meter's text ("used / capacity", or the no-Hangar line), the meter (hidden with no Hangar)
-and its fill, whose parent is the track it grows across; `action_button()` is the info panel's
-Train, Make or Research and `info_detail()` its lines (a change written "600 → 800");
-`upgrade_button()` its upgrade button, `upgrade_progress()` the busy button's words ("" when not
-busy) and `upgrade_fill()` its fill, and `info_maxed()` whether the "MAX" chip shows; `army_panel()` the army panel, `is_training_open()`, `is_making_open()` and
+and its fill, whose parent is the track it grows across; `info_panel()` is the info panel,
+`action_button()` its Train, Make or Research, `move_button()` its Move and `info_detail()` its stats
+in words (a change written "600 → 800"); `info_picture_key()` the key of the picture its tile shows
+or waits for, `ModelPreview.building_key(catalog, type, level)` of the selected building (so the same
+key for two levels that show one model) and `info_picture()` the picture (null until it comes);
+`upgrade_content()` the upgrade button's content (its word's row and its details' row);
+`upgrade_button()` its upgrade button (hidden while busy and at the top level),
+`upgrade_progress()` the busy building's meter's words ("" when not busy) and `upgrade_fill()` its
+fill, and `info_maxed()` whether the "MAX LEVEL" chip shows; `army_panel()` the army panel, `is_training_open()`, `is_making_open()` and
 `is_research_open()` which page it shows (open or opening),
 `army_close_button()` its close button and `army_title()` its header; `train_card(unit)` and
 `train_card_info(unit)` a training card and its last line (or, locked, its reason in words), and

@@ -45,7 +45,8 @@ const STEEL := Color("7fa6cc")
 ## "metal", "crystal", "antimatter", "drones", "army" (the army's figure, on the training panel's
 ## housing line), or a unit's crew, "human", "piloted" or "autonomous", or an ability's effect,
 ## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear",
-## "alert", "info", "starburst", "speaker" or "muted"; anything else draws a plain gem.
+## "alert", "info", "starburst", "speaker" or "muted", or one of the info panel's stat marks, "hull",
+## "damage", "range", "targets" or "hidden"; anything else draws a plain gem.
 var kind: String = ""
 var color: Color = Color.WHITE
 ## A wing mark at the lower right: an air unit.
@@ -147,6 +148,16 @@ static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color, wing: bool =
 				_speaker(pen, tint, false)
 			"muted":
 				_speaker(pen, tint, true)
+			"hull":
+				_shield(pen, tint)
+			"damage":
+				_blast(pen, tint)
+			"range":
+				_rings(pen, tint)
+			"targets":
+				_reticle(pen, tint)
+			"hidden":
+				_shut_eye(pen, tint)
 			_:
 				_gem(pen, tint)
 		if wing:
@@ -607,6 +618,68 @@ static func _speaker(pen: Pen, tint: Color, muted: bool) -> void:
 		cross.append(centre + (point - centre).rotated(PI / 4.0))
 	pen.shape(cross, tint)
 	pen.outline(cross)
+
+
+## The hull's mark: a shield, a flat top over sides curving to a point, its left half lighter.
+static func _shield(pen: Pen, tint: Color) -> void:
+	var outline := PackedVector2Array([Vector2(6, 7), Vector2(20, 3), Vector2(34, 7), Vector2(34, 19)])
+	outline.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), 0.0, PI / 2.0, 8).slice(1))
+	outline.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), PI / 2.0, PI, 8).slice(1))
+	pen.shape(outline, tint)
+	var half := PackedVector2Array([Vector2(6, 7), Vector2(20, 3)])
+	half.append_array(PackedVector2Array([Vector2(20, 37)]))
+	half.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), PI / 2.0, PI, 8).slice(1))
+	pen.facet(half, tint.lightened(0.4))
+	pen.edge(PackedVector2Array([Vector2(20, 3), Vector2(20, 37)]))
+	pen.outline(outline)
+
+
+## The damage's mark: a comic blast, eight uneven points round a lighter core.
+static func _blast(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	var outline := PackedVector2Array()
+	var reach: Array[float] = [19.0, 13.0, 17.0, 12.0, 19.0, 12.5, 16.0, 13.0, 18.5, 12.0, 17.0, 13.5, 19.0, 12.0,
+		16.5, 12.5]
+	for k: int in reach.size():
+		outline.append(centre + Vector2.from_angle(-PI / 2.0 + TAU * k / reach.size()) * reach[k])
+	pen.shape(outline, tint)
+	pen.facet(_ellipse(centre, Vector2(7, 7), 0.0, TAU, 14), tint.lightened(0.55))
+	pen.outline(outline)
+
+
+## The range's mark: a radar's dish from above, a lighter rim round a disc of the colour with an
+## inner ring and a dot at its middle.
+static func _rings(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	var rim := _ellipse(centre, Vector2(18, 18), 0.0, TAU, 24)
+	pen.shape(rim, tint.lightened(0.35))
+	pen.facet(_ellipse(centre, Vector2(12.5, 12.5), 0.0, TAU, 24), tint)
+	pen.edge(_ellipse(centre, Vector2(12.5, 12.5), 0.0, TAU, 24))
+	pen.edge(_ellipse(centre, Vector2(7, 7), 0.0, TAU, 18))
+	pen.facet(_ellipse(centre, Vector2(3, 3), 0.0, TAU, 10), Hud.INK)
+	pen.outline(rim)
+
+
+## The targets' mark: a reticle, a ring (a band, open by a hair) between four bars.
+static func _reticle(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	pen.band(_ellipse(centre, Vector2(12, 12), 0.0, TAU * 0.995, 28), tint)
+	for along: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var side := along.orthogonal() * 2.6
+		var bar := PackedVector2Array([centre + along * 5.0 + side, centre + along * 19.5 + side,
+			centre + along * 19.5 - side, centre + along * 5.0 - side])
+		pen.shape(bar, tint)
+		pen.outline(bar)
+
+
+## The hidden mark: an eye shut, a lid's curve with three lashes, slashed through.
+static func _shut_eye(pen: Pen, tint: Color) -> void:
+	var lid := _ellipse(Vector2(20, 12), Vector2(16, 12), PI * 0.15, PI * 0.85, 12)
+	pen.band(lid, tint)
+	for k: int in 3:
+		var at := lid[3 + k * 3]
+		pen.band(PackedVector2Array([at, at + (at - Vector2(20, 12)).normalized() * 6.0]), tint)
+	pen.band(PackedVector2Array([Vector2(6, 34), Vector2(34, 6)]), tint)
 
 
 ## `rect` with its corners rounded to `radius`.

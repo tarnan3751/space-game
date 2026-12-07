@@ -3,7 +3,8 @@ extends HarnessScenario
 ## harness clock until it finishes, and screenshot each stage. The sounds of each step: the ghost
 ## starting quiet and ticking as a tap moves it (lower over a spot it cannot take), the place's
 ## clunk and, 0.2 s on, the drone's whoosh, the finish's chime, a tap selecting it by its category's voice, and a drag that lifts it,
-## ticks and sets it down.
+## ticks and sets it down. The info panel shows the new building at its level, under construction
+## and built, as wide as it is for the Command Center; Move says how to move it.
 
 
 func run(main: MainScript) -> void:
@@ -56,6 +57,11 @@ func run(main: MainScript) -> void:
 	var seconds := state.seconds_left(id)
 	say("construction takes %d s" % seconds)
 	await frames(2)
+	var hud: Hud = main.hud
+	check(hud.info_panel().visible and hud.upgrade_progress().begins_with("Under construction"),
+		"the info panel shows the construction: %s" % hud.upgrade_progress())
+	check(hud.info_picture_key() == ModelPreview.building_key(state.catalog, "metal_extractor", 1),
+		"its picture is the extractor at level 1 (%s)" % hud.info_picture_key())
 	await screenshot("constructing")
 
 	advance(seconds - 1)
@@ -68,7 +74,28 @@ func run(main: MainScript) -> void:
 	check(state.builders_free() == 1, "the drone is free again")
 	check(state.production_per_hour("metal") > 0, "it now produces metal")
 	await frames(2)
+	check(hud.upgrade_progress() == "" and hud.upgrade_button().is_visible_in_tree(),
+		"built, the info panel offers its upgrade")
+	var width := hud.info_panel().size.x
 	await screenshot("built")
+	heard = heard_counts(main)
+	await tap_screen(main, hud.move_button().get_global_rect().get_center())
+	check(hud.toast_text() == "Drag the building to move it", "Move says how: %s" % hud.toast_text())
+	placement.select(cc.id)
+	await frames(2)
+	check(hud.info_panel().size.x == width and width == Hud.INFO_WIDTH,
+		"the info panel is %.0f px wide for the extractor and %.0f for the Command Center" % [width,
+		hud.info_panel().size.x])
+	check(hud.info_picture_key() == ModelPreview.building_key(state.catalog, cc.type, cc.level),
+		"its picture is the Command Center at level %d (%s)" % [cc.level, hud.info_picture_key()])
+	# Its picture is not one the build panel shows, so it is made now; the tile shows its block till then.
+	var waited := 0
+	while DisplayServer.get_name() != "headless" and hud.info_picture() == null and waited < 600:
+		await frames(1)
+		waited += 1
+	await screenshot("info-command-center")
+	placement.select(id)
+	await frames(2)
 
 	# Tapped, it is selected with its category's voice; dragged, it is lifted, ticks a cell on and
 	# is set down there.

@@ -303,17 +303,56 @@ const ABILITY_COLORS := {
 }
 ## A unit level with no train_cost, shared so a lookup builds none.
 const _NO_COST := {}
-## The info panel's Train button, and its Close beside it; the selected building's picture
-## (ModelPreview's) left of its title, and the upgrade button's height.
-const ACTION_SIZE := Vector2(128, 56)
-const INFO_CLOSE_SIZE := Vector2(112, 56)
-const INFO_PICTURE := Vector2(64, 64)
-const UPGRADE_HEIGHT := 64.0
-## Between a stat's value and the next level's in an info line: the panel draws it as a chevron, the
-## next value after it in the accent (_set_info_row).
-const NEXT_MARK := "→"
-## The chevron, and the upgrade button's progress fill's key (Fill).
-const CHEVRON_SIZE := 18.0
+## The info panel (docs/reference/hud.md, **Info panel**): INFO_WIDTH wide for every building, narrower
+## only where the safe area leaves less than that between INFO_CLEAR in from either side (Expedition,
+## its burst and some room); the content's margins inside it (left, right); between its rows.
+const INFO_WIDTH := 716.0
+const INFO_CLEAR := 274.0
+const INFO_MARGINS: Array[float] = [20.0, 24.0]
+const INFO_GAP := 14
+## Its picture's tile: INFO_TILE square, turned TILE_TURN, showing TILE_CROP of the picture's texture.
+const INFO_TILE := Vector2(104, 104)
+const TILE_TURN := -3.0
+const TILE_CROP := Rect2(8, 8, 144, 144)
+## The name, turned NAME_TURN as a card's is, and the level's chip.
+const INFO_NAME_TURN := -2.0
+## A stat's row: STAT_HEIGHT tall, its mark STAT_MARK across, its label at least STAT_LABEL wide, its
+## bar's trough STAT_BAR tall in a STAT_BAR_BORDER ink border, the next level's gain hazard-striped (a
+## HAZARD_INK ink band every HAZARD_PERIOD px), its value right-aligned in STAT_VALUE; the chevron
+## before a next value.
+const STAT_HEIGHT := 28
+const STAT_MARK := 24.0
+const STAT_LABEL := 112
+const STAT_VALUE := 172
+const STAT_BAR := 18.0
+const STAT_BAR_BORDER := 3.0
+const HAZARD_PERIOD := 8.0
+const HAZARD_INK := 3.0
+const CHEVRON_SIZE := 14.0
+## The least a bar's fill shows when its value is above none, and its gain when it has one.
+const STAT_MIN := 8.0
+## The one colour of a stat's bar, the mock-up's green.
+const STAT_FILL := Color("6fe06a")
+## The action row's buttons: Upgrade, then Train, Make or Research, and Move; Move's and the action's
+## narrowest; the upgrade's busy meter's trough's inset from the row's top and bottom.
+const ACTION_HEIGHT := 72.0
+const ACTION_SIZE := Vector2(150, 72)
+const MOVE_SIZE := Vector2(120, 72)
+const BUSY_INSET := 10.0
+## The upgrade button's content: its word, then each cost after its icon, then the clock and the time
+## (or, refused, the reason on a strip), in the first of UPGRADE_FITS that fits on one line (each the
+## cost's variation, the icons' side and whether the numbers take the compact form), else the word over
+## the rest in the last that fits, or the last. Its room either side.
+const UPGRADE_FITS: Array[Array] = [
+	[&"UpgradeCost", 24.0, false],
+	[&"UpgradeCostSmall", 20.0, false],
+	[&"UpgradeCostSmall", 20.0, true],
+]
+const UPGRADE_PAD := 16.0
+## The room before each cost and before the clock, and between any two parts of the row.
+const UPGRADE_GAP := 8.0
+const UPGRADE_SEPARATION := 4.0
+## The upgrade's progress fill's key among the meters' shaders (Fill).
 const UPGRADE_KEY := "upgrade"
 ## An army card (the training, making and research pages): its picture (ModelPreview), or an
 ## ability's emblem on its coin, on a plinth ARMY_PLINTH across; where its lines start; its cost row's
@@ -432,23 +471,44 @@ var _tab: String = ""
 var _state: BaseState
 var _place_bar: Control
 var _place_button: Button
-var _info_panel: Control
-var _info_title: Label
-## The selected building's picture, and the type it shows ("" before the first).
+var _info_panel: PanelContainer
+## The building's name and its level's chip.
+var _info_name: Label
+var _info_level: Label
+## The picture's tile and the selected building's picture in it, and the key of the picture it shows
+## or waits for (ModelPreview.building_key; "" before the first).
+var _info_tile: Panel
 var _info_picture: TextureRect
-var _info_type: String = ""
-## The "MAX" chip beside the title of a building at its top level.
-var _max_chip: Control
-## The stat lines, one row each, made as the lines first grow that many and reused; and the lines
-## in words (info_detail).
+var _info_picture_key: String = ""
+## The stats, a row each (StatRow), made as they first grow that many and reused; what the rows draw
+## (their marks and bars); and the stats in words (info_detail).
 var _info_rows: VBoxContainer
+var _stat_rows: Array[StatRow] = []
+var _stat_art: StatArt
 var _info_lines: PackedStringArray = PackedStringArray()
+## The action row: Upgrade (its word, its costs, its time and its reason, drawn over by its MarkArt),
+## the busy building's meter in its place, or the "MAX LEVEL" chip at the top level; and Move.
 var _upgrade_button: Button
-var _upgrade_note: Label
-## While the building is busy, the upgrade button's progress fill and its words over it.
-var _upgrade_track: Control
+var _upgrade_word: Label
+var _upgrade_lines: VBoxContainer
+var _upgrade_details: HBoxContainer
+var _upgrade_gaps: Dictionary[String, Control] = {}
+var _upgrade_icons: Dictionary[String, Control] = {}
+var _upgrade_costs: Dictionary[String, Label] = {}
+var _upgrade_clock: Control
+var _upgrade_time: Label
+var _upgrade_reason: Label
+var _upgrade_art: MarkArt
+## The next level's cost, the check's error and the shortfalls last shown, so a refresh changes
+## the button only when one moved.
+var _upgrade_cost: Dictionary = {}
+var _upgrade_error: String = "?"
+var _upgrade_short: Dictionary[String, bool] = {}
+var _upgrade_meter: Control
 var _upgrade_fill: Fill
 var _upgrade_progress: Label
+var _max_chip: Control
+var _move_button: Button
 ## "Building…" while a building is first constructed, or "..." when the title's font has no "…".
 var _building_word: String = "Building..."
 var _toast: Control
@@ -461,7 +521,8 @@ var _template_button: Button
 var _practice_button: Button
 ## The building selected at the last refresh, 0 for none.
 var _selected_id: int = 0
-## The info panel's Train or Research button, shown for a finished producer or research building.
+## The info panel's Train, Make or Research button, shown for a finished producer, Foundry or research
+## building.
 var _action_button: Button
 ## The building types that train units (Catalog.units_of_producer is not empty).
 var _producers: Dictionary[String, bool] = {}
@@ -738,6 +799,116 @@ class CardArt:
 		return get_global_transform().affine_inverse() * control.get_global_rect()
 
 
+## Marks drawn beside a row's words, and strips behind some of them, as one triangle array
+## (HudIcon.Pen): the upgrade button's cost icons, its clock and its reason's strip, the info panel's
+## stat marks. An icon or a strip whose control is hidden is not drawn. Redrawn when its rows are
+## laid out or its state changes, never per frame.
+class MarkArt:
+	extends Control
+
+	var icons: Array[Control] = []
+	var kinds: PackedStringArray = PackedStringArray()
+	var colors: PackedColorArray = PackedColorArray()
+	## The labels drawn on a strip, each its strip's colour.
+	var strips: Array[Label] = []
+	var strip_colors: PackedColorArray = PackedColorArray()
+
+	## Adds an icon `kind` in `color`, drawn in `room`; returns its index, for set_icon.
+	func add_icon(room: Control, kind: String, color: Color) -> int:
+		icons.append(room)
+		kinds.append(kind)
+		colors.append(color)
+		return icons.size() - 1
+
+	## Icon `index` becomes `kind` in `color`; redrawn when that changed.
+	func set_icon(index: int, kind: String, color: Color) -> void:
+		if kinds[index] != kind or colors[index] != color:
+			kinds[index] = kind
+			colors[index] = color
+			queue_redraw()
+
+	func _draw() -> void:
+		var pen := HudIcon.Pen.new()
+		_paint(pen)
+		pen.draw(self)
+
+	func _paint(pen: HudIcon.Pen) -> void:
+		for i: int in strips.size():
+			if strips[i].is_visible_in_tree():
+				InkBox.slab(pen, Transform2D.IDENTITY, _rect_of(strips[i]).grow_individual(Hud.STRIP_PAD.x, Hud.STRIP_PAD.y,
+					Hud.STRIP_PAD.x, Hud.STRIP_PAD.y), Hud.SLANT, strip_colors[i], Hud.STRIP_BORDER, Vector2.ZERO)
+		for i: int in icons.size():
+			if icons[i].is_visible_in_tree():
+				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), colors[i])
+
+	## Where `control` lies in this one's space.
+	func _rect_of(control: Control) -> Rect2:
+		return get_global_transform().affine_inverse() * control.get_global_rect()
+
+
+## The info panel's stats' marks and bars (MarkArt's icons, then each bar): a bar is a slanted trough
+## in an ink border, the stat's share of its top level's value filled green and the next level's gain
+## after it hazard-striped yellow and ink.
+class StatArt:
+	extends MarkArt
+
+	var rows: Array[StatRow] = []
+
+	func _paint(pen: HudIcon.Pen) -> void:
+		super._paint(pen)
+		for row: StatRow in rows:
+			if row.root.is_visible_in_tree() and row.shows_bar:
+				_bar(pen, _rect_of(row.bar), row.fill, row.gain)
+
+	func _bar(pen: HudIcon.Pen, rect: Rect2, fill: float, gain: float) -> void:
+		var trough := Rect2(rect.position.x, rect.get_center().y - Hud.STAT_BAR / 2.0, rect.size.x, Hud.STAT_BAR)
+		InkBox.slab(pen, Transform2D.IDENTITY, trough, Hud.SLANT_METER, Hud.TROUGH, Hud.STAT_BAR_BORDER, Vector2.ZERO)
+		var place := InkBox.frame(trough.get_center(), Hud.SLANT_METER, 0.0)
+		var track := Rect2(-trough.size / 2.0, trough.size).grow(-Hud.STAT_BAR_BORDER)
+		# Any value above none, and any gain, shows at least STAT_MIN wide, the two never past the
+		# trough's end (the fill gives way to the gain there): a value low against its top level would
+		# otherwise show no fill at all.
+		var width := track.size.x
+		var gained := minf(maxf(width * gain, Hud.STAT_MIN), width) if gain > 0.0 else 0.0
+		var filled := maxf(width * clampf(fill, 0.0, 1.0), Hud.STAT_MIN) if fill > 0.0 else 0.0
+		filled = maxf(minf(filled, width - gained), 0.0)
+		if filled > 0.0:
+			pen.add_fill(place * InkBox.corners(Rect2(track.position, Vector2(filled, track.size.y))), Hud.STAT_FILL, false)
+		if gained <= 0.0:
+			return
+		var segment := place * InkBox.corners(Rect2(track.position + Vector2(filled, 0.0), Vector2(gained, track.size.y)))
+		pen.add_fill(segment, Hud.GOLD, false)
+		# Ink bands across it at 45 degrees, each cut to the segment.
+		var box := Rect2(segment[0], Vector2.ZERO)
+		for point: Vector2 in segment:
+			box = box.expand(point)
+		var x := box.position.x - box.size.y
+		while x < box.end.x:
+			var band := PackedVector2Array([Vector2(x, box.end.y), Vector2(x + Hud.HAZARD_INK, box.end.y),
+				Vector2(x + Hud.HAZARD_INK + box.size.y, box.position.y), Vector2(x + box.size.y, box.position.y)])
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(band, segment):
+				pen.add_fill(part, Hud.INK, false)
+			x += Hud.HAZARD_PERIOD
+
+
+## One stat's row of the info panel: its mark's room, its label, its bar's room, and its value: the
+## current, the chevron's room and the next level's in yellow, and what follows them ("/h"); the
+## bar's fill and gain, shares of the stat's value at the type's top level.
+class StatRow:
+	var root: HBoxContainer
+	var mark: Control
+	var mark_index: int = 0
+	var label: Label
+	var bar: Control
+	var value: Label
+	var chevron: Control
+	var next: Label
+	var suffix: Label
+	var shows_bar: bool = false
+	var fill: float = 0.0
+	var gain: float = 0.0
+
+
 ## An army card or a queue entry: the button, the card's drawn parts, the picture (a unit card's) or
 ## the glyph (an ability card's emblem, an entry's), the name, the level chip and the chip at the top
 ## right, the lock chip and its text, the cost (an amount per resource after its coin, "Free" when it
@@ -931,6 +1102,10 @@ func apply_safe_area(inset: Rect2) -> void:
 		padding.add_theme_constant_override("margin_right", roundi(full.x - inset.end.x))
 		padding.add_theme_constant_override("margin_bottom", roundi(full.y - inset.end.y))
 	_menu.custom_minimum_size.y = minf(MENU_HEIGHT, full.y * MENU_MAX_SHARE)
+	# The info panel keeps its width but where the safe area leaves less between Expedition and
+	# Build; its upgrade's layout follows at the next refresh.
+	_info_panel.custom_minimum_size.x = minf(INFO_WIDTH, inset.size.x - 2.0 * INFO_CLEAR)
+	_info_key = []
 	_army.custom_minimum_size.y = _menu.custom_minimum_size.y
 	if _menu_open:
 		# Open, or opening: on the bottom edge at its own height, which the panel grows upward
@@ -1191,28 +1366,53 @@ func research_ability_card_lines(ability: String) -> PackedStringArray:
 	return PackedStringArray([_research_ability_cards[ability].level.text, _research_ability_cards[ability].info.text])
 
 
-## The info panel's lines of stats, one a line, a change to the next level written "600 → 800".
+## The info panel's stats in words, one a line, a change to the next level written "600 → 800".
 func info_detail() -> String:
-	return "\n".join(_info_lines).replace(NEXT_MARK, " → ")
+	return "\n".join(_info_lines)
 
 
-## The info panel's upgrade button: hidden at the top level; while the building is busy, its
-## progress (upgrade_progress()).
+## The info panel itself; hidden unless a building is selected.
+func info_panel() -> Control:
+	return _info_panel
+
+
+## The key of the info panel's picture (ModelPreview.building_key: the selected building at its
+## level), and the picture, null until it is rendered.
+func info_picture_key() -> String:
+	return _info_picture_key
+
+
+func info_picture() -> Texture2D:
+	return _info_picture.texture
+
+
+## The info panel's upgrade button: hidden at the top level and while the building is busy, when
+## its meter shows in its place (upgrade_progress()).
 func upgrade_button() -> Button:
 	return _upgrade_button
 
 
-## The busy upgrade button's words, "Upgrading to Lv 2: 1m 00s left", and its fill, whose parent is
+## The busy building's meter's words, "Upgrading to Lv 2: 1m 00s left", and its fill, whose parent is
 ## the track it grows across; "" when the building is not busy.
 func upgrade_progress() -> String:
-	return _upgrade_progress.text if _upgrade_progress.visible else ""
+	return _upgrade_progress.text if _upgrade_meter.visible else ""
 
 
 func upgrade_fill() -> Control:
 	return _upgrade_fill.clip
 
 
-## Whether the info panel's title carries the "MAX" chip.
+## The upgrade button's content: its word's row, then its details' row (the costs, the time).
+func upgrade_content() -> Control:
+	return _upgrade_lines
+
+
+## The info panel's Move, which says how to move the building: drag it.
+func move_button() -> Button:
+	return _move_button
+
+
+## Whether the info panel shows the "MAX LEVEL" chip in the upgrade's place.
 func info_maxed() -> bool:
 	return _max_chip.visible
 
@@ -1944,8 +2144,8 @@ func _on_preview_rendered(key: String, texture: Texture2D) -> void:
 		_entry_preview[key].texture = framed(texture, PICTURE_CROP)
 	elif _army_page != ArmyPage.NONE and _state != null:
 		_set_pictures(_state)
-	if key == _info_type:
-		_info_picture.texture = texture
+	if key == _info_picture_key:
+		_info_picture.texture = framed(texture, TILE_CROP)
 		_run_preview()
 
 
@@ -1957,77 +2157,22 @@ func _refresh_info(state: BaseState, building: BuildingState) -> void:
 		_refresh_upgrade(state, building, false)
 		return
 	_info_key = key
+	_info_name.text = _catalog.display_name(type)
 	# While it is first constructed a building has no level to show yet.
-	var level := _building_word if building.level == 0 else "Lv %d" % building.level
-	_info_title.text = "%s   %s" % [_catalog.display_name(type), level]
-	if type != _info_type:
-		_info_type = type
-		_info_picture.texture = _preview.texture_of(type)
-		if _info_picture.texture == null:
-			_preview.request(PackedStringArray([type]))
+	_info_level.text = _building_word if building.level == 0 else "Lv %d" % building.level
+	_info_tile.theme_type_variation = tile_variation(_catalog.category_of(type))
+	# The building at its level (level 1's while it is first built); the tile's block alone until the
+	# picture comes (_on_preview_rendered).
+	var picture := ModelPreview.building_key(_catalog, type, building.level)
+	if picture != _info_picture_key:
+		_info_picture_key = picture
+		var texture := _preview.texture_of(picture)
+		_info_picture.texture = framed(texture, TILE_CROP) if texture != null else null
+		if texture == null:
+			_preview.request(PackedStringArray([picture]))
 			_run_preview()
-
-	# The current level's stats (level 1's while it is first being built), each with the
-	# next level's value after an arrow where it changes. `next` is {} at the top level,
-	# and level 1 itself while the building is first being built, so no arrow shows then.
-	var lines := PackedStringArray()
-	var stats := _catalog.level_stats(type, maxi(building.level, 1))
-	var next := _catalog.level_stats(type, building.level + 1)
-	if stats.has("hp"):
-		lines.append("Hull %s" % _level_stat(stats, next, "hp"))
-	var production: Dictionary = stats.get("produces", {})
-	var next_production: Dictionary = next.get("produces", {})
-	for res: String in _catalog.resources:
-		var produces := int(production.get(res, 0))
-		if produces > 0:
-			var rate := _with_next(Format.amount(produces), Format.amount(int(next_production.get(res, produces))))
-			lines.append("Produces %s %s/h" % [rate, _catalog.resource_name(res)])
-	var storage: Dictionary = stats.get("storage", {})
-	var next_storage: Dictionary = next.get("storage", {})
-	for res: String in _catalog.resources:
-		var stores := int(storage.get(res, 0))
-		if stores > 0:
-			var held := _with_next(Format.amount(stores), Format.amount(int(next_storage.get(res, stores))))
-			lines.append("Stores %s %s" % [held, _catalog.resource_name(res)])
-	if int(stats.get("builders", 0)) > 0:
-		lines.append("Houses %s drone" % _level_stat(stats, next, "builders"))
-	if stats.has("capacity"):
-		lines.append("Capacity %s" % _level_stat(stats, next, "capacity"))
-	if type == _catalog.housing_type:
-		lines.append("Army housed %s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())])
-	if _producers.has(type):
-		# With no Hangar, what the training header says.
-		if state.housing_capacity() == 0:
-			lines.append(NO_HANGAR)
-		else:
-			lines.append("Housing %s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())])
-	if type == _catalog.foundry_type:
-		lines.append("Stock %d / %d" % [state.stock_total(), state.foundry_capacity()])
-	var combat := PackedStringArray()
-	if stats.has("damage"):
-		combat.append("Damage %s" % _level_stat(stats, next, "damage"))
-	if stats.has("range_cells"):
-		combat.append("Range %s" % _level_stat(stats, next, "range_cells"))
-	if not combat.is_empty():
-		lines.append("   ".join(combat))
-	if stats.has("fire_ms"):
-		var fire_ms := int(stats["fire_ms"])
-		var interval := _with_next(_seconds(fire_ms), _seconds(int(next.get("fire_ms", fire_ms))))
-		lines.append("Fires every %s s" % interval)
-	var targets := _catalog.targets_of(type)
-	if targets != "":
-		lines.append("Targets %s" % ("air and ground" if targets == "both" else targets))
-	if _catalog.is_hidden(type):
-		lines.append("Hidden from attackers")
-	_info_lines = lines
-	while _info_rows.get_child_count() < lines.size():
-		_build_info_row()
-	for i: int in _info_rows.get_child_count():
-		var row := _info_rows.get_child(i) as HBoxContainer
-		row.visible = i < lines.size()
-		if row.visible:
-			_set_info_row(row, lines[i])
-	# A finished producer trains; a finished research building researches.
+	_refresh_stats(state, building)
+	# A finished producer trains; a finished Foundry makes; a finished research building researches.
 	var page := _page_for(type)
 	_action_button.visible = page != ArmyPage.NONE and building.level >= 1
 	_action_button.text = "Train"
@@ -2038,104 +2183,302 @@ func _refresh_info(state: BaseState, building: BuildingState) -> void:
 	_refresh_upgrade(state, building, true)
 
 
-## The info panel's upgrade button and its note: its text (`with_text`, when the panel's text is
-## rebuilt) from the level, and whether it can be pressed from the state's check, which the
-## resources move every second. While the building is busy the button is a disabled progress fill
-## across it, the share of the build's time gone, with the time left on it; at the top level it
-## hides and the title carries the "MAX" chip.
+## The stats of the building's current level (level 1's while it is first being built), a row each,
+## only those the level has, each with the next level's value where it changes: a bar for the stats
+## a level scales (hull, production, storage, capacity, damage, range), a value alone for the rest.
+## The rows are made as they first grow that many; the words go to info_detail.
+func _refresh_stats(state: BaseState, building: BuildingState) -> void:
+	var type := building.type
+	var stats := _catalog.level_stats(type, maxi(building.level, 1))
+	# {} at the top level, and level 1 itself while the building is first being built, so no
+	# change shows then.
+	var next := _catalog.level_stats(type, building.level + 1)
+	var top := _catalog.level_stats(type, _catalog.max_level(type))
+	_info_lines = PackedStringArray()
+	var count := 0
+	if stats.has("hp"):
+		count = _scaled_stat(count, "hull", STAT_FILL, "Hull", stats, next, top, "hp", "", "")
+	for res: String in _catalog.resources:
+		var color := _resource_color(res)
+		if int((stats.get("produces", _NO_COST) as Dictionary).get(res, 0)) > 0:
+			count = _scaled_stat(count, res, color, "Produces", stats.get("produces", _NO_COST),
+				next.get("produces", _NO_COST), top.get("produces", _NO_COST), res, "/h", " %s/h" % _catalog.resource_name(res))
+	for res: String in _catalog.resources:
+		if int((stats.get("storage", _NO_COST) as Dictionary).get(res, 0)) > 0:
+			count = _scaled_stat(count, res, _resource_color(res), "Stores", stats.get("storage", _NO_COST),
+				next.get("storage", _NO_COST), top.get("storage", _NO_COST), res, "", " %s" % _catalog.resource_name(res))
+	if int(stats.get("builders", 0)) > 0:
+		var drones := _with_next(stats, next, "builders")
+		count = _plain_stat(count, "drones", ACCENT, "Drones", drones[0], drones[1], "",
+			"Houses %s drone" % _words(drones))
+	if stats.has("capacity"):
+		count = _scaled_stat(count, "army", MaterialKit.ARMY, "Capacity", stats, next, top, "capacity", "", "")
+	var housing := "%s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())]
+	if type == _catalog.housing_type:
+		count = _plain_stat(count, "army", MaterialKit.ARMY, "Housed", housing, "", "", "Army housed " + housing)
+	if _producers.has(type):
+		# With no Hangar, what the training header says.
+		if state.housing_capacity() == 0:
+			count = _plain_stat(count, "army", MaterialKit.ARMY, NO_HANGAR, "", "", "", NO_HANGAR)
+		else:
+			count = _plain_stat(count, "army", MaterialKit.ARMY, "Housing", housing, "", "", "Housing " + housing)
+	if type == _catalog.foundry_type:
+		var stock := "%d / %d" % [state.stock_total(), state.foundry_capacity()]
+		count = _plain_stat(count, "swarm", MaterialKit.NANITE_GREEN, "Stock", stock, "", "", "Stock " + stock)
+	if stats.has("damage"):
+		count = _scaled_stat(count, "damage", RAID, "Damage", stats, next, top, "damage", "", "")
+	if stats.has("range_cells"):
+		count = _scaled_stat(count, "range", ACCENT, "Range", stats, next, top, "range_cells", "", "")
+	if stats.has("fire_ms"):
+		var fire_ms := int(stats["fire_ms"])
+		var now := _seconds(fire_ms)
+		var then := _seconds(int(next.get("fire_ms", fire_ms)))
+		then = "" if then == now else then
+		count = _plain_stat(count, "clock", PAPER, "Fires every", now, then, "s",
+			"Fires every %s s" % _words(PackedStringArray([now, then])))
+	var targets := _catalog.targets_of(type)
+	if targets != "":
+		var against := "air and ground" if targets == "both" else targets
+		count = _plain_stat(count, "targets", PAPER, "Targets", against.left(1).to_upper() + against.substr(1), "", "",
+			"Targets " + against)
+	if _catalog.is_hidden(type):
+		count = _plain_stat(count, "hidden", PAPER, "Hidden from attackers", "", "", "", "Hidden from attackers")
+	for i: int in _stat_rows.size():
+		_stat_rows[i].root.visible = i < count
+	_stat_art.queue_redraw()
+
+
+## A stat a level scales, `field` of `stats` (and of `next` and `top`, the next and the top level's):
+## row `index` with its bar, its value after `suffix` and its words after `words`. Returns the next
+## row's index.
+func _scaled_stat(index: int, mark: String, color: Color, label: String, stats: Dictionary, next: Dictionary,
+		top: Dictionary, field: String, suffix: String, words: String) -> int:
+	var value := int(stats.get(field, 0))
+	var then := int(next.get(field, value))
+	var most := maxi(int(top.get(field, value)), maxi(value, then))
+	var values := _with_next(stats, next, field)
+	var row := _stat_row(index, mark, color, label, values[0], values[1], suffix)
+	row.shows_bar = true
+	row.fill = float(value) / most if most > 0 else 0.0
+	row.gain = float(maxi(then - value, 0)) / most if most > 0 else 0.0
+	_info_lines.append("%s %s%s" % [label, _words(values), words])
+	return index + 1
+
+
+## A stat shown as a value alone: row `index`, `value` (and the next level's `next`, "" when it does
+## not change) before `suffix`, and its words `words`. Returns the next row's index.
+func _plain_stat(index: int, mark: String, color: Color, label: String, value: String, next: String, suffix: String,
+		words: String) -> int:
+	var row := _stat_row(index, mark, color, label, value, next, suffix)
+	row.shows_bar = false
+	_info_lines.append(words)
+	return index + 1
+
+
+## Row `index`, made if it is not yet, showing its mark, its label and its value.
+func _stat_row(index: int, mark: String, color: Color, label: String, value: String, next: String,
+		suffix: String) -> StatRow:
+	while _stat_rows.size() <= index:
+		_build_stat_row()
+	var row := _stat_rows[index]
+	_stat_art.set_icon(row.mark_index, mark, color)
+	row.label.text = label
+	row.value.text = value
+	row.chevron.visible = next != ""
+	row.next.visible = next != ""
+	row.next.text = next
+	row.suffix.text = suffix
+	row.suffix.visible = suffix != "" and value != ""
+	return row
+
+
+## The value of `field` and, when the next level changes it, the next level's; "" for none.
+func _with_next(stats: Dictionary, next: Dictionary, field: String) -> PackedStringArray:
+	var value := int(stats.get(field, 0))
+	var then := int(next.get(field, value))
+	return PackedStringArray([Format.amount(value), "" if then == value else Format.amount(then)])
+
+
+## A value and its next in words, "600 → 800", or the value alone.
+static func _words(values: PackedStringArray) -> String:
+	return values[0] if values[1] == "" else "%s → %s" % [values[0], values[1]]
+
+
+## The info panel's upgrade: its button, with the next level's cost (each amount after its icon, in
+## the shortfall's red where the base cannot pay it) and time; disabled while the check fails, still
+## yellow when only the resources are short, else on the trough's fill with its reason on a strip
+## in place of the time. While the building is busy, the slanted meter of its progress in the button's
+## place, with the time left over it; at the top level, the "MAX LEVEL" chip. The text is set when
+## the panel's is rebuilt (`with_text`); the check runs every refresh, the resources moving every
+## second, and changes the button only when its result or a shortfall did.
 func _refresh_upgrade(state: BaseState, building: BuildingState, with_text: bool) -> void:
 	var type := building.type
 	var busy := building.is_busy()
 	var top := not busy and building.level >= _catalog.max_level(type)
-	_upgrade_note.text = ""
-	_upgrade_note.visible = false
 	_max_chip.visible = top
-	_upgrade_button.visible = not top
-	_upgrade_track.visible = busy
-	_upgrade_progress.visible = busy
+	_upgrade_button.visible = not top and not busy
+	_upgrade_meter.visible = busy
 	if top:
 		return
 	if busy:
-		_upgrade_button.disabled = true
 		if with_text:
-			_upgrade_button.theme_type_variation = &"ProgressButton"
-			_upgrade_button.text = ""
 			var left := state.seconds_left(building.id)
 			var what := "Under construction" if building.level == 0 else "Upgrading to Lv %d" % building.target_level
 			_upgrade_progress.text = "%s: %s left" % [what, Format.duration(left)]
 			var total := int(_catalog.level_stats(type, building.target_level).get("build_seconds", 0))
 			_upgrade_fill.set_fraction(1.0 - float(left) / total if total > 0 else 1.0)
 		return
+	var next := _catalog.level_stats(type, building.level + 1)
 	if with_text:
-		_upgrade_button.theme_type_variation = &"UpgradeButton"
-		var next := _catalog.level_stats(type, building.level + 1)
-		_upgrade_button.text = "Upgrade to Lv %d   %s   (%s)" % [
-			building.level + 1,
-			Format.cost(next.get("cost", {}), _catalog),
-			Format.duration(int(next.get("build_seconds", 0))),
-		]
+		_show_upgrade_cost(next.get("cost", _NO_COST), Format.duration(int(next.get("build_seconds", 0))))
 	var error := state.check_upgrade(building.id)
+	var changed := error != _upgrade_error
+	for res: String in _catalog.resources:
+		var short: bool = state.resources[res] < int(_upgrade_cost.get(res, 0))
+		if short != _upgrade_short.get(res, false):
+			_upgrade_short[res] = short
+			changed = true
+	if not changed:
+		return
+	_upgrade_error = error
+	var refused := error != "" and error != BaseState.ERR_FUNDS
 	_upgrade_button.disabled = error != ""
-	_upgrade_note.text = "" if error == "" else error_text(error)
-	_upgrade_note.visible = error != ""
+	# Short of resources only, it stays yellow, its numbers red; refused for another reason, it turns
+	# to the trough's fill, its words in paper, and says why where the time was.
+	_upgrade_button.theme_type_variation = &"UpgradeButton" if refused or error == "" else &"UpgradeShort"
+	var words := TEXT if refused else INK
+	_upgrade_word.add_theme_color_override("font_color", words)
+	_upgrade_time.add_theme_color_override("font_color", words)
+	for res: String in _catalog.resources:
+		_upgrade_costs[res].add_theme_color_override("font_color", SHORT if _upgrade_short.get(res, false) else words)
+	_upgrade_clock.visible = not refused
+	_upgrade_time.visible = not refused
+	_upgrade_reason.visible = refused
+	if refused:
+		_upgrade_reason.text = _upgrade_refusal(error, next)
+	_upgrade_art.queue_redraw()
 
 
-## A whole-number stat of this level, with the next level's after an arrow when it changes.
-func _level_stat(stats: Dictionary, next: Dictionary, field: String) -> String:
-	var value := int(stats[field])
-	return _with_next(Format.amount(value), Format.amount(int(next.get(field, value))))
+## Why the upgrade cannot start, in a strip's few words: the Command Center level it needs, no free
+## drone, or the error's text.
+func _upgrade_refusal(error: String, next: Dictionary) -> String:
+	if error == BaseState.ERR_CC_LEVEL:
+		return "Needs CC %d" % int(next.get("requires_cc", 1))
+	if error == BaseState.ERR_NO_BUILDER:
+		return "No free drone"
+	return error_text(error)
 
 
-## "600", or "600→800" (NEXT_MARK) when the next level's value differs, which the row draws as a
-## chevron before the next value.
-func _with_next(value: String, next_value: String) -> String:
-	return value if next_value == value else value + NEXT_MARK + next_value
+## The upgrade button's `cost` and `time`, laid out by the first of UPGRADE_FITS whose one line fits
+## the button, else the word over the rest in the first whose rest fits, else the last.
+func _show_upgrade_cost(cost: Dictionary, time: String) -> void:
+	_upgrade_cost = cost
+	_upgrade_error = "?"
+	_upgrade_time.text = time
+	var room := _upgrade_room()
+	var word := _text_width(_upgrade_word.text, &"UpgradeWord")
+	var chosen: Array = UPGRADE_FITS[UPGRADE_FITS.size() - 1]
+	var one_line := false
+	for fit: Array in UPGRADE_FITS:
+		if word + UPGRADE_SEPARATION + _upgrade_details_width(cost, fit) <= room:
+			chosen = fit
+			one_line = true
+			break
+	if not one_line:
+		for fit: Array in UPGRADE_FITS:
+			if _upgrade_details_width(cost, fit) <= room:
+				chosen = fit
+				break
+	for res: String in _catalog.resources:
+		var amount := int(cost.get(res, 0))
+		_upgrade_gaps[res].visible = amount > 0
+		_upgrade_icons[res].visible = amount > 0
+		_upgrade_icons[res].custom_minimum_size = Vector2.ONE * float(chosen[1])
+		_upgrade_costs[res].visible = amount > 0
+		_upgrade_costs[res].theme_type_variation = chosen[0]
+		_upgrade_costs[res].text = Format.compact(amount) if chosen[2] else Format.amount(amount)
+	# One line: the word first in the details' row; two: the word over it.
+	var word_row := _upgrade_lines.get_child(0) as HBoxContainer
+	if one_line != (_upgrade_word.get_parent() == _upgrade_details):
+		_upgrade_word.get_parent().remove_child(_upgrade_word)
+		if one_line:
+			_upgrade_details.add_child(_upgrade_word)
+			_upgrade_details.move_child(_upgrade_word, 0)
+		else:
+			word_row.add_child(_upgrade_word)
+	word_row.visible = not one_line
 
 
-## One info line's row: a label for the line up to its first NEXT_MARK, then for each mark (two at
-## most, "Damage 12→14   Range 7→8") a chevron, the next value in the accent and the rest of the line.
-func _build_info_row() -> void:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 5)
-	_info_rows.add_child(row)
-	var first := Label.new()
-	first.theme_type_variation = &"InfoDetail"
-	row.add_child(first)
-	for k: int in 2:
-		var chevron := HudIcon.new()
-		chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chevron.kind = "chevron"
-		chevron.color = ACCENT
-		chevron.custom_minimum_size = Vector2.ONE * CHEVRON_SIZE
-		chevron.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(chevron)
-		var next := Label.new()
-		next.theme_type_variation = &"InfoNext"
-		row.add_child(next)
-		var rest := Label.new()
-		rest.theme_type_variation = &"InfoDetail"
-		row.add_child(rest)
+## How wide the upgrade's details row is at `fit` (UPGRADE_FITS), as its row lays it out: per cost
+## its gap, its icon and its number, then the gap, the clock and the time, UPGRADE_SEPARATION between
+## each two.
+func _upgrade_details_width(cost: Dictionary, fit: Array) -> float:
+	var width := UPGRADE_GAP + CLOCK_SIZE + _text_width(_upgrade_time.text, fit[0])
+	var parts := 3
+	for res: String in _catalog.resources:
+		var amount := int(cost.get(res, 0))
+		if amount > 0:
+			width += UPGRADE_GAP + float(fit[1]) + _text_width(Format.compact(amount) if fit[2] else Format.amount(amount), fit[0])
+			parts += 3
+	return width + (parts - 1) * UPGRADE_SEPARATION
 
 
-## Shows `line` on `row` (_build_info_row): the next value after each NEXT_MARK runs to the first
-## space, the rest of that part after it.
-func _set_info_row(row: HBoxContainer, line: String) -> void:
-	var parts := line.split(NEXT_MARK)
-	(row.get_child(0) as Label).text = parts[0]
-	for k: int in 2:
-		var shown := k + 1 < parts.size()
-		var next := row.get_child(2 + 3 * k) as Label
-		var rest := row.get_child(3 + 3 * k) as Label
-		row.get_child(1 + 3 * k).visible = shown
-		next.visible = shown
-		rest.visible = false
-		if shown:
-			var after := parts[k + 1]
-			var space := after.find(" ")
-			next.text = after if space < 0 else after.substr(0, space)
-			rest.text = "" if space < 0 else after.substr(space + 1)
-			rest.visible = rest.text != ""
+## The room inside the upgrade button for its content: the panel's content less the buttons beside it.
+func _upgrade_room() -> float:
+	var row := _info_panel.custom_minimum_size.x - INFO_MARGINS[0] - INFO_MARGINS[1]
+	row -= _move_button.get_combined_minimum_size().x + INFO_GAP
+	if _action_button.visible:
+		row -= _action_button.get_combined_minimum_size().x + INFO_GAP
+	return row - 2.0 * UPGRADE_PAD - SHADOW_BIG.x
+
+
+## `text`'s width in `variation`'s font and size.
+func _text_width(text: String, variation: StringName) -> float:
+	return _theme.get_font("font", variation).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		_theme.get_font_size("font_size", variation)).x
+
+
+## One stat's row (StatRow) at the end of the stats: its mark's room, its label, its bar's room
+## filling what is left, and its value (the current, a chevron's room, the next level's in yellow,
+## and what follows), right-aligned.
+func _build_stat_row() -> void:
+	var row := StatRow.new()
+	row.root = HBoxContainer.new()
+	row.root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.root.custom_minimum_size = Vector2(0, STAT_HEIGHT)
+	row.root.add_theme_constant_override("separation", 10)
+	_info_rows.add_child(row.root)
+	row.mark = _spacer(row.root, Vector2.ONE * STAT_MARK)
+	row.mark_index = _stat_art.add_icon(row.mark, "", PAPER)
+	row.label = Label.new()
+	row.label.theme_type_variation = &"InfoDetail"
+	row.label.custom_minimum_size = Vector2(STAT_LABEL, 0)
+	row.label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.root.add_child(row.label)
+	row.bar = Control.new()
+	row.bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.root.add_child(row.bar)
+	var value := HBoxContainer.new()
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	value.custom_minimum_size = Vector2(STAT_VALUE, 0)
+	value.alignment = BoxContainer.ALIGNMENT_END
+	value.add_theme_constant_override("separation", 5)
+	row.root.add_child(value)
+	row.value = Label.new()
+	row.value.theme_type_variation = &"InfoDetail"
+	value.add_child(row.value)
+	row.chevron = _spacer(value, Vector2.ONE * CHEVRON_SIZE)
+	_stat_art.add_icon(row.chevron, "chevron", GOLD)
+	row.next = Label.new()
+	row.next.theme_type_variation = &"InfoNext"
+	value.add_child(row.next)
+	row.suffix = Label.new()
+	row.suffix.theme_type_variation = &"InfoDetail"
+	value.add_child(row.suffix)
+	row.root.sort_children.connect(_stat_art.queue_redraw)
+	_stat_rows.append(row)
+	_stat_art.rows.append(row)
 
 
 ## 800 -> "0.8", 5000 -> "5"
@@ -3317,82 +3660,215 @@ func _build_place_bar() -> void:
 	_place_bar = panel
 
 
-## The info panel, bottom centre: a header of the building's picture, its title (and the "MAX" chip
-## at its top level), Train, Make or Research, and Close; its stat rows; the upgrade button, with
-## its progress fill and words for a busy building; and the note under it.
+## The info panel, bottom centre (docs/reference/hud.md, **Info panel**): the floating panel, as wide
+## for every building (apply_safe_area). At its left the picture's tile; beside it the header (the
+## name, the level's chip, the close button) over the stats' rows (_build_stat_row), their marks and
+## bars drawn by one StatArt over the panel; along the bottom the action row: Upgrade (its word, cost
+## and time, or its reason), or in its place the busy building's meter or the "MAX LEVEL" chip; then
+## Train, Make or Research; then Move.
 func _build_info_panel() -> void:
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(460, 0)
-	_root.add_child(panel)
-	_anchor_bottom(panel)
+	_info_panel = PanelContainer.new()
+	_info_panel.custom_minimum_size = Vector2(INFO_WIDTH, 0)
+	_root.add_child(_info_panel)
+	_anchor_bottom(_info_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	panel.add_child(column)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 12)
+	_info_panel.add_child(column)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 16)
+	column.add_child(top)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	column.add_child(header)
+	# The tile: the category's block (its variation), and the picture turned with it.
+	_info_tile = Panel.new()
+	_info_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_tile.custom_minimum_size = INFO_TILE
+	_info_tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_info_tile.theme_type_variation = tile_variation(_catalog.categories[0])
+	top.add_child(_info_tile)
+	var turned := Control.new()
+	turned.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_tile.add_child(turned)
+	turned.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	turned.rotation_degrees = TILE_TURN
+	turned.pivot_offset_ratio = Vector2(0.5, 0.5)
 	_info_picture = TextureRect.new()
 	_info_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_info_picture.custom_minimum_size = INFO_PICTURE
 	_info_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_info_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	header.add_child(_info_picture)
-	_info_title = Label.new()
-	_info_title.theme_type_variation = &"InfoTitle"
-	_info_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(_info_title)
-	_max_chip = PanelContainer.new()
-	_max_chip.theme_type_variation = &"MaxChip"
-	_max_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_max_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_max_chip.visible = false
-	header.add_child(_max_chip)
-	var max_text := Label.new()
-	max_text.theme_type_variation = &"LockText"
-	max_text.text = "MAX"
-	_max_chip.add_child(max_text)
+	turned.add_child(_info_picture)
+	_info_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_info_picture.offset_left = BORDER
+	_info_picture.offset_top = BORDER
+	_info_picture.offset_right = -BORDER
+	_info_picture.offset_bottom = -BORDER
+
+	var right := VBoxContainer.new()
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 6)
+	top.add_child(right)
+	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 14)
+	right.add_child(header)
+	_info_name = Label.new()
+	_info_name.theme_type_variation = &"InfoName"
+	_info_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_info_name.rotation_degrees = INFO_NAME_TURN
+	_info_name.pivot_offset_ratio = Vector2(0.5, 0.5)
+	header.add_child(_info_name)
+	var chip := PanelContainer.new()
+	chip.theme_type_variation = &"LevelChip"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(chip)
+	_info_level = Label.new()
+	_info_level.theme_type_variation = &"LevelText"
+	chip.add_child(_info_level)
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
-	_action_button = _button("Train", ACTION_SIZE, &"ConfirmButton")
-	_action_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_action_button.pressed.connect(_on_action_pressed)
-	header.add_child(_action_button)
-	var close := _button("Close", INFO_CLOSE_SIZE, &"", &"ui_tap_soft")
+	var close := _button("", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	add_cross(close)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(func() -> void: close_pressed.emit())
 	header.add_child(close)
-
 	_info_rows = VBoxContainer.new()
-	_info_rows.add_theme_constant_override("separation", 0)
-	column.add_child(_info_rows)
-	_upgrade_button = _button("", Vector2(0, UPGRADE_HEIGHT), &"UpgradeButton")
+	_info_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_rows.add_theme_constant_override("separation", 2)
+	right.add_child(_info_rows)
+
+	var actions := HBoxContainer.new()
+	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	actions.add_theme_constant_override("separation", INFO_GAP)
+	column.add_child(actions)
+	_build_upgrade_button(actions)
+	_build_upgrade_meter(actions)
+	_max_chip = HBoxContainer.new()
+	_max_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_max_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_max_chip.visible = false
+	actions.add_child(_max_chip)
+	var max_box := PanelContainer.new()
+	max_box.theme_type_variation = &"MaxLevelChip"
+	max_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	max_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_max_chip.add_child(max_box)
+	var max_text := Label.new()
+	max_text.theme_type_variation = &"MaxLevelText"
+	max_text.text = "Max level"
+	max_box.add_child(max_text)
+	_action_button = _button("Train", ACTION_SIZE, &"ConfirmButton")
+	_action_button.pressed.connect(_on_action_pressed)
+	actions.add_child(_action_button)
+	# Moving is the drag of the selected building; Move says so.
+	_move_button = _button("Move", MOVE_SIZE, &"BarButton", &"ui_tap_soft")
+	_move_button.pressed.connect(func() -> void: show_message("Drag the building to move it"))
+	actions.add_child(_move_button)
+
+	# The stats' marks and bars, over the whole panel's content.
+	_stat_art = StatArt.new()
+	_stat_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_panel.add_child(_stat_art)
+
+
+## The upgrade button in `parent`, filling the action row's room: on its body (sinking with it) its
+## word, then a cost per resource after its icon's room, the clock's room and the time, and the
+## reason's strip for a refusal, on one line or the word over the rest (_show_upgrade_cost); its
+## icons and strip drawn by its MarkArt. Pressed, it starts the upgrade; refused, it buzzes.
+func _build_upgrade_button(parent: Control) -> void:
+	_upgrade_button = _button("", Vector2(0, ACTION_HEIGHT), &"UpgradeButton")
+	_upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_upgrade_button.pressed.connect(func() -> void: upgrade_pressed.emit())
-	column.add_child(_upgrade_button)
-	# The progress fill across the button's inside, under the words, both shown while busy.
-	_upgrade_track = Control.new()
-	_upgrade_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_upgrade_button.add_child(_upgrade_track)
-	_upgrade_track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_upgrade_track.offset_left = BORDER
-	_upgrade_track.offset_top = BORDER
-	_upgrade_track.offset_right = -BORDER
-	_upgrade_track.offset_bottom = -BORDER
-	_upgrade_fill = _build_fill(_upgrade_track, UPGRADE_KEY, Vector2(0, UPGRADE_HEIGHT - 2 * BORDER), GOLD, 0.5, SLANT)
-	_upgrade_track.resized.connect(func() -> void: _upgrade_fill.resize(_upgrade_track.size))
+	_upgrade_button.gui_input.connect(_on_card_input.bind(_upgrade_button))
+	parent.add_child(_upgrade_button)
+	var body := _card_body(_upgrade_button, SHADOW_BIG.x)
+	# Under the words, so the reason's strip lies behind its text.
+	_upgrade_art = MarkArt.new()
+	_upgrade_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(_upgrade_art)
+	_upgrade_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_upgrade_lines = VBoxContainer.new()
+	_upgrade_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	_upgrade_lines.add_theme_constant_override("separation", -4)
+	body.add_child(_upgrade_lines)
+	_upgrade_lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_upgrade_lines.offset_left = UPGRADE_PAD
+	_upgrade_lines.offset_right = -UPGRADE_PAD
+	var word_row := HBoxContainer.new()
+	word_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	word_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_upgrade_lines.add_child(word_row)
+	_upgrade_word = Label.new()
+	_upgrade_word.theme_type_variation = &"UpgradeWord"
+	_upgrade_word.text = "Upgrade"
+	_upgrade_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	word_row.add_child(_upgrade_word)
+	_upgrade_details = HBoxContainer.new()
+	_upgrade_details.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_details.alignment = BoxContainer.ALIGNMENT_CENTER
+	_upgrade_details.add_theme_constant_override("separation", int(UPGRADE_SEPARATION))
+	_upgrade_lines.add_child(_upgrade_details)
+	for res: String in _catalog.resources:
+		_upgrade_gaps[res] = _spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
+		_upgrade_icons[res] = _spacer(_upgrade_details, COST_ICON)
+		_upgrade_art.add_icon(_upgrade_icons[res], res, _resource_color(res))
+		_upgrade_costs[res] = _card_label(_upgrade_details, "", &"UpgradeCost")
+	_spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
+	_upgrade_clock = _spacer(_upgrade_details, Vector2.ONE * CLOCK_SIZE)
+	_upgrade_art.add_icon(_upgrade_clock, "clock", PAPER)
+	_upgrade_time = _card_label(_upgrade_details, "", &"UpgradeCost")
+	_upgrade_reason = _card_label(_upgrade_details, "", &"InkCardStrip")
+	_upgrade_reason.visible = false
+	_upgrade_art.strips.append(_upgrade_reason)
+	_upgrade_art.strip_colors.append(ALERT)
+	_upgrade_details.sort_children.connect(_upgrade_art.queue_redraw)
+
+
+## The busy building's meter in `parent`, in the upgrade button's place: lane 1's slanted trough with
+## the yellow stripes grown across it by the share of the build's time gone, its ink border again over
+## them, and the time left over it.
+func _build_upgrade_meter(parent: Control) -> void:
+	_upgrade_meter = Control.new()
+	_upgrade_meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_upgrade_meter.custom_minimum_size = Vector2(0, ACTION_HEIGHT)
+	_upgrade_meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_upgrade_meter.visible = false
+	parent.add_child(_upgrade_meter)
+	var trough := Panel.new()
+	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trough.theme_type_variation = &"MeterTrough"
+	_upgrade_meter.add_child(trough)
+	trough.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	trough.offset_top = BUSY_INSET
+	trough.offset_bottom = -BUSY_INSET
+	var track := Control.new()
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trough.add_child(track)
+	track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	track.offset_left = BORDER
+	track.offset_top = BORDER
+	track.offset_right = -BORDER
+	track.offset_bottom = -BORDER
+	_upgrade_fill = _build_fill(track, UPGRADE_KEY, Vector2(0, ACTION_HEIGHT - 2 * (BUSY_INSET + BORDER)), GOLD, 0.5,
+		SLANT_METER)
+	track.resized.connect(func() -> void: _upgrade_fill.resize(track.size))
+	var frame := Panel.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.theme_type_variation = &"MeterFrame"
+	trough.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_upgrade_progress = Label.new()
 	_upgrade_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_upgrade_progress.theme_type_variation = &"ProgressText"
 	_upgrade_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_upgrade_progress.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_upgrade_button.add_child(_upgrade_progress)
+	trough.add_child(_upgrade_progress)
 	_upgrade_progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_upgrade_note = Label.new()
-	_upgrade_note.theme_type_variation = &"InfoNote"
-	column.add_child(_upgrade_note)
-	_info_panel = panel
 
 
 ## Top centre, 96 down, clear of the top bar: a yellow caption box, slanted and turned a little,
@@ -3598,11 +4074,14 @@ func _make_theme() -> Theme:
 		BAR_TEXT, 0, INK)
 	_ink_button(ui, &"BarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
-	_ink_button(ui, &"UpgradeButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER, SHADOW_TOAST, Vector2.ONE * BUTTON_MARGIN),
-		BODY_FONT, 24, 0, INK)
-	ui.set_type_variation(&"ProgressButton", &"Button")
-	ui.set_stylebox("disabled", &"ProgressButton", _ink(TROUGH, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST,
-		Vector2.ONE * BUTTON_MARGIN))
+	# The info panel's upgrade: yellow; refused, on the trough's fill; short of resources only, still
+	# yellow (UpgradeShort), its numbers red. Its content is its own labels (UpgradeWord, UpgradeCost).
+	var upgrade := _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, Vector2(UPGRADE_PAD, BUTTON_MARGIN))
+	_ink_button(ui, &"UpgradeButton", upgrade, wide, BAR_TEXT, 0, INK)
+	ui.set_stylebox("disabled", &"UpgradeButton", _ink(TROUGH, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG,
+		Vector2(UPGRADE_PAD, BUTTON_MARGIN)))
+	_ink_button(ui, &"UpgradeShort", upgrade, wide, BAR_TEXT, 0, INK)
+	ui.set_stylebox("disabled", &"UpgradeShort", upgrade)
 	# The dev chips: grey, a thin ink border, dim text in the body face, upright.
 	_ink_button(ui, &"DebugButton", _ink(CARD_DISABLED, Color.TRANSPARENT, 0.0, 2, Vector2(3, 3),
 		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 16, 0, TEXT_DIM)
@@ -3636,11 +4115,23 @@ func _make_theme() -> Theme:
 			_ink_card(ui, card_variation(category, false, alternate), PAPER, tint, alternate)
 	for alternate: int in 2:
 		_ink_card(ui, card_variation("", true, alternate), LOCKED_CARD, LOCKED_BLOCK, alternate)
-	# The chips on the dark cards and the info panel: yellow strips with ink text.
-	for variation: StringName in [&"LockChip", &"MaxChip"]:
-		var chip := _ink(GOLD, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), CHIP_PAD + Vector2(3, 0))
-		ui.set_type_variation(variation, &"PanelContainer")
-		ui.set_stylebox("panel", variation, chip)
+	# The chips on the dark cards: yellow strips with ink text.
+	var lock_chip := _ink(GOLD, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), CHIP_PAD + Vector2(3, 0))
+	ui.set_type_variation(&"LockChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"LockChip", lock_chip)
+	# The info panel's picture tiles (tile_variation), a category's block as a build card's header is,
+	# turned; its level's paper chip, and the "MAX LEVEL" chip in the upgrade's place.
+	var tiles := PackedStringArray()
+	for type: String in _catalog.types():
+		if not tiles.has(_catalog.category_of(type)):
+			tiles.append(_catalog.category_of(type))
+	for key: String in tiles:
+		_tile(ui, key, CATEGORY_STRIPE.get(key, ACCENT))
+	ui.set_type_variation(&"LevelChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"LevelChip", _ink(PAPER, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), Vector2(10, 0)))
+	ui.set_type_variation(&"MaxLevelChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"MaxLevelChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
+		Vector2(22, 4)))
 
 	_label_variation(ui, &"CardName", 22, TEXT, 0)
 	_label_variation(ui, &"CardCost", 20, TEXT, 0)
@@ -3664,6 +4155,14 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"BadgeText", 24, INK, 0, DISPLAY_FONT)
 	_label_variation(ui, &"MeterText", 26, TEXT, 5, _meter_font())
 	_label_variation(ui, &"InfoTitle", 30, TEXT, 0, DISPLAY_FONT)
+	# The info panel: the building's name in yellow; its level and the top level's chip in ink; the
+	# upgrade's word and its costs.
+	_label_variation(ui, &"InfoName", 36, GOLD, 0, spaced)
+	_label_variation(ui, &"LevelText", 22, INK, 0, spaced)
+	_label_variation(ui, &"MaxLevelText", 30, INK, 0, wide)
+	_label_variation(ui, &"UpgradeWord", 34, INK, 0, wide)
+	_label_variation(ui, &"UpgradeCost", 24, INK, 0)
+	_label_variation(ui, &"UpgradeCostSmall", 20, INK, 0)
 	_label_variation(ui, &"InfoDetail", 19, TEXT, 0)
 	_label_variation(ui, &"InfoNote", 19, WARNING, 0)
 	_label_variation(ui, &"ToastText", 25, INK, 0, spaced)
@@ -3682,9 +4181,9 @@ func _make_theme() -> Theme:
 	# lies over its progress fill, so its text is outlined.
 	_label_variation(ui, &"QueueHeadName", 19, TEXT, 2)
 	_label_variation(ui, &"QueueHeadTime", 17, TEXT_DIM, 2)
-	# The info panel: a next level's value in the accent after the chevron; a busy building's
-	# upgrade button's words, outlined over its fill.
-	_label_variation(ui, &"InfoNext", 19, ACCENT, 0)
+	# The info panel: a next level's value in yellow after the chevron; a busy building's meter's
+	# words, outlined over its fill.
+	_label_variation(ui, &"InfoNext", 19, GOLD, 0)
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
 	# Settings: the rows' names; the volume sliders, a thick slanted trough as the meters' that a yellow
@@ -3831,6 +4330,24 @@ static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color
 	ui.set_type_variation(variation, &"Button")
 	_ink_states(ui, variation, box)
 	ui.set_stylebox("disabled", variation, box)
+
+
+## A picture's tile (tile_variation) for `key`, a building's category (any type's, the Command
+## Center's own included): its block of `tint` with its band and
+## halftone, as a build card's header is, in an ink border over a small hard shadow, turned TILE_TURN.
+static func _tile(ui: Theme, key: String, tint: Color) -> void:
+	var box := _ink(tint, Color.TRANSPARENT, 0.0, BORDER, SHADOW_SMALL, Vector2.ZERO)
+	box.turn = TILE_TURN
+	box.header = INFO_TILE.y - 2 * BORDER
+	box.header_fill = tint
+	box.header_band = tint.lerp(Color.WHITE, HEADER_BAND_WHITE)
+	ui.set_type_variation(tile_variation(key), &"Panel")
+	ui.set_stylebox("panel", tile_variation(key), box)
+
+
+## The variation of a picture's tile for `key`, a category.
+static func tile_variation(key: String) -> StringName:
+	return StringName("PictureTile_%s" % key)
 
 
 ## The variation of a build card in `category` (or locked, whatever its category), turned one way or,
