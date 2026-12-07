@@ -205,11 +205,6 @@ const STRIP_BORDER := 3.0
 const CARD_GAP := 18
 const STRIP_ROOM: Array[int] = [20, 22, 24, 12]
 const FADE_WIDTH := 96.0
-## The army cards' plinth: a disc of the card's colour at PLINTH_ALPHA over the card, with a thin ink
-## ring.
-const PLINTH := 120.0
-const PLINTH_ALPHA := 0.22
-const PLINTH_RING := 2.0
 ## The category stripe along a card's top, inside its border.
 const STRIPE_HEIGHT := 6
 ## Where a build card's cost row and last line start, from its top.
@@ -230,11 +225,8 @@ const CLOCK_SIZE := 16.0
 ## the text with this much room either side.
 const CHIP_RING := 2.0
 const CHIP_PAD := Vector2(7, 2)
-## The padlock on an army card's lock chip, and on a build card's lock strip.
-const LOCK_ICON := 18.0
+## The padlock on a card's lock strip.
 const LOCK_STRIP_ICON := 22.0
-## A locked card's name.
-const LOCKED_NAME_ALPHA := 0.7
 ## A locked card's picture (locked.gdshader).
 const LOCKED_SHADER: Shader = preload("res://src/game/locked.gdshader")
 const BUILD_SIZE := Vector2(150, 72)
@@ -354,26 +346,31 @@ const UPGRADE_GAP := 8.0
 const UPGRADE_SEPARATION := 4.0
 ## The upgrade's progress fill's key among the meters' shaders (Fill).
 const UPGRADE_KEY := "upgrade"
-## An army card (the training, making and research pages): its picture (ModelPreview), or an
-## ability's emblem on its coin, on a plinth ARMY_PLINTH across; where its lines start; its cost row's
-## coins, and the room between its cost and its time.
-const ARMY_CARD_SIZE := Vector2(200, 184)
-const PICTURE_SIZE := Vector2(96, 96)
-const EMBLEM_SIZE := Vector2(64, 64)
-const ARMY_PLINTH := 104.0
-const ARMY_LINES_TOP := 108.0
-const ARMY_COST_ICON := Vector2(20, 20)
-const ARMY_TIME_GAP := 10
-## An entry of the queue strip under the training cards, and its glyph.
-const QUEUE_ENTRY_SIZE := Vector2(220, 56)
-const QUEUE_GLYPH_SIZE := Vector2(36, 36)
-## The "x" at an entry's right end, which says a tap on the entry takes one back.
-const QUEUE_CROSS := 16.0
-## The head entry's progress fill's key among the meters' shaders (Fill).
+## The abilities' cards' and tiles' variations' key, as a category's (card_variation, tile_variation):
+## the Foundry's nanite green.
+const ABILITIES := "abilities"
+## The army panel (docs/reference/hud.md, **Army panel**): its cards are build cards (_build_card),
+## an ability's emblem EMBLEM_SIZE on its coin over the block; its queue column QUEUE_WIDTH wide
+## behind a QUEUE_DIVIDER ink line, its padding (left, top, right).
+const EMBLEM_SIZE := Vector2(96, 96)
+const QUEUE_WIDTH := 400.0
+const QUEUE_DIVIDER := 4.0
+const QUEUE_PAD: Array[int] = [16, 12, 16]
+## The queue's entries: the head's picture's tile, its meter's height, a waiting entry's tile and its
+## height; every entry's cancel button, its touch target CANCEL_SIZE round a smaller red square.
+const HEAD_TILE := Vector2(76, 76)
+const HEAD_METER := 26.0
+const ENTRY_TILE := Vector2(44, 44)
+const ENTRY_HEIGHT := 60.0
+const CANCEL_SIZE := Vector2(56, 56)
+const CANCEL_BOX := 40.0
+## The queue column's fade at a cut edge, top or bottom.
+const QUEUE_FADE := 40.0
+## The drawn scroll bars' thickness.
+const SCROLL_BAR := 12.0
+## The head entry's progress fill's key among the meters' shaders (Fill); the research's, which is
+## the same meter on the research page, is the queue's.
 const QUEUE_KEY := "queue"
-## The research page's progress bar beside the title, under the research's line, and its fill's key.
-const RESEARCH_BAR_SIZE := Vector2(420, 20)
-const RESEARCH_KEY := "research"
 ## The training header's housing meter, a top bar meter in small: the army's figure on its coin,
 ## HOUSING_COIN across, over the trough's left end.
 const HOUSING_SIZE := Vector2(220, 32)
@@ -532,7 +529,9 @@ var _army_inset: MarginContainer
 var _army_page: ArmyPage = ArmyPage.NONE
 var _army_id: int = 0
 var _army_tween: Tween
+## The header's name and level's chip; army_title() is them in words.
 var _army_title: Label
+var _army_level: Label
 var _army_close: Button
 ## The training page's housing line beside the title: its meter, whose fill grows across the track
 ## by housing used over capacity, and the meter's text; with no Hangar, a line saying so instead.
@@ -543,22 +542,29 @@ var _housing_fill: Fill
 var _no_hangar: Label
 ## The progress fills' stripe tile (Fill), made with the first.
 var _fill_stripe: Texture2D
-var _train_page: Control
-var _train_scroll: ScrollContainer
-## The making page's cards, in the training page's place over the same queue strip.
-var _make_scroll: ScrollContainer
-var _make_cards: Dictionary[String, ArmyCard] = {}
-## The research page's ability cards, after the units'.
-var _research_ability_cards: Dictionary[String, ArmyCard] = {}
-## One card per unit type, in units.json order; the panel shows its producer's.
+## The three pages' strips of cards (_card_strip's), one shown at a time: the training page's (one card
+## per unit type, in units.json order; it shows its producer's), the making page's and the research
+## page's (a card per unit, shown while it is unlocked, then one per ability).
+var _train_strip: Control
+var _make_strip: Control
+var _research_strip: Control
 var _train_cards: Dictionary[String, ArmyCard] = {}
-## The queue strip's entries, made as the queue first grows that long and reused after; the
-## units they show, oldest first; the head's progress fill.
-var _queue_strip: HBoxContainer
-var _queue_entries: Array[ArmyCard] = []
+var _make_cards: Dictionary[String, ArmyCard] = {}
+var _research_cards: Dictionary[String, ArmyCard] = {}
+var _research_ability_cards: Dictionary[String, ArmyCard] = {}
+## "×" before a card's count, or "x" when the display font has no "×".
+var _times: String = "x"
+## The queue column: its heading, its count, its scroll and the list in it; its entries, the head
+## first, made as the queue first grows that long and reused after; the units (or abilities) they
+## show, oldest first; the head's progress fill, which the research page's head shares.
+var _queue_heading: Label
+var _queue_count: Label
+var _queue_scroll: ScrollContainer
+var _queue_list: VBoxContainer
+var _queue_entries: Array[QueueEntry] = []
 var _queue_units: PackedStringArray = PackedStringArray()
 var _queue_fill: Fill
-## The producer whose queue the strip last showed, 0 when the panel has opened since: a rebuild
+## The producer whose queue the column last showed, 0 when the panel has opened since: a rebuild
 ## whose queue is the one shown only counts the head down.
 var _queue_id: int = 0
 var _queue_empty: Label
@@ -570,19 +576,11 @@ var _head_seconds: int = -1
 ## refreshes once a frame after any change); a tick only counts down.
 var _watched: BaseState
 var _army_stale: bool = false
-var _research_page: Control
-var _research_scroll: ScrollContainer
-## The research running and its time left over its progress bar, beside the title; hidden with no
-## research running. The research's whole time, which the bar's fill is the share gone of.
-var _research_box: Control
-var _research_line: Label
-var _research_fill: Fill
-var _research_total: int = 0
-## One card per unit type, in units.json order; the panel shows the unlocked ones.
-var _research_cards: Dictionary[String, ArmyCard] = {}
-## The research line's words before its time left, "" with no research running, and the seconds it
-## last showed, so a tick sets its text only when they changed.
+## The research running: its words before its time left ("" with none), its whole time, which the
+## head's meter fills the share gone of, and the seconds it last showed, so a tick sets its text
+## only when they changed.
 var _research_prefix: String = ""
+var _research_total: int = 0
 var _research_seconds: int = -1
 ## The frame ui_denied last played in (_deny), and where the last press on a disabled card came
 ## down (_on_card_input).
@@ -612,10 +610,15 @@ class BuildCard:
 	## The count in the burst.
 	var count: Label
 	## The clock's room on the last line, which reads the build time (`time`) or, on its strip, why
-	## the card cannot be built.
+	## the card cannot be built; and after it, on an army card, the housing figure's room and the
+	## unit's housing (hidden on the others).
 	var clock: Control
 	var line: Label
 	var time: String = ""
+	var extra_icon: Control
+	var extra: Label
+	## The level's paper chip at the top left: an army card's (hidden on a build card).
+	var level: Label
 	## The cost row: "Free", and each resource's room before it, its icon's room and its amount; the
 	## cost shown (cost_shown once one is) and whether each amount is shown short.
 	var cost_row: Control
@@ -633,170 +636,6 @@ class BuildCard:
 	var status: String = ""
 	var locked: bool = false
 	var strip: Color = Color.TRANSPARENT
-
-
-## What a build card draws over its picture, as one triangle array (HudIcon.Pen): the name's ink
-## strip, the count's starburst at the top right corner, the last line's strip when it shows one,
-## a locked card's yellow strip, and the icons (the cost row's, bare; the clock; the padlock).
-## Redrawn when its rows are laid out or its state changes, never per frame.
-class BuildArt:
-	extends CardArt
-
-	var name_label: Label
-	var count: Label
-	var line: Label
-	var lock_row: Control
-	## The name strip's colour (DARK_STRIP when locked), and the last line's (transparent for none).
-	var name_strip: Color = Hud.INK
-	var line_strip: Color = Color.TRANSPARENT
-
-	func _draw() -> void:
-		var pen := HudIcon.Pen.new()
-		if count.visible:
-			HudIcon.paint(pen, "starburst", Rect2(count.position, count.size), Hud.GOLD)
-		var pad := Hud.NAME_PAD
-		InkBox.slab(pen, _place_of(name_label), Rect2(Vector2.ZERO, name_label.size).grow_individual(pad[0], pad[1],
-			pad[2], pad[3]), Hud.SLANT, name_strip, 0.0, Vector2.ZERO)
-		if line_strip.a > 0.0:
-			InkBox.slab(pen, _place_of(line), Rect2(Vector2.ZERO, line.size).grow_individual(Hud.STRIP_PAD.x,
-				Hud.STRIP_PAD.y, Hud.STRIP_PAD.x, Hud.STRIP_PAD.y), Hud.SLANT, line_strip, Hud.STRIP_BORDER, Vector2.ZERO)
-		if lock_row.visible:
-			InkBox.slab(pen, _place_of(lock_row), Rect2(Vector2.ZERO, lock_row.size).grow_individual(Hud.LOCK_PAD.x,
-				Hud.LOCK_PAD.y, Hud.LOCK_PAD.x, Hud.LOCK_PAD.y), Hud.SLANT, Hud.GOLD, Hud.BORDER, Hud.LOCK_SHADOW)
-		for i: int in icons.size():
-			if icons[i].is_visible_in_tree():
-				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), colors[i], false, coins[i])
-		pen.draw(self)
-
-	## The map from `control`'s own space to this one's, its turn included.
-	func _place_of(control: Control) -> Transform2D:
-		return get_global_transform().affine_inverse() * control.get_global_transform()
-
-
-## The build panel's card strip's edges: where more cards lie beyond an edge, the strip fades into
-## the panel's colour over its last FADE_WIDTH px there, the panel's halftone carried on over it, as
-## one triangle array (HudIcon.Pen). It covers the strip and takes no touch; it redraws when it is
-## resized and when a scroll or a change of the strip's content shows or hides a fade (check), not on
-## every step of a scroll.
-class StripFade:
-	extends Control
-
-	var scroll: ScrollContainer
-	## The docked panel whose fill and dots it carries on.
-	var panel: Control
-	## Whether the fade shows at the left and at the right.
-	var _left: bool = false
-	var _right: bool = false
-
-	## The strip scrolled or its content changed: redraws only when a fade shows or hides.
-	func check() -> void:
-		var bar := scroll.get_h_scroll_bar()
-		var left := scroll.scroll_horizontal > 0
-		var right := scroll.scroll_horizontal < bar.max_value - bar.page - 0.5
-		if left != _left or right != _right:
-			_left = left
-			_right = right
-			queue_redraw()
-
-	## Whether the fade shows at the left edge (`left`) or at the right.
-	func shows(left: bool) -> bool:
-		return _left if left else _right
-
-	func _draw() -> void:
-		var pen := HudIcon.Pen.new()
-		if _left:
-			_fade(pen, 0.0, true)
-		if _right:
-			_fade(pen, size.x - Hud.FADE_WIDTH, false)
-		pen.draw(self)
-
-	## A fade across FADE_WIDTH from `from`, opaque at its outer edge (the left, `left`), and the
-	## panel's dots over it at the fade's strength.
-	func _fade(pen: HudIcon.Pen, from: float, left: bool) -> void:
-		var clear := Color(Hud.PANEL, 0.0)
-		var outer := from if left else from + Hud.FADE_WIDTH
-		var inner := from + Hud.FADE_WIDTH if left else from
-		pen.add_shade(InkBox.corners(Rect2(minf(outer, inner), 0.0, Hud.FADE_WIDTH, size.y)),
-			PackedColorArray([Hud.PANEL, clear, clear, Hud.PANEL]) if left else
-			PackedColorArray([clear, Hud.PANEL, Hud.PANEL, clear]))
-		var to_panel := panel.get_global_transform().affine_inverse() * get_global_transform()
-		var from_panel := to_panel.affine_inverse()
-		var grid := InkBox.docked_dots(panel.size, Hud.PANEL_LINE)
-		var span := Rect2(Vector2.ZERO, panel.size)
-		var near := to_panel * Vector2(minf(outer, inner), 0.0)
-		var far := to_panel * Vector2(maxf(outer, inner), size.y)
-		var period := InkBox.DOT_PERIOD
-		for row: int in range(floori((near.y - grid.position.y) / period), ceili((far.y - grid.position.y) / period)):
-			for column: int in range(floori((near.x - grid.position.x) / period), ceili((far.x - grid.position.x) / period)):
-				var at := grid.position + Vector2(column + 0.5, row + 0.5) * period
-				if not grid.has_point(at):
-					continue
-				var here := from_panel * at
-				if here.y < 0.0 or here.y > size.y:
-					continue
-				var cover := clampf(absf(here.x - inner) / Hud.FADE_WIDTH, 0.0, 1.0)
-				var strength := InkBox.DOT_STRENGTH * InkBox.corner_fade(span, at) * cover
-				if strength >= 0.02 and here.x >= minf(outer, inner) and here.x <= maxf(outer, inner):
-					pen.add_dot(here, InkBox.DOT_RADIUS, Color(Hud.INK, strength))
-
-
-## What a card (a build card, an army card) draws under its picture, as one triangle array
-## (HudIcon.Pen): its stripe along its top in `tint`, the plinth, its chips' shapes, and its icons (a
-## cost row's on their coins, the clock). Redrawn when the card's rows are laid out or its state
-## changes, never per frame.
-class CardArt:
-	extends Control
-
-	const SIDES := 48
-
-	## The card's colour: its category's.
-	var tint: Color = Color.WHITE
-	## The plinth's centre, under the stripe, and how wide it is.
-	var plinth_centre: Vector2 = Vector2.ZERO
-	var plinth: float = Hud.PLINTH
-	## The labels drawn on a chip, each one only while it shows.
-	var chips: Array[Label] = []
-	## The room left for each icon in the card's rows, with its HudIcon kind, its colour and its coin's
-	## (transparent for none); an icon whose room is hidden is not drawn.
-	var icons: Array[Control] = []
-	var kinds: PackedStringArray = PackedStringArray()
-	var colors: PackedColorArray = PackedColorArray()
-	var coins: PackedColorArray = PackedColorArray()
-
-	## Adds an icon `kind` in `color` on a coin of `coin` (transparent for none), drawn in `room`.
-	func add_icon(room: Control, kind: String, color: Color, coin: Color) -> void:
-		icons.append(room)
-		kinds.append(kind)
-		colors.append(color)
-		coins.append(coin)
-
-	func _draw() -> void:
-		var pen := HudIcon.Pen.new()
-		var inside := Rect2(Vector2.ZERO, size).grow(-Hud.BORDER)
-		pen.add_fill(InkBox.corners(Rect2(inside.position, Vector2(inside.size.x, Hud.STRIPE_HEIGHT))), tint, false)
-		var radius := plinth / 2.0
-		pen.add_fill(Hud._circle(plinth_centre, radius, SIDES), Color(tint, Hud.PLINTH_ALPHA), false)
-		pen.add_stroke(Hud._circle(plinth_centre, radius - Hud.PLINTH_RING / 2.0, SIDES), Hud.PLINTH_RING, Hud.INK,
-			true)
-		for chip: Label in chips:
-			if chip.visible:
-				_chip(pen, _rect_of(chip).grow_individual(Hud.CHIP_PAD.x, Hud.CHIP_PAD.y, Hud.CHIP_PAD.x,
-					Hud.CHIP_PAD.y), Hud.CARD_DISABLED)
-		for i: int in icons.size():
-			if icons[i].is_visible_in_tree():
-				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), colors[i], false, coins[i])
-		pen.draw(self)
-
-	## A pill round `rect`: `fill`, an ink ring.
-	func _chip(pen: HudIcon.Pen, rect: Rect2, fill: Color) -> void:
-		var radius := Vector2.ONE * rect.size.y / 2.0
-		pen.add_fill(Hud._round_rect(rect, radius, false), fill, false)
-		pen.add_stroke(Hud._round_rect(rect.grow(-Hud.CHIP_RING / 2.0), radius - Vector2.ONE * Hud.CHIP_RING / 2.0,
-			false), Hud.CHIP_RING, Hud.INK, true)
-
-	## Where `control` lies in this one's space.
-	func _rect_of(control: Control) -> Rect2:
-		return get_global_transform().affine_inverse() * control.get_global_rect()
 
 
 ## Marks drawn beside a row's words, and strips behind some of them, as one triangle array
@@ -844,6 +683,131 @@ class MarkArt:
 	## Where `control` lies in this one's space.
 	func _rect_of(control: Control) -> Rect2:
 		return get_global_transform().affine_inverse() * control.get_global_rect()
+
+
+## What a card (a build card, an army card) draws over its picture, as one triangle array
+## (HudIcon.Pen): the name's ink strip, the count's starburst at the top right corner, the level's
+## paper chip at the top left when it shows one, the last line's strip when it shows one, a locked
+## card's yellow strip, and the icons (MarkArt's: the cost row's, bare; the clock; the padlock; an
+## army card's housing figure). Redrawn when its rows are laid out or its state changes, never per
+## frame.
+class BuildArt:
+	extends MarkArt
+
+	var name_label: Label
+	var count: Label
+	var level: Label
+	var line: Label
+	var lock_row: Control
+	## The name strip's colour (DARK_STRIP when locked), and the last line's (transparent for none).
+	var name_strip: Color = Hud.INK
+	var line_strip: Color = Color.TRANSPARENT
+
+	func _paint(pen: HudIcon.Pen) -> void:
+		if count.visible:
+			HudIcon.paint(pen, "starburst", Rect2(count.position, count.size), Hud.GOLD)
+		var pad := Hud.NAME_PAD
+		InkBox.slab(pen, _place_of(name_label), Rect2(Vector2.ZERO, name_label.size).grow_individual(pad[0], pad[1],
+			pad[2], pad[3]), Hud.SLANT, name_strip, 0.0, Vector2.ZERO)
+		if level.visible:
+			InkBox.slab(pen, _place_of(level), Rect2(Vector2.ZERO, level.size).grow_individual(Hud.CHIP_PAD.x,
+				Hud.CHIP_PAD.y, Hud.CHIP_PAD.x, Hud.CHIP_PAD.y), Hud.SLANT, Hud.PAPER, Hud.STRIP_BORDER, Hud.LOCK_SHADOW)
+		if line_strip.a > 0.0:
+			InkBox.slab(pen, _place_of(line), Rect2(Vector2.ZERO, line.size).grow_individual(Hud.STRIP_PAD.x,
+				Hud.STRIP_PAD.y, Hud.STRIP_PAD.x, Hud.STRIP_PAD.y), Hud.SLANT, line_strip, Hud.STRIP_BORDER, Vector2.ZERO)
+		if lock_row.visible:
+			InkBox.slab(pen, _place_of(lock_row), Rect2(Vector2.ZERO, lock_row.size).grow_individual(Hud.LOCK_PAD.x,
+				Hud.LOCK_PAD.y, Hud.LOCK_PAD.x, Hud.LOCK_PAD.y), Hud.SLANT, Hud.GOLD, Hud.BORDER, Hud.LOCK_SHADOW)
+		super._paint(pen)
+
+	## The map from `control`'s own space to this one's, its turn included.
+	func _place_of(control: Control) -> Transform2D:
+		return get_global_transform().affine_inverse() * control.get_global_transform()
+
+
+## A scrolled strip's cut edges: where more lies beyond an edge, the strip fades into the panel's
+## colour over its last `length` px there (FADE_WIDTH across a card strip), the panel's halftone
+## carried on over it, as one triangle array (HudIcon.Pen); `vertical`, at its top and bottom (the
+## army panel's queue column), else at its left and right. It covers the strip and takes no touch; it
+## redraws when it is resized and when a scroll or a change of the strip's content shows or hides a
+## fade (check), not on every step of a scroll.
+class StripFade:
+	extends Control
+
+	var scroll: ScrollContainer
+	## The docked panel whose fill and dots it carries on.
+	var panel: Control
+	var vertical: bool = false
+	var length: float = Hud.FADE_WIDTH
+	## Whether the fade shows at the start (the left, or the top) and at the end.
+	var _left: bool = false
+	var _right: bool = false
+
+	## The strip scrolled or its content changed: redraws only when a fade shows or hides.
+	func check() -> void:
+		var bar: ScrollBar = scroll.get_v_scroll_bar() if vertical else scroll.get_h_scroll_bar()
+		var at := float(scroll.scroll_vertical if vertical else scroll.scroll_horizontal)
+		var left := at > 0
+		var right := at < bar.max_value - bar.page - 0.5
+		if left != _left or right != _right:
+			_left = left
+			_right = right
+			queue_redraw()
+
+	## Whether the fade shows at the left edge (`left`; the top, vertical) or at the right (the bottom).
+	func shows(left: bool) -> bool:
+		return _left if left else _right
+
+	func _draw() -> void:
+		var pen := HudIcon.Pen.new()
+		var along := size.y if vertical else size.x
+		if _left:
+			_fade(pen, 0.0, true)
+		if _right:
+			_fade(pen, along - length, false)
+		pen.draw(self)
+
+	## A point `along` the strip's scroll and `across` it, in this control's space.
+	func _at(along: float, across: float) -> Vector2:
+		return Vector2(across, along) if vertical else Vector2(along, across)
+
+	## A fade across `length` from `from`, opaque at its outer edge (the start, `left`), and the
+	## panel's dots over it at the fade's strength.
+	func _fade(pen: HudIcon.Pen, from: float, left: bool) -> void:
+		var clear := Color(Hud.PANEL, 0.0)
+		var outer := from if left else from + length
+		var inner := from + length if left else from
+		var span_across := size.x if vertical else size.y
+		var low := minf(outer, inner)
+		var corners := PackedVector2Array([_at(low, 0.0), _at(low + length, 0.0), _at(low + length, span_across),
+			_at(low, span_across)])
+		# Each corner opaque on the outer edge, clear on the inner.
+		var shades := PackedColorArray()
+		for corner: Vector2 in corners:
+			var on := corner.y if vertical else corner.x
+			shades.append(Hud.PANEL if is_equal_approx(on, outer) else clear)
+		pen.add_shade(corners, shades)
+		var to_panel := panel.get_global_transform().affine_inverse() * get_global_transform()
+		var from_panel := to_panel.affine_inverse()
+		var grid := InkBox.docked_dots(panel.size, Hud.PANEL_LINE)
+		var span := Rect2(Vector2.ZERO, panel.size)
+		var near := to_panel * _at(low, 0.0)
+		var far := to_panel * _at(low + length, span_across)
+		var period := InkBox.DOT_PERIOD
+		for row: int in range(floori((near.y - grid.position.y) / period), ceili((far.y - grid.position.y) / period)):
+			for column: int in range(floori((near.x - grid.position.x) / period), ceili((far.x - grid.position.x) / period)):
+				var at := grid.position + Vector2(column + 0.5, row + 0.5) * period
+				if not grid.has_point(at):
+					continue
+				var here := from_panel * at
+				var on := here.y if vertical else here.x
+				var off := here.x if vertical else here.y
+				if off < 0.0 or off > span_across:
+					continue
+				var cover := clampf(absf(on - inner) / length, 0.0, 1.0)
+				var strength := InkBox.DOT_STRENGTH * InkBox.corner_fade(span, at) * cover
+				if strength >= 0.02 and on >= low and on <= low + length:
+					pen.add_dot(here, InkBox.DOT_RADIUS, Color(Hud.INK, strength))
 
 
 ## The info panel's stats' marks and bars (MarkArt's icons, then each bar): a bar is a slanted trough
@@ -909,26 +873,33 @@ class StatRow:
 	var gain: float = 0.0
 
 
-## An army card or a queue entry: the button, the card's drawn parts, the picture (a unit card's) or
-## the glyph (an ability card's emblem, an entry's), the name, the level chip and the chip at the top
-## right, the lock chip and its text, the cost (an amount per resource after its coin, "Free" when it
-## has none) and the time, and the line under them; and why the card is locked, "" while it is not.
+## An army card (the training, making and research pages): the build card it is (BuildCard), an
+## ability's emblem over its block (a unit's picture is the card's), the picture's key it shows, and
+## what it shows in words for the harness: its level ("Lv N", "Level N" on the research page), its
+## count ("Housed N", "In stock N"), its last line ("Housing N", "Needs Lab L", "Researching", "Max
+## level") and why it is locked ("" while it is not).
 class ArmyCard:
-	var button: Button
-	var art: CardArt
+	var card: BuildCard
+	var glyph: HudIcon
+	var picture_key: String = ""
+	var level: String = ""
+	var chip: String = ""
+	var info: String = ""
+	var reason: String = ""
+
+
+## An entry of the queue column: its paper card, its picture's tile with the unit's picture or the
+## ability's emblem (and the picture's key it shows), its name, on the head its state and its meter,
+## and its cancel button.
+class QueueEntry:
+	var root: Control
+	var tile: Panel
 	var picture: TextureRect
 	var glyph: HudIcon
+	var picture_key: String = ""
 	var title: Label
-	var level: Label
-	var chip: Label
-	var lock: Control
-	var lock_text: Label
-	var cost_row: Control
-	var costs: Dictionary[String, Label] = {}
-	var free: Label
-	var time: Label
 	var info: Label
-	var reason: String = ""
+	var cancel: Button
 
 
 ## A progress fill: the meters' stripes (meter.gdshader) grown across a `track` by a fraction, cut to
@@ -989,6 +960,8 @@ func setup(catalog: Catalog) -> void:
 	add_child(_root)
 	if DISPLAY_FONT.has_char(0x2026):
 		_building_word = "Building…"
+	if DISPLAY_FONT.has_char(0xD7):
+		_times = "×"
 	_build_top_bar()
 	_build_build_button()
 	_build_expedition_button()
@@ -1042,8 +1015,9 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	# selection closes it.
 	if _army_page != ArmyPage.NONE and (placing or _selected_id != _army_id):
 		_close_army()
-	# The build panel owns the bottom edge while it is open: Build hides, its close button closes it.
-	_build_button.visible = not placing and not _menu_open
+	# A bottom panel (the build panel, the army panel) owns the bottom edge while it is open: Build
+	# hides, and comes back as the panel closes.
+	_build_button.visible = not placing and not _menu_open and _army_page == ArmyPage.NONE
 	var open_fields := _catalog.expedition_field_count() - state.sector.cleared.size()
 	if open_fields != _open_fields:
 		_open_fields = open_fields
@@ -1347,23 +1321,23 @@ func is_making_open() -> bool:
 
 ## An ability's making card.
 func make_card(ability: String) -> Button:
-	return _make_cards[ability].button
+	return _make_cards[ability].card.button
 
 
-## A making card's stock chip, "In stock N", or, while it is locked, why.
+## A making card's stock in words, "In stock N", or, while it is locked, why.
 func make_card_info(ability: String) -> String:
 	var card := _make_cards[ability]
-	return card.reason if card.reason != "" else card.chip.text
+	return card.reason if card.reason != "" else card.chip
 
 
 ## An ability's research card.
 func research_ability_card(ability: String) -> Button:
-	return _research_ability_cards[ability].button
+	return _research_ability_cards[ability].card.button
 
 
 ## An ability's research card's level line and last line.
 func research_ability_card_lines(ability: String) -> PackedStringArray:
-	return PackedStringArray([_research_ability_cards[ability].level.text, _research_ability_cards[ability].info.text])
+	return PackedStringArray([_research_ability_cards[ability].level, _research_ability_cards[ability].info])
 
 
 ## The info panel's stats in words, one a line, a change to the next level written "600 → 800".
@@ -1426,9 +1400,9 @@ func army_close_button() -> Button:
 	return _army_close
 
 
-## The army panel's title: the building's name and level.
+## The army panel's title in words: the building's name and level, "Cadet Academy   Lv 2".
 func army_title() -> String:
-	return _army_title.text
+	return "%s   %s" % [_army_title.text, _army_level.text]
 
 
 ## The training header's housing meter's text, "used / capacity", or, with no Hangar, why none.
@@ -1448,7 +1422,7 @@ func housing_fill() -> Control:
 
 ## A unit's training card.
 func train_card(unit: String) -> Button:
-	return _train_cards[unit].button
+	return _train_cards[unit].card.button
 
 
 ## The HUD's theme, for the battle's HUD (BattleHud), which takes its look.
@@ -1461,31 +1435,32 @@ func preview() -> ModelPreview:
 	return _preview
 
 
-## A training card's last line, the unit's housing, or, while it is locked, why (its lock chip's
-## reason in words).
+## A training card's housing in words, "Housing N", or, while it is locked, why (its lock strip's
+## need in words).
 func train_card_info(unit: String) -> String:
 	var card := _train_cards[unit]
-	return card.reason if card.reason != "" else card.info.text
+	return card.reason if card.reason != "" else card.info
 
 
-## A training card's chip of the count housed, "Housed N".
+## A training card's count housed in words, "Housed N" (its burst shows "×N", hidden at none).
 func train_card_chip(unit: String) -> String:
-	return _train_cards[unit].chip.text
+	return _train_cards[unit].chip
 
 
-## The units the queue strip shows, oldest first.
+## The units (or abilities) the queue column shows, oldest first.
 func queue_shown() -> PackedStringArray:
-	return _queue_units
+	return _queue_units if _army_page != ArmyPage.RESEARCH else PackedStringArray()
 
 
-## The queue strip's entry `index` (0 is the head); only the first queue_shown().size() show.
+## The cancel button of the queue column's entry `index` (0 is the head); only the first
+## queue_shown().size() show.
 func queue_entry(index: int) -> Button:
-	return _queue_entries[index].button
+	return _queue_entries[index].cancel
 
 
 ## The head entry's state: the time left, "Waiting for room" or "Paused"; "" with no queue.
 func queue_head_status() -> String:
-	return _queue_entries[0].info.text if not _queue_units.is_empty() else ""
+	return _queue_entries[0].info.text if not queue_shown().is_empty() else ""
 
 
 ## The toast's text while it shows; "" once it has faded.
@@ -1500,23 +1475,42 @@ func toast_kind() -> ToastKind:
 
 ## A unit's research card; shown while the unit is unlocked.
 func research_card(unit: String) -> Button:
-	return _research_cards[unit].button
+	return _research_cards[unit].card.button
 
 
-## A research card's level line and last line ("Needs Lab L", "Researching" or "Max level").
+## A research card's level and last line in words ("Level N"; "Needs Lab L", "Researching" or "Max
+## level").
 func research_card_lines(unit: String) -> PackedStringArray:
-	return PackedStringArray([_research_cards[unit].level.text, _research_cards[unit].info.text])
+	return PackedStringArray([_research_cards[unit].level, _research_cards[unit].info])
 
 
-## The research page's progress line, "Researching Ranger to Lv 2: 15m 00s left"; "" while no
-## research runs, when it hides with its bar.
+## The research running in words, "Researching Ranger to Lv 2: 15m 00s left"; "" while none runs.
 func research_line() -> String:
-	return _research_line.text if _research_box.visible else ""
+	return "" if _research_prefix == "" else "%s%s left" % [_research_prefix, Format.duration(_research_seconds)]
 
 
-## The research page's progress bar's fill; its parent is the track it grows across.
+## The research's meter's fill (the queue column's head's); its parent is the track it grows across.
 func research_fill() -> Control:
-	return _research_fill.clip
+	return _queue_fill.clip
+
+
+## An army card's cost row (its button's, any page's), inside its turned content (its parent's parent
+## is that content).
+func army_card_cost_row(card: Button) -> Control:
+	for cards: Dictionary[String, ArmyCard] in [_train_cards, _make_cards, _research_cards, _research_ability_cards]:
+		for id: String in cards:
+			if cards[id].card.button == card:
+				return cards[id].card.cost_row
+	return null
+
+
+## The queue column's scroll, its entries in it; and an entry's whole card (`index` 0 the head).
+func queue_scroll() -> ScrollContainer:
+	return _queue_scroll
+
+
+func queue_card(index: int) -> Control:
+	return _queue_entries[index].root
 
 
 # --- The build panel -------------------------------------------------------------
@@ -1646,6 +1640,8 @@ func _page_for(type: String) -> ArmyPage:
 	return ArmyPage.RESEARCH if type == _catalog.research_type else ArmyPage.NONE
 
 
+## Slides the army panel up on `page` for the selected building. It owns the bottom edge, as the
+## build panel does: Build and Expedition hide while it is open and come back as it closes.
 func _open_army(page: ArmyPage) -> void:
 	if page == ArmyPage.NONE:
 		return
@@ -1654,30 +1650,30 @@ func _open_army(page: ArmyPage) -> void:
 	_army_page = page
 	_army_id = _selected_id
 	_queue_id = 0
-	_train_page.visible = page == ArmyPage.TRAIN or page == ArmyPage.MAKE
 	_housing_row.visible = page == ArmyPage.TRAIN
-	# The research page shows it while a research runs (_refresh_research).
-	_research_box.visible = false
-	_train_scroll.visible = page == ArmyPage.TRAIN
-	_make_scroll.visible = page == ArmyPage.MAKE
-	_make_scroll.scroll_horizontal = 0
-	_research_page.visible = page == ArmyPage.RESEARCH
+	_train_strip.visible = page == ArmyPage.TRAIN
+	_make_strip.visible = page == ArmyPage.MAKE
+	_research_strip.visible = page == ArmyPage.RESEARCH
+	for strip: Control in [_train_strip, _make_strip, _research_strip]:
+		(strip.get_child(0) as ScrollContainer).scroll_horizontal = 0
+	_queue_scroll.scroll_vertical = 0
 	_info_panel.visible = false
-	_train_scroll.scroll_horizontal = 0
-	_research_scroll.scroll_horizontal = 0
+	_build_button.visible = false
 	_refresh_army(_state)
 	_run_preview()
 	_army_tween = _slide(_army, true, _army_tween)
 	_show_expedition()
 
 
-## Slides the army panel down. The selection stays as it is: refresh() shows its info panel.
+## Slides the army panel down. The selection stays as it is: refresh() shows its info panel. Build
+## and Expedition come back, unless placing has begun.
 func _close_army() -> void:
 	if _army_page == ArmyPage.NONE:
 		return
 	if visible:
 		audio.play(&"ui_close")
 	_army_page = ArmyPage.NONE
+	_build_button.visible = not _place_bar.visible and not _menu_open
 	_run_preview()
 	_army_tween = _slide(_army, false, _army_tween)
 	_show_expedition()
@@ -1722,7 +1718,8 @@ func _tick_army(state: BaseState) -> void:
 ## Everything the army panel shows, on opening it and on each state change.
 func _refresh_army(state: BaseState) -> void:
 	var building: BuildingState = state.buildings[_army_id]
-	_army_title.text = "%s   Lv %d" % [_catalog.display_name(building.type), building.level]
+	_army_title.text = _catalog.display_name(building.type)
+	_army_level.text = "Lv %d" % building.level
 	if _army_page == ArmyPage.TRAIN:
 		_refresh_training(state, building)
 	elif _army_page == ArmyPage.MAKE:
@@ -1732,45 +1729,93 @@ func _refresh_army(state: BaseState) -> void:
 	_set_pictures(state)
 
 
-## The shown cards' pictures, each its unit at its researched level's tier (UnitModels.tier_of);
-## those not rendered yet are asked of the preview, and come in _on_preview_rendered.
+## The shown cards' and queue entries' pictures, each unit at its researched level's tier
+## (UnitModels.tier_of); those not rendered yet are asked of the preview, and come in
+## _on_preview_rendered. A picture is set only when its key changed.
 func _set_pictures(state: BaseState) -> void:
-	if _army_page == ArmyPage.MAKE:
-		return
-	var cards := _train_cards if _army_page == ArmyPage.TRAIN else _research_cards
 	var missing := PackedStringArray()
-	for unit: String in cards:
-		var card := cards[unit]
-		if not card.button.visible:
-			continue
-		var key := ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, state.unit_level(unit)))
-		card.picture.texture = _preview.texture_of(key)
-		if card.picture.texture == null:
-			missing.append(key)
+	if _army_page != ArmyPage.MAKE:
+		var cards := _train_cards if _army_page == ArmyPage.TRAIN else _research_cards
+		for unit: String in cards:
+			var card := cards[unit]
+			if card.card.button.visible:
+				_show_picture(state, unit, card.card.picture, card, missing)
+	if _army_page != ArmyPage.MAKE:
+		var shown := mini(_queue_units.size(), _queue_entries.size())
+		for i: int in shown:
+			if _catalog.has_unit(_queue_units[i]):
+				_show_entry_picture(state, _queue_entries[i], _queue_units[i], missing)
 	if not missing.is_empty():
 		_preview.request(missing)
 		_run_preview()
 
 
-## The producer's unit cards, then its queue. A card is locked, disabled with its picture greyed
-## under a chip of the producer's level it needs, until the producer's finished level trains the unit.
+## `unit`'s picture at its tier on `picture`, through `card`'s kept key; its key in `missing` while
+## it is not rendered.
+func _show_picture(state: BaseState, unit: String, picture: TextureRect, card: ArmyCard,
+		missing: PackedStringArray) -> void:
+	var key := ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, state.unit_level(unit)))
+	if key == card.picture_key:
+		return
+	var texture := _preview.texture_of(key)
+	picture.texture = framed(texture, PICTURE_CROP) if texture != null else null
+	if texture == null:
+		missing.append(key)
+	else:
+		card.picture_key = key
+
+
+## The same for a queue entry's tile.
+func _show_entry_picture(state: BaseState, entry: QueueEntry, unit: String, missing: PackedStringArray) -> void:
+	var key := ModelPreview.unit_key(unit, UnitModels.tier_of(_catalog, unit, state.unit_level(unit)))
+	if key == entry.picture_key:
+		return
+	var texture := _preview.texture_of(key)
+	entry.picture.texture = framed(texture, TILE_CROP) if texture != null else null
+	if texture == null:
+		missing.append(key)
+	else:
+		entry.picture_key = key
+
+
+## The producer's unit cards, then its queue. A card is locked, disabled and greyed under a strip of
+## the producer's level it needs, until the producer's finished level trains the unit; one that
+## cannot be queued now says why on its last line's strip (the Hangars full, or the first resource
+## short) and still takes a tap, which toasts the refusal.
 func _refresh_training(state: BaseState, building: BuildingState) -> void:
+	var room := state.housing_capacity()
 	for unit: String in _train_cards:
-		var card := _train_cards[unit]
+		var army := _train_cards[unit]
+		var card := army.card
 		card.button.visible = _catalog.unit_producer(unit) == building.type
 		if not card.button.visible:
 			continue
 		var level := state.unit_level(unit)
-		var stats := _catalog.unit_level_stats(unit, level)
-		_set_card_cost(card, stats.get("train_cost", _NO_COST), _catalog.unit_train_seconds(unit))
-		card.level.text = "Lv %d" % level
-		card.chip.text = "Housed %d" % state.army_count(unit)
-		card.info.text = "Housing %d" % _catalog.unit_housing(unit)
+		var cost: Dictionary = _catalog.unit_level_stats(unit, level).get("train_cost", _NO_COST)
+		_show_cost(card, cost)
+		card.time = Format.duration(_catalog.unit_train_seconds(unit))
+		army.level = "Lv %d" % level
+		card.level.text = army.level
+		var housed := state.army_count(unit)
+		army.chip = "Housed %d" % housed
+		card.count.text = "%s%d" % [_times, housed]
+		army.info = "Housing %d" % _catalog.unit_housing(unit)
+		card.extra.text = str(_catalog.unit_housing(unit))
 		var needed := _catalog.unit_producer_level(unit)
 		var locked := building.level < needed
+		army.reason = "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else ""
+		card.lock_text.text = "%s %d" % [_short_name(building.type), needed]
 		card.button.disabled = locked
-		_lock_card(card, "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else "",
-			"%s %d" % [_short_name(building.type), needed])
+		var why := ""
+		if not locked:
+			var error := state.check_train(_army_id, unit)
+			if error == BaseState.ERR_HOUSING:
+				why = "No Hangar" if room == 0 else "Hangars full"
+			elif error == BaseState.ERR_FUNDS:
+				why = _need_text(state, cost)
+			elif error != "":
+				why = error_text(error)
+		_show_army_card(army, state, locked, why, ALERT, housed > 0, true)
 	_refresh_housing(state)
 	_refresh_queue(state)
 
@@ -1789,52 +1834,82 @@ func _refresh_housing(state: BaseState) -> void:
 	_set_full(HOUSING_KEY, used >= capacity)
 
 
-## The Foundry's ability cards, then its queue (the training page's strip). A card is locked,
-## disabled with its emblem greyed under a chip of the Foundry's level it needs, until the
-## Foundry's finished level makes the ability.
+## The Foundry's ability cards, then its queue. A card is locked, disabled and greyed under a strip of
+## the Foundry's level it needs, until the Foundry's finished level makes the ability; one that
+## cannot be queued now says why (the stock full, or the first resource short) and still takes a tap.
 func _refresh_making(state: BaseState, building: BuildingState) -> void:
 	for ability: String in _make_cards:
-		var card := _make_cards[ability]
+		var army := _make_cards[ability]
+		var card := army.card
 		var level := state.ability_level(ability)
-		var stats := _catalog.ability_level_stats(ability, level)
-		_set_card_cost(card, stats.get("make_cost", _NO_COST), _catalog.ability_make_seconds(ability))
-		card.level.text = "Lv %d" % level
-		card.chip.text = "In stock %d" % state.stock(ability)
+		var cost: Dictionary = _catalog.ability_level_stats(ability, level).get("make_cost", _NO_COST)
+		_show_cost(card, cost)
+		card.time = Format.duration(_catalog.ability_make_seconds(ability))
+		army.level = "Lv %d" % level
+		card.level.text = army.level
+		var stock := state.stock(ability)
+		army.chip = "In stock %d" % stock
+		card.count.text = "%s%d" % [_times, stock]
 		var needed := _catalog.ability_requires_foundry(ability)
 		var locked := building.level < needed
+		army.reason = "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else ""
+		card.lock_text.text = "%s %d" % [_short_name(building.type), needed]
 		card.button.disabled = locked
-		_lock_card(card, "Needs %s %d" % [_catalog.display_name(building.type), needed] if locked else "",
-			"%s %d" % [_short_name(building.type), needed])
+		var why := ""
+		if not locked:
+			var error := state.check_make(_army_id, ability)
+			if error == BaseState.ERR_STOCK_ROOM:
+				why = "Stock full"
+			elif error == BaseState.ERR_FUNDS:
+				why = _need_text(state, cost)
+			elif error != "":
+				why = error_text(error)
+		_show_army_card(army, state, locked, why, ALERT, stock > 0, false)
 	_refresh_queue(state)
 
 
-## Shows `card` locked, for `reason` (in words; "" unlocks it): its picture or emblem greyed
-## (locked.gdshader), its lock chip reading `chip`, its name dimmed. Nothing on it fades further, and
-## whether it takes a tap is the caller's.
-func _lock_card(card: ArmyCard, reason: String, chip: String) -> void:
-	card.reason = reason
-	var locked := reason != ""
-	card.lock.visible = locked
-	if locked:
-		card.lock_text.text = chip
-	var image: CanvasItem = card.picture if card.picture != null else card.glyph
-	image.material = _locked_material if locked else null
-	card.title.modulate.a = LOCKED_NAME_ALPHA if locked else 1.0
+## `army`'s card as its state is: locked (greyed under its lock strip, its emblem too), or its last
+## line on a strip of `color` saying `why` ("" for none: the time after its clock, and the housing
+## when `housing`), its burst shown while `counted`, its costs short in red.
+func _show_army_card(army: ArmyCard, state: BaseState, locked: bool, why: String, color: Color, counted: bool,
+		housing: bool) -> void:
+	var card := army.card
+	var strip := color if why != "" and not locked else Color.TRANSPARENT
+	card.line.text = why if strip.a > 0.0 else card.time
+	card.level.visible = true
+	card.extra_icon.visible = housing and strip.a == 0.0
+	card.extra.visible = card.extra_icon.visible
+	_show_short(card, state, locked)
+	_show_card_state(card, locked, strip, counted and not locked)
+	if army.glyph != null:
+		army.glyph.material = _locked_material if locked else null
 
 
-## The last word of a building's name, for a lock chip: "Lab" for the Research Lab.
+## "Need N more": N the amount of the first resource, in catalog order, the base is short of `cost`.
+func _need_text(state: BaseState, cost: Dictionary) -> String:
+	for res: String in _catalog.resources:
+		var missing := int(cost.get(res, 0)) - int(state.resources[res])
+		if missing > 0:
+			return "Need %s more" % Format.amount(missing)
+	return error_text(BaseState.ERR_FUNDS)
+
+
+## The last word of a building's name, for a lock strip: "Lab" for the Research Lab.
 func _short_name(type: String) -> String:
 	var words := _catalog.display_name(type).split(" ")
 	return words[words.size() - 1]
 
 
-## The queue strip: an entry per queued unit (or ability, on the making page), oldest first, the head's with its state. Entries
-## are made only as the queue first grows that long; after that a rebuild only sets text, and only
-## when the queue is not the one shown.
+## The queue column: its heading and count, the head drawn large (its picture, its name, its state
+## and its meter) and the waiting entries compact under it, each with its picture and its cancel
+## button, oldest first; "Nothing queued" when there are none. Entries are made only as the queue
+## first grows that long; after that a rebuild only sets text and pictures, and only when the queue
+## is not the one shown.
 func _refresh_queue(state: BaseState) -> void:
 	# A copy, built per call: taken here, on a state change, and kept for the ticks between.
 	var making := _army_page == ArmyPage.MAKE
 	var units := state.making_queue_of(_army_id) if making else state.queue_of(_army_id)
+	_queue_heading.text = "Queue"
 	if _queue_id == _army_id and units == _queue_units:
 		_refresh_head(state)
 		return
@@ -1843,32 +1918,32 @@ func _refresh_queue(state: BaseState) -> void:
 	while _queue_entries.size() < _queue_units.size():
 		_queue_entries.append(_build_queue_entry(_queue_entries.size()))
 	# The head's fill: the army's for a unit, the Foundry's green for an ability.
-	if _queue_fill != null:
-		_tint_meter(_queue_fill.shader, MaterialKit.NANITE_GREEN if making else MaterialKit.ARMY)
+	_tint_meter(_queue_fill.shader, MaterialKit.NANITE_GREEN if making else MaterialKit.ARMY)
 	for i: int in _queue_entries.size():
 		var entry := _queue_entries[i]
-		entry.button.visible = i < _queue_units.size()
-		if not entry.button.visible:
+		entry.root.visible = i < _queue_units.size()
+		entry.cancel.visible = true
+		if not entry.root.visible:
 			continue
 		var unit := _queue_units[i]
+		entry.tile.theme_type_variation = tile_variation(ABILITIES if making else _catalog.category_of(
+			_catalog.unit_producer(unit)), entry.tile.custom_minimum_size.y)
+		entry.glyph.visible = making
+		entry.picture.visible = not making
 		if making:
 			show_ability_glyph(entry.glyph, _catalog, unit)
 			entry.title.text = _catalog.ability_name(unit)
 		else:
-			if entry.glyph.color != MaterialKit.ARMY:
-				entry.glyph.color = MaterialKit.ARMY
-				entry.glyph.coin = MaterialKit.ARMY
-				entry.glyph.queue_redraw()
-			entry.glyph.show_icon(_catalog.unit_crew(unit), _catalog.unit_class(unit) == "air")
 			entry.title.text = _catalog.unit_name(unit)
-		entry.info.visible = i == 0
+	_queue_count.text = str(_queue_units.size())
+	_queue_count.visible = not _queue_units.is_empty()
 	_head_seconds = -1
 	_refresh_head(state)
 	_queue_empty.visible = _queue_units.is_empty()
-	_queue_empty.text = "Nothing being made" if making else "Nothing in training"
+	_queue_empty.text = "Nothing queued"
 
 
-## The head entry's state: its time left, "Waiting for room" or "Paused", and its fill, the share of
+## The head entry's state: its time left, "Waiting for room" or "Paused", and its meter, the share of
 ## its time gone. The queries it reads build nothing; the text and the fill are set only when the
 ## status or the seconds changed.
 func _refresh_head(state: BaseState) -> void:
@@ -1893,79 +1968,116 @@ func _refresh_head(state: BaseState) -> void:
 		head.text = "%s left" % Format.duration(seconds)
 
 
-## The research running, then a card per unlocked unit: its level and its next level's cost, time
-## and the lab level it needs, or "Max level". A card whose next level the lab cannot research yet
-## is shown locked under a chip of the lab level it needs, but still takes a tap, which toasts why.
+## The research running in the queue column's head (its picture, its name and level, its meter and
+## its time left; "Nothing researching" with none), then a card per unlocked unit and every ability:
+## its level and its next level's cost and time. A card whose next level the lab cannot research
+## yet, or whose ability no Foundry makes yet, is shown locked under a strip of what it needs, but
+## still takes a tap, which toasts why; one at its top level says so on the dark strip; the one
+## researching says so; one that cannot start now (the lab busy, a resource short) says why on the
+## alert strip.
 func _refresh_research(state: BaseState) -> void:
 	var running := state.research_unit
 	var running_ability := state.research_ability
 	_research_prefix = ""
-	_research_box.visible = running != "" or running_ability != ""
-	if _research_box.visible:
+	_queue_heading.text = "Research"
+	_queue_count.visible = false
+	for i: int in _queue_entries.size():
+		_queue_entries[i].root.visible = i == 0 and (running != "" or running_ability != "")
+	var head := _queue_entries[0]
+	head.cancel.visible = false
+	_queue_empty.visible = not head.root.visible
+	_queue_empty.text = "Nothing researching"
+	_queue_units = PackedStringArray()
+	_queue_id = 0
+	if head.root.visible:
 		var next: Dictionary
+		var level := 0
+		head.tile.theme_type_variation = tile_variation(ABILITIES if running == "" else _catalog.category_of(
+			_catalog.unit_producer(running)), HEAD_TILE.y)
+		head.glyph.visible = running == ""
+		head.picture.visible = running != ""
 		if running != "":
-			_research_prefix = "Researching %s to Lv %d: " % [_catalog.unit_name(running), state.unit_level(running) + 1]
-			next = _catalog.unit_level_stats(running, state.unit_level(running) + 1)
+			level = state.unit_level(running) + 1
+			_research_prefix = "Researching %s to Lv %d: " % [_catalog.unit_name(running), level]
+			next = _catalog.unit_level_stats(running, level)
+			head.title.text = "%s  Lv %d" % [_catalog.unit_name(running), level]
+			_queue_units = PackedStringArray([running])
 		else:
-			_research_prefix = "Researching %s to Lv %d: " % [_catalog.ability_name(running_ability),
-				state.ability_level(running_ability) + 1]
-			next = _catalog.ability_level_stats(running_ability, state.ability_level(running_ability) + 1)
+			level = state.ability_level(running_ability) + 1
+			_research_prefix = "Researching %s to Lv %d: " % [_catalog.ability_name(running_ability), level]
+			next = _catalog.ability_level_stats(running_ability, level)
+			head.title.text = "%s  Lv %d" % [_catalog.ability_name(running_ability), level]
+			show_ability_glyph(head.glyph, _catalog, running_ability)
+		_tint_meter(_queue_fill.shader, ACCENT)
 		_research_total = int(next.get("research_seconds", 0))
 		_research_seconds = -1
 		_tick_research(state)
 	var lab_name := _short_name(_catalog.research_type)
 	for unit: String in _research_cards:
-		var card := _research_cards[unit]
+		var army := _research_cards[unit]
+		var card := army.card
 		card.button.visible = state.is_unit_unlocked(unit)
 		if not card.button.visible:
 			continue
 		var level := state.unit_level(unit)
-		card.level.text = "Level %d" % level
-		var top := level >= _catalog.unit_max_level(unit)
-		card.cost_row.visible = not top
-		card.time.get_parent().visible = not top
-		var lab := 0
-		if top:
-			card.info.text = "Max level"
-		else:
-			var stats := _catalog.unit_level_stats(unit, level + 1)
-			_set_card_cost(card, stats.get("research_cost", _NO_COST), int(stats.get("research_seconds", 0)))
-			lab = int(stats.get("requires_lab", 1))
-			card.info.text = "Researching" if unit == running else "Needs Lab %d" % lab
-		var short := state.lab_level() < lab
-		card.info.theme_type_variation = &"CardWarning" if short else &"CardTime"
-		_lock_card(card, "Needs Lab %d" % lab if short else "", "%s %d" % [lab_name, lab])
+		var stats := _catalog.unit_level_stats(unit, level + 1)
+		_show_research_card(army, state, level, _catalog.unit_max_level(unit), stats, unit == running,
+			"", state.check_research(unit), lab_name)
 	for ability: String in _research_ability_cards:
-		var card := _research_ability_cards[ability]
+		var army := _research_ability_cards[ability]
 		var level := state.ability_level(ability)
-		card.level.text = "Level %d" % level
-		var top := level >= _catalog.ability_max_level(ability)
-		card.cost_row.visible = not top
-		card.time.get_parent().visible = not top
-		var reason := ""
-		var chip := ""
-		if top:
-			card.info.text = "Max level"
-		else:
-			var stats := _catalog.ability_level_stats(ability, level + 1)
-			_set_card_cost(card, stats.get("research_cost", _NO_COST), int(stats.get("research_seconds", 0)))
-			var lab := int(stats.get("requires_lab", 1))
-			if not state.is_ability_unlocked(ability):
-				var needed := _catalog.ability_requires_foundry(ability)
-				chip = "%s %d" % [_short_name(_catalog.foundry_type), needed]
-				reason = "Needs " + chip
-				card.info.text = reason
-			else:
-				if state.lab_level() < lab:
-					reason = "Needs Lab %d" % lab
-					chip = "%s %d" % [lab_name, lab]
-				card.info.text = "Researching" if ability == running_ability else "Needs Lab %d" % lab
-		card.info.theme_type_variation = &"CardWarning" if reason != "" else &"CardTime"
-		_lock_card(card, reason, chip)
+		var stats := _catalog.ability_level_stats(ability, level + 1)
+		var foundry := ""
+		if not state.is_ability_unlocked(ability):
+			foundry = "%s %d" % [_short_name(_catalog.foundry_type), _catalog.ability_requires_foundry(ability)]
+		_show_research_card(army, state, level, _catalog.ability_max_level(ability), stats, ability == running_ability,
+			foundry, state.check_research_ability(ability), lab_name)
 
 
-## The research line's time left and its bar's fill, the share of the research's time gone; set
-## only when the seconds changed.
+## A research card at `level` of `top`, its next level's `stats`: "Max level" at the top; locked
+## (still taking a tap) under the strip of the Foundry it needs (`foundry`, "" for none) or of the lab
+## level its next level needs; "Researching" on the one that is (`researching`); else why the check's
+## `error` refuses it, on the alert strip.
+func _show_research_card(army: ArmyCard, state: BaseState, level: int, top: int, stats: Dictionary,
+		researching: bool, foundry: String, error: String, lab_name: String) -> void:
+	var card := army.card
+	army.level = "Level %d" % level
+	card.level.text = "Lv %d" % level
+	var at_top := level >= top
+	card.cost_row.visible = not at_top
+	var lab := int(stats.get("requires_lab", 1))
+	if not at_top:
+		_show_cost(card, stats.get("research_cost", _NO_COST))
+		card.time = Format.duration(int(stats.get("research_seconds", 0)))
+	var locked := false
+	var why := ""
+	var color := ALERT
+	if at_top:
+		army.info = "Max level"
+		why = army.info
+		color = DARK_STRIP
+	elif foundry != "":
+		army.info = "Needs " + foundry
+		card.lock_text.text = foundry
+		locked = true
+	else:
+		army.info = "Researching" if researching else "Needs Lab %d" % lab
+		if state.lab_level() < lab:
+			card.lock_text.text = "%s %d" % [lab_name, lab]
+			locked = true
+		elif researching:
+			why = "Researching"
+			color = DARK_STRIP
+		elif error == BaseState.ERR_BUSY:
+			why = "Lab busy"
+		elif error == BaseState.ERR_FUNDS:
+			why = _need_text(state, stats.get("research_cost", _NO_COST))
+	army.reason = army.info if locked else ""
+	_show_army_card(army, state, locked, why, color, false, false)
+
+
+## The research's time left and its meter's fill, the share of the research's time gone; set only
+## when the seconds changed.
 func _tick_research(state: BaseState) -> void:
 	if _research_prefix == "":
 		return
@@ -1973,23 +2085,8 @@ func _tick_research(state: BaseState) -> void:
 	if seconds == _research_seconds:
 		return
 	_research_seconds = seconds
-	_research_line.text = "%s%s left" % [_research_prefix, Format.duration(seconds)]
-	_research_fill.set_fraction(1.0 - float(seconds) / _research_total if _research_total > 0 else 1.0)
-
-
-## A card's cost, each amount after its coin in its resource's colour, or "Free"; and its time.
-func _set_card_cost(card: ArmyCard, cost: Dictionary, seconds: int) -> void:
-	var free := true
-	for res: String in _catalog.resources:
-		var amount := int(cost.get(res, 0))
-		var label := card.costs[res]
-		# The amount's row, which holds its coin's room too.
-		label.get_parent().visible = amount > 0
-		if amount > 0:
-			label.text = Format.amount(amount)
-			free = false
-	card.free.visible = free
-	card.time.text = Format.duration(seconds)
+	_queue_entries[0].info.text = "%s left" % Format.duration(seconds)
+	_queue_fill.set_fraction(1.0 - float(seconds) / _research_total if _research_total > 0 else 1.0)
 
 
 func _on_train_card(unit: String) -> void:
@@ -2004,9 +2101,9 @@ func _on_research_card(unit: String) -> void:
 	research_pressed.emit(unit)
 
 
-## An entry cancels the newest queued unit of its type, not necessarily itself.
+## An entry's cancel takes back the newest queued unit of its type, not necessarily itself.
 func _on_queue_entry(index: int) -> void:
-	if index >= _queue_units.size():
+	if index >= _queue_units.size() or _army_page == ArmyPage.RESEARCH:
 		return
 	if _army_page == ArmyPage.MAKE:
 		cancel_making_pressed.emit(_army_id, _queue_units[index])
@@ -2064,7 +2161,9 @@ func _show_short(card: BuildCard, state: BaseState, locked: bool) -> void:
 ## `strip` of that colour (transparent for none: the time after its clock), its count's burst shown
 ## while `counted`. Set only when one changed.
 func _show_card_state(card: BuildCard, locked: bool, strip: Color, counted: bool) -> void:
-	card.count.visible = counted
+	if counted != card.count.visible:
+		card.count.visible = counted
+		card.art.queue_redraw()
 	if locked == card.locked and strip == card.strip:
 		return
 	card.locked = locked
@@ -2160,7 +2259,7 @@ func _refresh_info(state: BaseState, building: BuildingState) -> void:
 	_info_name.text = _catalog.display_name(type)
 	# While it is first constructed a building has no level to show yet.
 	_info_level.text = _building_word if building.level == 0 else "Lv %d" % building.level
-	_info_tile.theme_type_variation = tile_variation(_catalog.category_of(type))
+	_info_tile.theme_type_variation = tile_variation(_catalog.category_of(type), INFO_TILE.y)
 	# The building at its level (level 1's while it is first built); the tile's block alone until the
 	# picture comes (_on_preview_rendered).
 	var picture := ModelPreview.building_key(_catalog, type, building.level)
@@ -2212,7 +2311,10 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 		count = _plain_stat(count, "drones", ACCENT, "Drones", drones[0], drones[1], "",
 			"Houses %s drone" % _words(drones))
 	if stats.has("capacity"):
-		count = _scaled_stat(count, "army", MaterialKit.ARMY, "Capacity", stats, next, top, "capacity", "", "")
+		# The Foundry's capacity is its stock's; the others' the army's.
+		var foundry := type == _catalog.foundry_type
+		count = _scaled_stat(count, "swarm" if foundry else "army", MaterialKit.NANITE_GREEN if foundry else MaterialKit.ARMY,
+			"Capacity", stats, next, top, "capacity", "", "")
 	var housing := "%s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())]
 	if type == _catalog.housing_type:
 		count = _plain_stat(count, "army", MaterialKit.ARMY, "Housed", housing, "", "", "Army housed " + housing)
@@ -2772,8 +2874,10 @@ func _build_entry(type: String, alternate: int) -> Button:
 ## `title` on its ink strip across the block's foot; a count in a starburst on the top right corner;
 ## a cost row (_show_cost: each amount after its resource's icon) and a last line, a time after a
 ## small clock, or on a strip why the card cannot be used now. A locked card adds a yellow strip with
-## the padlock and what it needs over the block (its words lock_text's). The build panel's cards and
-## the army panel's are made here; what they show is their refresh's. What the card draws over its
+## the padlock and what it needs over the block (its words lock_text's). An army card adds the level
+## on a paper chip at the top left and the unit's housing after the time (both hidden on a build
+## card). The build panel's cards and the army panel's are made here; what they show is their
+## refresh's. What the card draws over its
 ## picture is one BuildArt; its content is turned as the card is, and sinks with it when pressed.
 ## PASS, so a drag that starts on it reaches its ScrollContainer and scrolls the strip; the panel
 ## behind still stops the touch from reaching the world. A disabled card buzzes when let go.
@@ -2847,7 +2951,7 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	lock.offset_top = LOCK_TOP
 	lock.rotation_degrees = LOCK_TURN
 	lock.pivot_offset_ratio = Vector2(0.5, 0.5)
-	card.art.add_icon(_spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER, Color.TRANSPARENT)
+	card.art.add_icon(_spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER)
 	card.lock_text = Label.new()
 	card.lock_text.theme_type_variation = &"InkLockText"
 	lock.add_child(card.lock_text)
@@ -2874,7 +2978,7 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	for res: String in _catalog.resources:
 		card.cost_gaps[res] = _spacer(cost_row, Vector2.ZERO)
 		card.cost_icons[res] = _spacer(cost_row, COST_ICON)
-		card.art.add_icon(card.cost_icons[res], res, _resource_color(res), Color.TRANSPARENT)
+		card.art.add_icon(card.cost_icons[res], res, _resource_color(res))
 		card.costs[res] = _card_label(cost_row, "", &"InkCardCost")
 		card.amounts[res] = 0
 		card.short[res] = false
@@ -2885,10 +2989,23 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	last_row.add_theme_constant_override("separation", 4)
 	lines.add_child(last_row)
 	card.clock = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
-	card.art.add_icon(card.clock, "clock", PAPER, Color.TRANSPARENT)
+	card.art.add_icon(card.clock, "clock", PAPER)
 	card.line = _card_label(last_row, "", &"InkCardTime")
 	card.art.line = card.line
+	card.extra_icon = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
+	card.extra_icon.visible = false
+	card.art.add_icon(card.extra_icon, "army", MaterialKit.ARMY)
+	card.extra = _card_label(last_row, "", &"InkCardTime")
+	card.extra.visible = false
 	last_row.sort_children.connect(card.art.queue_redraw)
+
+	card.level = Label.new()
+	card.level.theme_type_variation = &"LevelText"
+	card.level.visible = false
+	card.level.position = Vector2(BORDER + 4 + CHIP_PAD.x, BORDER + 8)
+	face.add_child(card.level)
+	card.level.resized.connect(card.art.queue_redraw)
+	card.art.level = card.level
 	return card
 
 
@@ -2942,57 +3059,6 @@ func _cost_fit(cost: Dictionary, room: float) -> Array:
 		if width <= room:
 			return fit
 	return COST_FITS[COST_FITS.size() - 1]
-
-
-## A chip's text at the card's top right (`right`) or top left, under the stripe, its pill drawn by
-## the card's `art`.
-func _chip_label(body: Control, art: CardArt, right: bool) -> Label:
-	var label := Label.new()
-	label.theme_type_variation = &"CardChip"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(label)
-	if right:
-		label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		label.offset_right = -BORDER - 4 - CHIP_PAD.x
-	else:
-		label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		label.offset_left = BORDER + 4 + CHIP_PAD.x
-	label.offset_top = BORDER + STRIPE_HEIGHT + 4 + CHIP_PAD.y
-	label.resized.connect(art.queue_redraw)
-	art.chips.append(label)
-	return label
-
-
-## A locked card's chip, hidden until the card is locked: the padlock and the text it returns, which
-## says what unlocks the card, on a warning pill centred across the card `top` px down. The chip is
-## the text's parent's parent.
-func _lock_chip(body: Control, top: float) -> Label:
-	var row := CenterContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(row)
-	row.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	row.offset_top = top
-	var chip := PanelContainer.new()
-	chip.theme_type_variation = &"LockChip"
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.visible = false
-	row.add_child(chip)
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 3)
-	chip.add_child(line)
-	var padlock := HudIcon.new()
-	padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	padlock.kind = "lock"
-	padlock.color = TEXT
-	padlock.custom_minimum_size = Vector2.ONE * LOCK_ICON
-	padlock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(padlock)
-	var text := Label.new()
-	text.theme_type_variation = &"LockText"
-	line.add_child(text)
-	return text
 
 
 ## Puts the close mark on `button`, a CloseButton (the panels', the sector map's): the `cross` in
@@ -3228,16 +3294,16 @@ func _show_expedition() -> void:
 	_expedition_button.visible = _build_button.visible and not _menu_open and _army_page == ArmyPage.NONE
 
 
-## The army panel: like the build panel, the screen's full width at its bottom edge, its content
-## padded into the safe area and a column kept clear for the Build button. A header of the
-## building's name and level (and, on the training page, the army's housing under it) and a
-## close button, over one of two pages: the training page, a strip of unit cards and, under it,
-## the queue strip; or the research page, the research running over a strip of unit cards. Built
-## hidden; _open_army shows a page.
+## The army panel (docs/reference/hud.md, **Army panel**): docked as the build panel is, the screen's
+## full width at its bottom edge, its content padded into the safe area. A header of the building's
+## name and level, the training page's housing meter and the close button; under it, on the left, a
+## strip of cards (the training page's units, the making page's abilities or the research page's
+## both), each a build card (_build_army_card); on the right, behind an ink divider, the queue column
+## (_build_queue_column). Built hidden; _open_army shows a page.
 func _build_army_panel() -> void:
 	_army = PanelContainer.new()
 	_army.theme = _theme
-	_army.theme_type_variation = &"MenuPanel"
+	_army.theme_type_variation = &"BuildPanel"
 	_army.mouse_filter = Control.MOUSE_FILTER_STOP
 	_army.visible = false
 	add_child(_army)
@@ -3252,19 +3318,33 @@ func _build_army_panel() -> void:
 	_army.add_child(_army_inset)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 0)
 	_army_inset.add_child(column)
 
+	var head := MarginContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("margin_left", STRIP_ROOM[0])
+	head.add_theme_constant_override("margin_right", STRIP_ROOM[0] - 2)
+	column.add_child(head)
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", 16)
-	column.add_child(header)
+	header.add_theme_constant_override("separation", 14)
+	head.add_child(header)
 	_army_title = Label.new()
-	_army_title.theme_type_variation = &"InfoTitle"
+	_army_title.theme_type_variation = &"InfoName"
 	_army_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_army_title.rotation_degrees = INFO_NAME_TURN
+	_army_title.pivot_offset_ratio = Vector2(0.5, 0.5)
 	header.add_child(_army_title)
+	var chip := PanelContainer.new()
+	chip.theme_type_variation = &"LevelChip"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(chip)
+	_army_level = Label.new()
+	_army_level.theme_type_variation = &"LevelText"
+	chip.add_child(_army_level)
 	_build_housing_line(header)
-	_build_research_bar(header)
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3279,58 +3359,229 @@ func _build_army_panel() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 0)
 	column.add_child(body)
-	var pages := VBoxContainer.new()
-	pages.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(pages)
-	# The Build button stays over the open panel at the safe area's corner; nothing goes under it.
-	var clear := Control.new()
-	clear.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clear.custom_minimum_size = Vector2(BUILD_SIZE.x + MARGIN, 0)
-	body.add_child(clear)
-
-	_train_page = VBoxContainer.new()
-	_train_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_train_page.add_theme_constant_override("separation", 6)
-	pages.add_child(_train_page)
-	var cards := _strip(_train_page, ARMY_CARD_SIZE.y + 18)
-	_train_scroll = cards.get_parent().get_parent() as ScrollContainer
+	var train_row := _card_strip(body, _army)
+	_train_strip = train_row.get_parent().get_parent().get_parent() as Control
 	for unit: String in _catalog.unit_types():
-		var card := _build_army_card(unit, false, MaterialKit.ARMY, true)
-		card.button.pressed.connect(_on_train_card.bind(unit))
-		cards.add_child(card.button)
+		var units := _catalog.units_of_producer(_catalog.unit_producer(unit))
+		var card := _build_army_card(unit, false, units.find(unit) % 2)
+		card.card.button.pressed.connect(_on_train_card.bind(unit))
+		train_row.add_child(card.card.button)
 		_train_cards[unit] = card
-	var make_cards := _strip(_train_page, ARMY_CARD_SIZE.y + 18)
-	_make_scroll = make_cards.get_parent().get_parent() as ScrollContainer
-	for ability: String in _catalog.ability_types():
-		var card := _build_army_card(ability, true, MaterialKit.NANITE_GREEN, true)
-		# The stock is the chip; nothing goes under the cost.
-		card.info.visible = false
-		card.button.pressed.connect(_on_make_card.bind(ability))
-		make_cards.add_child(card.button)
-		_make_cards[ability] = card
-	_queue_strip = _strip(_train_page, QUEUE_ENTRY_SIZE.y + 12)
-	_queue_strip.add_theme_constant_override("separation", 8)
-	_queue_empty = _card_label(_queue_strip, "Nothing in training", &"CardCount")
-	_queue_empty.custom_minimum_size.y = QUEUE_ENTRY_SIZE.y
-	_queue_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-
-	_research_page = VBoxContainer.new()
-	_research_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_research_page.add_theme_constant_override("separation", 6)
-	pages.add_child(_research_page)
-	var research_cards := _strip(_research_page, ARMY_CARD_SIZE.y + 18)
-	_research_scroll = research_cards.get_parent().get_parent() as ScrollContainer
-	for unit: String in _catalog.unit_types():
-		var card := _build_army_card(unit, false, MaterialKit.ARMY, false)
-		card.button.pressed.connect(_on_research_card.bind(unit))
-		research_cards.add_child(card.button)
-		_research_cards[unit] = card
-	for ability: String in _catalog.ability_types():
-		var card := _build_army_card(ability, true, MaterialKit.NANITE_GREEN, false)
-		card.button.pressed.connect(func() -> void: research_ability_pressed.emit(ability))
-		research_cards.add_child(card.button)
+	var make_row := _card_strip(body, _army)
+	_make_strip = make_row.get_parent().get_parent().get_parent() as Control
+	var abilities := _catalog.ability_types()
+	for k: int in abilities.size():
+		var card := _build_army_card(abilities[k], true, k % 2)
+		card.card.button.pressed.connect(_on_make_card.bind(abilities[k]))
+		make_row.add_child(card.card.button)
+		_make_cards[abilities[k]] = card
+	var research_row := _card_strip(body, _army)
+	_research_strip = research_row.get_parent().get_parent().get_parent() as Control
+	var units := _catalog.unit_types()
+	for k: int in units.size():
+		var card := _build_army_card(units[k], false, k % 2)
+		card.card.button.pressed.connect(_on_research_card.bind(units[k]))
+		research_row.add_child(card.card.button)
+		_research_cards[units[k]] = card
+	for k: int in abilities.size():
+		var ability := abilities[k]
+		var card := _build_army_card(ability, true, (units.size() + k) % 2)
+		card.card.button.pressed.connect(func() -> void: research_ability_pressed.emit(ability))
+		research_row.add_child(card.card.button)
 		_research_ability_cards[ability] = card
+	var divider := ColorRect.new()
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	divider.color = INK
+	divider.custom_minimum_size = Vector2(QUEUE_DIVIDER, 0)
+	body.add_child(divider)
+	_build_queue_column(body)
+
+
+## The queue column in `parent`, QUEUE_WIDTH wide: its heading ("QUEUE", or "RESEARCH" on the research
+## page) and the count, over a vertical scroll of the entries (the head first, built here; the
+## waiting ones as the queue first grows that long) and the line that says there are none. It shows
+## no scroll bar: where more entries lie above or below, it fades into the panel over QUEUE_FADE px
+## (StripFade, vertical), as a card strip does at its ends.
+func _build_queue_column(parent: Control) -> void:
+	var pad := MarginContainer.new()
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.custom_minimum_size = Vector2(QUEUE_WIDTH, 0)
+	pad.add_theme_constant_override("margin_left", QUEUE_PAD[0])
+	pad.add_theme_constant_override("margin_top", QUEUE_PAD[1])
+	pad.add_theme_constant_override("margin_right", QUEUE_PAD[2])
+	parent.add_child(pad)
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 6)
+	pad.add_child(column)
+	var heading := HBoxContainer.new()
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_theme_constant_override("separation", 10)
+	column.add_child(heading)
+	_queue_heading = Label.new()
+	_queue_heading.theme_type_variation = &"QueueHeading"
+	heading.add_child(_queue_heading)
+	_queue_count = Label.new()
+	_queue_count.theme_type_variation = &"QueueCount"
+	heading.add_child(_queue_count)
+	# The scroll and its fade, one over the other: no scroll bar, the fade says there is more.
+	var strip := MarginContainer.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(strip)
+	_queue_scroll = ScrollContainer.new()
+	_queue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_queue_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	strip.add_child(_queue_scroll)
+	var fade := StripFade.new()
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.scroll = _queue_scroll
+	fade.panel = _army
+	fade.vertical = true
+	fade.length = QUEUE_FADE
+	strip.add_child(fade)
+	var bar := _queue_scroll.get_v_scroll_bar()
+	bar.value_changed.connect(func(_value: float) -> void: fade.check())
+	bar.changed.connect(fade.check)
+	_queue_list = VBoxContainer.new()
+	_queue_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_queue_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_queue_list.add_theme_constant_override("separation", 8)
+	_queue_scroll.add_child(_queue_list)
+	_queue_empty = _card_label(_queue_list, "Nothing queued", &"CardCount")
+	_queue_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_queue_entries.append(_build_queue_entry(0))
+
+
+## An army card for the unit or, with `ability`, the ability `id`: a build card (_build_card) in the
+## army's or the abilities' colour, turned one way or, `alternate`, the other, its name the unit's or
+## the ability's; a unit's picture is the card's (_set_pictures), an ability's emblem on its coin
+## stands over the block instead. Its refresh fills the rest.
+func _build_army_card(id: String, ability: bool, alternate: int) -> ArmyCard:
+	var army := ArmyCard.new()
+	var tint := ABILITIES if ability else _catalog.category_of(_catalog.unit_producer(id))
+	army.card = _build_card(tint, alternate, _catalog.ability_name(id) if ability else _catalog.unit_name(id))
+	if ability:
+		army.glyph = HudIcon.new()
+		army.glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		army.glyph.size = EMBLEM_SIZE
+		army.glyph.position = Vector2((CARD_SIZE.x - EMBLEM_SIZE.x) / 2.0, BORDER + (CARD_HEADER - EMBLEM_SIZE.y) / 2.0 - 4)
+		show_ability_glyph(army.glyph, _catalog, id)
+		var face := army.card.face
+		face.add_child(army.glyph)
+		face.move_child(army.glyph, army.card.picture.get_index() + 1)
+	return army
+
+
+## An entry of the queue column, the head (`index` 0) or a waiting one: a paper card (QueueCard) with
+## the picture's tile (a unit's picture, or an ability's emblem), the name, on the head its state and
+## its thick meter (a Fill), and the cancel button at its right, a red square with the paper cross in
+## a CANCEL_SIZE touch target, which takes one of its unit back (_on_queue_entry). The card takes no
+## touch, so a drag on it scrolls the column.
+func _build_queue_entry(index: int) -> QueueEntry:
+	var entry := QueueEntry.new()
+	var head := index == 0
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"QueueCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.custom_minimum_size = Vector2(0, ENTRY_HEIGHT)
+	card.visible = false
+	_queue_list.add_child(card)
+	_queue_list.move_child(card, _queue_empty.get_index())
+	entry.root = card
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	var side := HEAD_TILE if head else ENTRY_TILE
+	entry.tile = Panel.new()
+	entry.tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.tile.custom_minimum_size = side
+	entry.tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(entry.tile)
+	var turned := Control.new()
+	turned.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.tile.add_child(turned)
+	turned.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	turned.rotation_degrees = TILE_TURN
+	turned.pivot_offset_ratio = Vector2(0.5, 0.5)
+	entry.picture = TextureRect.new()
+	entry.picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	entry.picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	entry.picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	turned.add_child(entry.picture)
+	entry.picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	entry.glyph = HudIcon.new()
+	entry.glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	turned.add_child(entry.glyph)
+	entry.glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for item: Control in [entry.picture, entry.glyph]:
+		item.offset_left = BORDER
+		item.offset_top = BORDER
+		item.offset_right = -BORDER
+		item.offset_bottom = -BORDER
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.add_theme_constant_override("separation", 2)
+	row.add_child(lines)
+	entry.title = Label.new()
+	entry.title.theme_type_variation = &"QueueHeadName" if head else &"QueueName"
+	entry.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lines.add_child(entry.title)
+	if head:
+		var meter := Panel.new()
+		meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meter.theme_type_variation = &"MeterTrough"
+		meter.custom_minimum_size = Vector2(0, HEAD_METER)
+		lines.add_child(meter)
+		var track := Control.new()
+		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		meter.add_child(track)
+		track.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		track.offset_left = BORDER
+		track.offset_top = BORDER
+		track.offset_right = -BORDER
+		track.offset_bottom = -BORDER
+		_queue_fill = _build_fill(track, QUEUE_KEY, Vector2(0, HEAD_METER - 2 * BORDER), MaterialKit.ARMY, 0.0,
+			SLANT_METER)
+		track.resized.connect(func() -> void: _queue_fill.resize(track.size))
+		var frame := Panel.new()
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.theme_type_variation = &"MeterFrame"
+		meter.add_child(frame)
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	entry.info = Label.new()
+	entry.info.theme_type_variation = &"QueueHeadTime"
+	entry.info.visible = head
+	lines.add_child(entry.info)
+	# Silent itself: the refund, or its refusal, is what it sounds of.
+	entry.cancel = _button("", CANCEL_SIZE, &"QueueCancel", &"")
+	entry.cancel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	entry.cancel.pressed.connect(_on_queue_entry.bind(index))
+	row.add_child(entry.cancel)
+	var cancel_body := _card_body(entry.cancel, SHADOW_SMALL.x)
+	var box := Panel.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.theme_type_variation = &"QueueCancelBox"
+	cancel_body.add_child(box)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.offset_left = -CANCEL_BOX / 2.0
+	box.offset_right = CANCEL_BOX / 2.0
+	box.offset_top = -CANCEL_BOX / 2.0
+	box.offset_bottom = CANCEL_BOX / 2.0
+	var cross := HudIcon.new()
+	cross.kind = "cross"
+	cross.color = PAPER
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(cross)
+	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cross.offset_left = 9
+	cross.offset_top = 9
+	cross.offset_right = -9
+	cross.offset_bottom = -9
+	return entry
 
 
 ## The training header's housing line in `parent`: a meter like the top bar's, smaller (HOUSING_SIZE):
@@ -3389,38 +3640,6 @@ func _build_housing_line(parent: Control) -> void:
 	_housing_row.add_child(_no_hangar)
 
 
-## The research page's line and progress bar in `parent`, the line over the bar: the bar a meter's
-## trough (RESEARCH_BAR_SIZE), the accent's fill growing across it (a Fill), its ink border again over
-## the fill. Hidden until a research runs on the research page.
-func _build_research_bar(parent: Control) -> void:
-	_research_box = VBoxContainer.new()
-	_research_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_research_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_research_box.add_theme_constant_override("separation", 2)
-	_research_box.visible = false
-	parent.add_child(_research_box)
-	_research_line = Label.new()
-	_research_line.theme_type_variation = &"InfoDetail"
-	_research_box.add_child(_research_line)
-	var trough := Panel.new()
-	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	trough.theme_type_variation = &"MeterTrough"
-	trough.custom_minimum_size = RESEARCH_BAR_SIZE
-	trough.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_research_box.add_child(trough)
-	var track := Control.new()
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.position = Vector2(BORDER, BORDER)
-	track.size = RESEARCH_BAR_SIZE - Vector2(2 * BORDER, 2 * BORDER)
-	trough.add_child(track)
-	_research_fill = _build_fill(track, RESEARCH_KEY, track.size, ACCENT, 0.0, SLANT_METER)
-	var frame := Panel.new()
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.theme_type_variation = &"MeterFrame"
-	trough.add_child(frame)
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
 ## A progress fill across `track` (a Control `size` big) in `color` and its lighter tint: the
 ## meters' stripes, drifting and glinting at `phase` of the glint's period (meter.gdshader), cut to
 ## the track's sides, which lean as a box slanted `slant` degrees does, and to the fill's width. Its
@@ -3452,184 +3671,6 @@ func _build_fill(track: Control, key: String, size: Vector2, color: Color, phase
 	fill.clip.add_child(stripes)
 	fill.resize(size)
 	return fill
-
-
-## A horizontal ScrollContainer under `parent`, `height` high (its cards' with room for their
-## shadows and the scroll bar), holding the row it returns.
-func _strip(parent: Control, height: float) -> HBoxContainer:
-	var scroll := ScrollContainer.new()
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, height)
-	parent.add_child(scroll)
-	# Room for the cards' shadows, which fall outside them, at the strip's end and bottom.
-	var room := MarginContainer.new()
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_theme_constant_override("margin_right", 6)
-	room.add_theme_constant_override("margin_bottom", 6)
-	scroll.add_child(room)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
-	room.add_child(row)
-	return row
-
-
-## An army card (ARMY_CARD_SIZE) for the unit or, with `ability`, the ability `id`, laid out as a build
-## card: the stripe and the plinth in `tint`; on the plinth the unit's picture (set by _set_pictures,
-## empty until the preview has rendered it) or the ability's emblem on its coin; a level chip at the
-## top left and, with `right_chip`, a chip at the top right; the lock chip over the plinth's foot,
-## hidden until the card is locked; then its name, a row of its cost (each amount after its
-## resource's coin), then its time after the clock and beside it the line the refresh fills.
-## Its drawn parts are one CardArt; PASS, like a build card, so a drag on it scrolls the strip, and
-## its content takes no touch and sinks with it when pressed.
-func _build_army_card(id: String, ability: bool, tint: Color, right_chip: bool) -> ArmyCard:
-	var card := ArmyCard.new()
-	card.button = _button("", ARMY_CARD_SIZE, &"CardButton", &"card_press")
-	card.button.mouse_filter = Control.MOUSE_FILTER_PASS
-	card.button.gui_input.connect(_on_card_input.bind(card.button))
-	var body := _card_body(card.button)
-	card.art = CardArt.new()
-	card.art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.art.tint = tint
-	card.art.plinth = ARMY_PLINTH
-	card.art.plinth_centre = Vector2(ARMY_CARD_SIZE.x / 2.0, BORDER + STRIPE_HEIGHT + 4 + ARMY_PLINTH / 2.0)
-	body.add_child(card.art)
-	card.art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if ability:
-		card.glyph = HudIcon.new()
-		card.glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.glyph.position = card.art.plinth_centre - EMBLEM_SIZE / 2.0
-		card.glyph.size = EMBLEM_SIZE
-		show_ability_glyph(card.glyph, _catalog, id)
-		body.add_child(card.glyph)
-	else:
-		card.picture = TextureRect.new()
-		card.picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		card.picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		card.picture.position = card.art.plinth_centre - PICTURE_SIZE / 2.0
-		card.picture.size = PICTURE_SIZE
-		body.add_child(card.picture)
-	card.level = _chip_label(body, card.art, false)
-	if right_chip:
-		card.chip = _chip_label(body, card.art, true)
-	card.lock_text = _lock_chip(body, card.art.plinth_centre.y + ARMY_PLINTH / 2.0 - 30)
-	card.lock = card.lock_text.get_parent().get_parent()
-
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation", -2)
-	body.add_child(lines)
-	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lines.offset_left = 8
-	lines.offset_top = ARMY_LINES_TOP
-	lines.offset_right = -8
-	lines.offset_bottom = -BORDER - 2
-	card.title = _card_label(lines, _catalog.ability_name(id) if ability else _catalog.unit_name(id), &"CardName")
-	card.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var cost_row := HBoxContainer.new()
-	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cost_row.add_theme_constant_override("separation", ARMY_TIME_GAP)
-	lines.add_child(cost_row)
-	card.cost_row = cost_row
-	for res: String in _catalog.resources:
-		var amount_row := HBoxContainer.new()
-		amount_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		amount_row.add_theme_constant_override("separation", 4)
-		cost_row.add_child(amount_row)
-		card.art.add_icon(_spacer(amount_row, ARMY_COST_ICON), res, _resource_color(res), _resource_color(res))
-		var amount := _card_label(amount_row, "", &"CardCost")
-		amount.add_theme_color_override("font_color", _resource_color(res))
-		card.costs[res] = amount
-	card.free = _card_label(cost_row, "Free", &"CardCost")
-	cost_row.sort_children.connect(card.art.queue_redraw)
-	# The time and the last line share a row: a cost of two resources leaves no room for the time
-	# beside it.
-	var last_row := HBoxContainer.new()
-	last_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	last_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	last_row.add_theme_constant_override("separation", 8)
-	lines.add_child(last_row)
-	var time_row := HBoxContainer.new()
-	time_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	time_row.add_theme_constant_override("separation", 4)
-	last_row.add_child(time_row)
-	card.art.add_icon(_spacer(time_row, Vector2.ONE * CLOCK_SIZE), "clock", TEXT_DIM, Color.TRANSPARENT)
-	card.time = _card_label(time_row, "", &"CardCount")
-	card.info = _card_label(last_row, "", &"CardTime")
-	last_row.sort_children.connect(card.art.queue_redraw)
-	return card
-
-
-## A queue strip entry: the unit's glyph on its coin beside its name and, on the head (`index` 0),
-## its state, over a progress fill across the entry (the meters' stripes, a Fill) that its time left
-## draws down; at its right end an "x". A press takes one of its unit back (_on_queue_entry). PASS,
-## so a drag on it scrolls the strip.
-func _build_queue_entry(index: int) -> ArmyCard:
-	var entry := ArmyCard.new()
-	# Silent itself: the refund, or its refusal, is what it sounds of.
-	entry.button = _button("", QUEUE_ENTRY_SIZE, &"QueueEntry", &"")
-	entry.button.mouse_filter = Control.MOUSE_FILTER_PASS
-	entry.button.pressed.connect(_on_queue_entry.bind(index))
-	if index == 0:
-		var track := Control.new()
-		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		track.position = Vector2(BORDER, BORDER)
-		track.size = QUEUE_ENTRY_SIZE - Vector2(2 * BORDER, 2 * BORDER)
-		entry.button.add_child(track)
-		_queue_fill = _build_fill(track, QUEUE_KEY, track.size, MaterialKit.ARMY, 0.0, SLANT)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 6)
-	entry.button.add_child(row)
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 8
-	row.offset_top = BORDER
-	row.offset_right = -10
-	row.offset_bottom = -BORDER
-	entry.glyph = _glyph(row, "", QUEUE_GLYPH_SIZE)
-	entry.glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.add_theme_constant_override("separation", -2)
-	row.add_child(lines)
-	# Over the head's fill, its text is outlined as any text over a bright fill is.
-	entry.title = Label.new()
-	entry.title.theme_type_variation = &"QueueHeadName" if index == 0 else &"QueueName"
-	entry.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	lines.add_child(entry.title)
-	entry.info = Label.new()
-	entry.info.theme_type_variation = &"QueueHeadTime"
-	entry.info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	lines.add_child(entry.info)
-	var cross := HudIcon.new()
-	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cross.kind = "cross"
-	cross.color = TEXT_DIM
-	cross.custom_minimum_size = Vector2.ONE * QUEUE_CROSS
-	cross.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cross)
-	_queue_strip.add_child(entry.button)
-	return entry
-
-
-## A unit's glyph (HudIcon, by its crew, winged for an air unit) in the army accent on an army
-## coin, `glyph_size`, centred across `parent`; `unit` "" leaves it blank until show_icon.
-func _glyph(parent: Control, unit: String, glyph_size: Vector2) -> HudIcon:
-	var glyph := HudIcon.new()
-	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glyph.custom_minimum_size = glyph_size
-	glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	glyph.color = MaterialKit.ARMY
-	glyph.coin = MaterialKit.ARMY
-	if unit != "":
-		glyph.show_icon(_catalog.unit_crew(unit), _catalog.unit_class(unit) == "air")
-	parent.add_child(glyph)
-	return glyph
 
 
 ## Shows `ability`'s glyph on `glyph` (HudIcon): its effect's emblem in its effect's colour
@@ -3685,7 +3726,7 @@ func _build_info_panel() -> void:
 	_info_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_info_tile.custom_minimum_size = INFO_TILE
 	_info_tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_info_tile.theme_type_variation = tile_variation(_catalog.categories[0])
+	_info_tile.theme_type_variation = tile_variation(_catalog.categories[0], INFO_TILE.y)
 	top.add_child(_info_tile)
 	var turned := Control.new()
 	turned.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4018,17 +4059,12 @@ func _make_theme() -> Theme:
 	panel.content_margin_right = 20 + SHADOW_BIG.x / 2.0
 	panel.content_margin_bottom = 18 + SHADOW_BIG.y / 2.0
 	ui.set_stylebox("panel", "PanelContainer", panel)
-	for variation: StringName in [&"MenuPanel", &"BuildPanel"]:
-		var docked := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2(MARGIN, 12))
-		docked.docked = true
-		docked.halftone = true
-		docked.content_margin_bottom = MARGIN
-		if variation == &"BuildPanel":
-			docked.content_margin_left = 0
-			docked.content_margin_right = 0
-			docked.content_margin_bottom = MENU_BOTTOM
-		ui.set_type_variation(variation, &"PanelContainer")
-		ui.set_stylebox("panel", variation, docked)
+	var docked := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2(0, 12))
+	docked.docked = true
+	docked.halftone = true
+	docked.content_margin_bottom = MENU_BOTTOM
+	ui.set_type_variation(&"BuildPanel", &"PanelContainer")
+	ui.set_stylebox("panel", &"BuildPanel", docked)
 	# The toast: a yellow caption box.
 	var toast := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST, Vector2(12, 8))
 	toast.content_margin_right = 22
@@ -4101,48 +4137,51 @@ func _make_theme() -> Theme:
 		ui.set_stylebox(item, &"TabSelected", selected)
 	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
-	# The dark cards (the army panel's, the sector map's) and the queue's entries: the dark card's
-	# fill, upright, white text.
+	# The dark cards (the sector map's): the dark card's fill, upright, white text.
 	_ink_button(ui, &"CardButton", _ink(CARD, Color.TRANSPARENT, 0.0, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 20, 0, TEXT)
-	_ink_button(ui, &"QueueEntry", _ink(CARD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
-		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 20, 0, TEXT)
-	# The build cards (InkCard...): paper with the category's header block, turned one way or the
-	# other, locked ones grey; never dimmed when they cannot be built.
+	# The cards (InkCard...), the build panel's and the army panel's: paper with the category's header
+	# block (the abilities' in the Foundry's nanite green), turned one way or the other, locked ones
+	# grey; never dimmed when they cannot be used.
 	for category: String in _catalog.categories:
 		var tint: Color = CATEGORY_STRIPE.get(category, ACCENT)
 		for alternate: int in 2:
 			_ink_card(ui, card_variation(category, false, alternate), PAPER, tint, alternate)
 	for alternate: int in 2:
+		_ink_card(ui, card_variation(ABILITIES, false, alternate), PAPER, MaterialKit.NANITE_GREEN, alternate)
 		_ink_card(ui, card_variation("", true, alternate), LOCKED_CARD, LOCKED_BLOCK, alternate)
-	# The chips on the dark cards: yellow strips with ink text.
-	var lock_chip := _ink(GOLD, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), CHIP_PAD + Vector2(3, 0))
-	ui.set_type_variation(&"LockChip", &"PanelContainer")
-	ui.set_stylebox("panel", &"LockChip", lock_chip)
-	# The info panel's picture tiles (tile_variation), a category's block as a build card's header is,
-	# turned; its level's paper chip, and the "MAX LEVEL" chip in the upgrade's place.
+	# The picture tiles (tile_variation) of the info panel and the queue column, a category's block as
+	# a build card's header is, turned; the info panel's level's paper chip, and the "MAX LEVEL" chip in
+	# the upgrade's place.
 	var tiles := PackedStringArray()
 	for type: String in _catalog.types():
 		if not tiles.has(_catalog.category_of(type)):
 			tiles.append(_catalog.category_of(type))
-	for key: String in tiles:
-		_tile(ui, key, CATEGORY_STRIPE.get(key, ACCENT))
+	for side: float in [INFO_TILE.y, HEAD_TILE.y, ENTRY_TILE.y]:
+		for key: String in tiles:
+			_tile(ui, key, CATEGORY_STRIPE.get(key, ACCENT), side)
+		_tile(ui, ABILITIES, MaterialKit.NANITE_GREEN, side)
+	# The queue column's entries: paper cards, upright, a 3 px ink border over a 4 px shadow; their
+	# cancel, a touch target with nothing drawn round a small red square (QueueCancelBox) and its cross.
+	ui.set_type_variation(&"QueueCard", &"PanelContainer")
+	ui.set_stylebox("panel", &"QueueCard", _ink(PAPER, Color.TRANSPARENT, 0.0, 3, Vector2(4, 4), Vector2(8, 6)))
+	ui.set_type_variation(&"QueueCancel", &"Button")
+	for item: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		ui.set_stylebox(item, &"QueueCancel", StyleBoxEmpty.new())
+	ui.set_type_variation(&"QueueCancelBox", &"Panel")
+	ui.set_stylebox("panel", &"QueueCancelBox", _ink(ALERT, Color.TRANSPARENT, SLANT_TAB, 3, Vector2(4, 4),
+		Vector2.ZERO))
 	ui.set_type_variation(&"LevelChip", &"PanelContainer")
 	ui.set_stylebox("panel", &"LevelChip", _ink(PAPER, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), Vector2(10, 0)))
 	ui.set_type_variation(&"MaxLevelChip", &"PanelContainer")
 	ui.set_stylebox("panel", &"MaxLevelChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2(22, 4)))
 
-	_label_variation(ui, &"CardName", 22, TEXT, 0)
 	_label_variation(ui, &"CardCost", 20, TEXT, 0)
 	_label_variation(ui, &"CardCount", 19, TEXT_DIM, 0)
 	_label_variation(ui, &"CardReason", 19, TEXT_DIM, 0)
-	_label_variation(ui, &"QueueName", 19, TEXT, 0)
 	_label_variation(ui, &"HousingText", 19, TEXT, 2.5)
-	_label_variation(ui, &"CardWarning", 17, WARNING, 0)
-	_label_variation(ui, &"CardTime", 17, TEXT_DIM, 0)
 	_label_variation(ui, &"CardChip", 17, TEXT, 0)
-	_label_variation(ui, &"LockText", 17, INK, 0)
 	# The build cards' text: the name in paper on its ink strip, the cost in ink, the time dim, a
 	# strip's words in paper, the lock's and the burst's in ink.
 	_label_variation(ui, &"InkCardName", 23, TEXT, 0, spaced)
@@ -4170,17 +4209,22 @@ func _make_theme() -> Theme:
 	# are not the game's.
 	_label_variation(ui, &"DevLabel", 14, TEXT_DIM, 2)
 
-	# The army panel's strips' scroll bar: a dim grabber on an ink track.
-	var track := _flat(Color(INK, 0.6), 4)
-	ui.set_stylebox("scroll", "HScrollBar", track)
-	ui.set_stylebox("scroll_focus", "HScrollBar", track)
-	ui.set_stylebox("grabber", "HScrollBar", _flat(TEXT_DIM, 4))
-	ui.set_stylebox("grabber_highlight", "HScrollBar", _flat(TEXT, 4))
-	ui.set_stylebox("grabber_pressed", "HScrollBar", _flat(ACCENT, 4))
-	# Army and info: the army panel's and the info panel's own variations. The queue's head entry
-	# lies over its progress fill, so its text is outlined.
-	_label_variation(ui, &"QueueHeadName", 19, TEXT, 2)
-	_label_variation(ui, &"QueueHeadTime", 17, TEXT_DIM, 2)
+	# The scroll bars, should one show: a trough's fill in an ink border, a paper grabber in an ink
+	# border, yellow held. None does now (the strips and the queue column hide theirs under their
+	# fades); these are the safe fallback.
+	for bar: String in ["HScrollBar", "VScrollBar"]:
+		ui.set_stylebox("scroll", bar, _bordered(TROUGH, 2, SCROLL_BAR / 2.0))
+		ui.set_stylebox("scroll_focus", bar, _bordered(TROUGH, 2, SCROLL_BAR / 2.0))
+		ui.set_stylebox("grabber", bar, _bordered(PAPER, 2, SCROLL_BAR / 2.0))
+		ui.set_stylebox("grabber_highlight", bar, _bordered(PAPER, 2, SCROLL_BAR / 2.0))
+		ui.set_stylebox("grabber_pressed", bar, _bordered(GOLD, 2, SCROLL_BAR / 2.0))
+	# The army panel: the queue column's heading and count (Bangers, paper and yellow); its entries'
+	# names and the head's state, in ink on their paper cards.
+	_label_variation(ui, &"QueueHeading", 27, TEXT, 0, spaced)
+	_label_variation(ui, &"QueueCount", 27, GOLD, 0, spaced)
+	_label_variation(ui, &"QueueHeadName", 24, INK, 0, spaced)
+	_label_variation(ui, &"QueueName", 19, INK, 0)
+	_label_variation(ui, &"QueueHeadTime", 17, INK_DIM, 0)
 	# The info panel: a next level's value in yellow after the chevron; a busy building's meter's
 	# words, outlined over its fill.
 	_label_variation(ui, &"InfoNext", 19, GOLD, 0)
@@ -4333,21 +4377,22 @@ static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color
 
 
 ## A picture's tile (tile_variation) for `key`, a building's category (any type's, the Command
-## Center's own included): its block of `tint` with its band and
+## Center's own included) or the abilities', `side` px square: its block of `tint` with its band and
 ## halftone, as a build card's header is, in an ink border over a small hard shadow, turned TILE_TURN.
-static func _tile(ui: Theme, key: String, tint: Color) -> void:
+static func _tile(ui: Theme, key: String, tint: Color, side: float) -> void:
 	var box := _ink(tint, Color.TRANSPARENT, 0.0, BORDER, SHADOW_SMALL, Vector2.ZERO)
 	box.turn = TILE_TURN
-	box.header = INFO_TILE.y - 2 * BORDER
+	box.header = side - 2 * BORDER
 	box.header_fill = tint
 	box.header_band = tint.lerp(Color.WHITE, HEADER_BAND_WHITE)
-	ui.set_type_variation(tile_variation(key), &"Panel")
-	ui.set_stylebox("panel", tile_variation(key), box)
+	ui.set_type_variation(tile_variation(key, side), &"Panel")
+	ui.set_stylebox("panel", tile_variation(key, side), box)
 
 
-## The variation of a picture's tile for `key`, a category.
-static func tile_variation(key: String) -> StringName:
-	return StringName("PictureTile_%s" % key)
+## The variation of a picture's tile for `key` (a category, or the abilities'), `side` px square: the
+## info panel's, the queue's head's and its waiting entries'.
+static func tile_variation(key: String, side: float) -> StringName:
+	return StringName("PictureTile_%s_%d" % [key, roundi(side)])
 
 
 ## The variation of a build card in `category` (or locked, whatever its category), turned one way or,
@@ -4520,10 +4565,12 @@ static func _in_knob(at: Vector2, lean: float, inset: float) -> bool:
 	return absf(at.x + at.y * lean) <= KNOB / 2.0 - inset and absf(at.y) <= KNOB / 2.0 - inset
 
 
-## A plain rounded fill, for the scroll bar.
-static func _flat(fill: Color, radius: int) -> StyleBoxFlat:
+## A square fill in a `width` px ink border, `margin` round its content: the scroll bars' trough and
+## grabber, which a StyleBoxFlat draws without building anything as they move.
+static func _bordered(fill: Color, width: int, margin: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
-	box.set_corner_radius_all(radius)
-	box.set_content_margin_all(4.0)
+	box.border_color = INK
+	box.set_border_width_all(width)
+	box.set_content_margin_all(margin)
 	return box

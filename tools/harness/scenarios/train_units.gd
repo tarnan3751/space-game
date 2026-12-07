@@ -16,8 +16,11 @@ extends HarnessScenario
 ## header reading "No Hangar", with no bar; the Breacher's card locked
 ## ("Needs Cadet Academy 2", disabled; a real touch on it queues nothing and reaches nothing
 ## behind it), a Ranger refused for want of room; the panel's close button back to the info panel
-## with the academy still selected; and Build over the open panel closing it and opening the build
-## panel. Checks go through BaseState; the screenshots show the look. Each step's sound is checked
+## with the academy still selected; and Build and Expedition hidden while the panel is open, back
+## after each way of closing it (its close button, a deselection, another building selected, and
+## placing begun, then cancelled). On the template every card on the training and research pages
+## keeps its cost row inside its border, and every queue entry's cancel is a 56 px touch target or
+## more. Checks go through BaseState; the screenshots show the look. Each step's sound is checked
 ## as it plays (Audio.play_count): the academy's and the lab's voices, Train's tap and the panel's
 ## whoosh, a card's press, the refund, a unit trained, a research's press, refusal and finish, the
 ## locked card's buzz, the close.
@@ -91,6 +94,10 @@ func run(main: MainScript) -> void:
 	var head_left := Format.duration(state.training_seconds_left(academy.id)) + " left"
 	check(hud.queue_head_status() == head_left, "the head reads %s (expected %s)" % [hud.queue_head_status(), head_left])
 	check(_world_taps == 0, "no tap on the panel reached the world")
+	check(not hud.build_button().visible and not hud.expedition_button().visible,
+		"Build and Expedition are hidden while the training page is open")
+	_check_cancels(hud)
+	_check_cost_rows(hud, catalog.units_of_producer(PRODUCER), "training")
 	await screenshot("training")
 
 	# The second entry, a Ranger: the newest Ranger goes, refunded.
@@ -142,6 +149,7 @@ func run(main: MainScript) -> void:
 	await wait_seconds(main, Hud.MENU_OPEN_SECONDS)
 	check(hud.is_research_open() and hud.research_line() == "",
 		"Research opened the research panel: %s" % hud.research_line())
+	_check_cost_rows(hud, catalog.unit_types(), "research")
 	shown.clear()
 	var unlocked := PackedStringArray()
 	for unit: String in catalog.unit_types():
@@ -272,15 +280,67 @@ func _fresh_academy(main: MainScript) -> void:
 	check_heard(main, heard, &"ui_close", 1, "the panel's close pressed")
 	check(not hud.is_training_open() and not hud.army_panel().visible and hud.action_button().is_visible_in_tree()
 		and main.placement.selected_id == academy.id, "the close button showed the info panel, the academy still selected")
+	_check_build_back(hud, "the close button")
 
-	# Build over the open panel closes it and opens the build panel.
-	hud.action_button().pressed.emit()
+	# Build and Expedition hide while the panel is open and come back on every other way it closes.
+	await _reopen(main, academy)
+	main.placement.select(0)
+	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
+	_check_build_back(hud, "a deselection")
+	await _reopen(main, academy)
+	main.placement.select(state.buildings.keys().filter(func(id: int) -> bool: return id != academy.id)[0])
+	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
+	_check_build_back(hud, "another building selected")
+	await _reopen(main, academy)
+	main.placement.begin_place("metal_extractor")
+	await frames(2)
+	check(not hud.is_training_open() and not hud.build_button().visible, "placing closed the panel; Build stays hidden while placing")
+	main.placement.cancel_place()
+	await frames(2)
+	_check_build_back(hud, "placing cancelled")
+
+
+## Selects `academy` and opens its training page; Build and Expedition hide.
+func _reopen(main: MainScript, academy: BuildingState) -> void:
+	main.placement.select(academy.id)
+	await frames(2)
+	main.hud.action_button().pressed.emit()
 	await wait_seconds(main, Hud.MENU_OPEN_SECONDS)
-	check(hud.is_training_open(), "Train opened the training panel again")
-	hud.build_button().pressed.emit()
-	await wait_seconds(main, Hud.MENU_OPEN_SECONDS)
-	check(hud.is_menu_open() and not hud.is_training_open() and not hud.army_panel().visible
-		and main.placement.selected_id == 0, "Build closed the training panel, cleared the selection and opened the build panel")
+	check(main.hud.is_training_open() and not main.hud.build_button().visible and not main.hud.expedition_button().visible,
+		"the training page open, Build and Expedition hidden")
+
+
+## The army panel closed by `how`, Build and Expedition are back.
+func _check_build_back(hud: Hud, how: String) -> void:
+	check(not hud.is_training_open() and hud.build_button().visible and hud.expedition_button().visible,
+		"after %s, Build and Expedition are back" % how)
+
+
+## Every shown queue entry's cancel is a touch target 56 px or more each way.
+func _check_cancels(hud: Hud) -> void:
+	var small := PackedStringArray()
+	for i: int in hud.queue_shown().size():
+		var target := hud.queue_entry(i).get_global_rect().size
+		if target.x < 56 or target.y < 56:
+			small.append("%d: %s" % [i, target])
+	check(small.is_empty() and not hud.queue_shown().is_empty(), "every queue entry's cancel is 56 px or more (smaller: %s)"
+		% ", ".join(small))
+
+
+## Every shown card of `units` on the open page (`page`) keeps its cost row inside its ink border.
+func _check_cost_rows(hud: Hud, units: PackedStringArray, page: String) -> void:
+	var outside := PackedStringArray()
+	for unit: String in units:
+		var card := hud.train_card(unit) if page == "training" else hud.research_card(unit)
+		if not card.is_visible_in_tree():
+			continue
+		var row := hud.army_card_cost_row(card)
+		var left := (row.get_parent() as Control).position.x + row.position.x
+		var right := left + maxf(row.size.x, row.get_combined_minimum_size().x)
+		if left < Hud.BORDER - 0.5 or right > Hud.CARD_SIZE.x - Hud.BORDER + 0.5:
+			outside.append("%s %.0f..%.0f" % [unit, left, right])
+	check(outside.is_empty(), "every card on the %s page keeps its cost row inside its card (outside: %s)"
+		% [page, ", ".join(outside)])
 
 
 ## The training header's housing meter, its count and its fill, against the state's housing.

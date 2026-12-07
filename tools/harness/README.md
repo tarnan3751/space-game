@@ -139,7 +139,7 @@ through the game layer as the player would, and read the state through `BaseStat
 | `main.placement` | `begin_place(type)`, `confirm_place()`, `cancel_place()`, `select(id)`, `upgrade_selected()`, `train(id, unit)`, `cancel_training(id, unit)`, `research(unit)`, `make(id, ability)`, `cancel_making(id, ability)`, `research_ability(ability)`, `scan()`, `raid_result(setup, result, expedition)`, `is_placing()`, `is_painting()`, `ghost_is_valid()`, `ghost_cell()`, `selected_id` |
 | `main.world_input` signals | `tapped`, `drag_started`, `dragged`, `drag_ended`, `pinched`, `panned`; emit them to simulate a gesture (`tap_cell` below does) |
 | `main.hud` signals | `build_pressed`, `confirm_pressed`, `cancel_pressed`, `upgrade_pressed`, `close_pressed`, `reset_pressed`, `template_pressed`, `practice_pressed`, `train_pressed`, `cancel_training_pressed`, `research_pressed`, `make_pressed`, `cancel_making_pressed`, `research_ability_pressed`, `expedition_pressed`; emit them to press a button |
-| `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_kind()`, `expedition_button()`, `expedition_badge()` (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset |
+| `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_kind()`, `expedition_button()`, `expedition_badge()` (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset |
 | `main.state` | the `BaseState`: `buildings`, `resources`, `capacity()`, `builders_free()`, `seconds_left(id)`, `check_*` |
 | `main.camera`, `main.base_view` | `IsoCamera` and `BaseView`, for cell and screen mapping |
 | `main.sector_map` | the `SectorMap`: `open(state)`, `close()`, `show_field(index)`, `is_open()`, `is_detail_open()`, `detail_index()`, `detail_field()`, `card(index)`, `card_cleared(index)`, `card_lines(index)`, `scan_button()`, `close_button()`, `attack_button()`, `hint_shown()`, `minimap()` (`drawn()`, `walls_drawn()`), `card_thumbnail(index)`, `layouts_done()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_sector_map()` (`docs/reference/hud.md`, **Sector map**) |
@@ -268,14 +268,15 @@ it is logged), and the raid logged with the field's inputs, not its layout; then
 must start epoch 1 with every field new and the next scan wait. `main.state` is untouched.
 Headless; no screenshots.
 
-`scenarios/make_abilities.gd` drives the Foundry's HUD (`docs/reference/hud.md`, **Making panel**,
-**Research panel**) on the Template base: the Nanite Foundry selected by a tap, its info panel's
+`scenarios/make_abilities.gd` drives the Foundry's HUD (`docs/reference/hud.md`, **Army panel**,
+making and research pages) on the Template base: the Nanite Foundry selected by a tap, its info panel's
 "Stock N / C" line and Make; the making page's cards in stock 0; two abilities queued from their
-cards, paid for and shown in the queue strip with the head's time; the newest cancelled from the
-strip and refunded; the first made into the stock, on its card and on the stock line; then the
+cards, paid for and shown in the queue column with the head's time, every entry's cancel a 56 px
+touch target or more, every making card's cost row inside its border; the newest cancelled from the
+column and refunded; the first made into the stock, on its card and on the stock line; then the
 Research Lab's research page with the abilities after the units, the Repair Swarm's level 2
 researched from its card, paid for and on the progress line, a unit's research refused while it
-runs, and the level reached. Screenshots: the info panel, the making page, the stock, the research
+runs, every ability's research card's cost row inside its border, and the level reached. Screenshots: the info panel, the making page, the stock, the research
 page scrolled to the abilities.
 
 `scenarios/expedition_flow.gd` drives the expedition flow in the game (`docs/reference/hud.md`,
@@ -747,14 +748,15 @@ reads "Housing 0 / capacity" and offers Train, which opens the training panel on
 bottom edge, titled with the academy's name and level, its header's housing meter reading the
 base's housing with its fill to match, and showing exactly its units' cards with an empty
 queue. It queues two Rangers and a Breacher from the cards, the first by a real
-touch, and checks the queue in `BaseState` and on the strip, the crystal paid and the head's time
-left; cancels from the strip's second entry, which removes the newest Ranger, and checks the queue,
+touch, and checks the queue in `BaseState` and in the queue column, the crystal paid and the head's
+time left, Build and Expedition hidden, every entry's cancel a 56 px touch target or more, and every
+training card's cost row inside its border; cancels with the column's second entry's cancel, which removes the newest Ranger, and checks the queue,
 the refund and the "Refunded" toast, as information; advances two seconds and, after the game's one-second tick,
 checks the head's countdown (the HUD's tick path, with no state change); advances until the head
 trains and checks the army, the header's
-housing meter and the Ranger card's "Housed 1" chip. Then it selects the Research Lab, which closes the
+housing meter and the Ranger card's count, "Housed 1". Then it selects the Research Lab, which closes the
 training panel, opens Research and checks the progress line, that exactly the unlocked units'
-cards show, the Ranger card's lines, a research of the Ranger paid for and named on the progress
+cards show, each with its cost row inside its border, the Ranger card's lines, a research of the Ranger paid for and named on the progress
 line and its card, a second research refused with "Research already running" (a refusal's toast)
 and nothing paid, the progress bar half filled half way through, and the level reached once the research finishes. Last, a real tap on the panel's header reaches
 nothing behind it, and a real tap on a building above the panel selects it and closes the panel;
@@ -763,8 +765,9 @@ Then it presses Reset base, places a Cadet Academy and finishes it at level 1: w
 info panel and the training header both read "No Hangar: build one to house units", the header
 with no bar; the Breacher's card is disabled reading "Needs Cadet Academy 2", and a real touch on
 it queues nothing; a Ranger is refused with "Not enough room in the Hangars"; the panel's
-close button shows the info panel again with the academy still selected; and Build over the
-reopened panel closes it, clears the selection and opens the build panel. No tap on the panels
+close button shows the info panel again with the academy still selected, Build and Expedition back;
+and with the panel reopened each time, a deselection, another building selected and placing begun
+(then cancelled) each close it with Build and Expedition back (hidden while placing). No tap on the panels
 reaches the world (a counter on `WorldInput.tapped`). It screenshots the academy's info panel with
 Train, the training panel with the queue, after the first unit trained, the research panel with a
 research running, the building selected outside, the Hangar's info panel, and the level 1

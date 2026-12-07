@@ -8,7 +8,9 @@ extends HarnessScenario
 ## ability's next level researched from its card, paid for and shown on the progress line, and the
 ## level reached. Checks go through BaseState; the screenshots show the look. Each step's sound
 ## is checked as it plays (Audio.play_count): the Foundry's voice, Make's whoosh, a card's press,
-## the refund, an ability made, the research's press and finish.
+## the refund, an ability made, the research's press and finish. Every card on the making page and
+## every ability's research card keeps its cost row inside its border, and every queue entry's
+## cancel is a 56 px touch target or more.
 
 const FIRST := "repair_swarm"
 const SECOND := "emp_burst"
@@ -63,6 +65,13 @@ func run(main: MainScript) -> void:
 		% [crystal - state.resources["crystal"], cost])
 	var head := Format.duration(state.making_seconds_left(foundry.id)) + " left"
 	check(hud.queue_head_status() == head, "the head reads %s (expected %s)" % [hud.queue_head_status(), head])
+	var small := PackedStringArray()
+	for i: int in hud.queue_shown().size():
+		var target := hud.queue_entry(i).get_global_rect().size
+		if target.x < 56 or target.y < 56:
+			small.append("%d: %s" % [i, target])
+	check(small.is_empty(), "every queue entry's cancel is 56 px or more (smaller: %s)" % ", ".join(small))
+	_check_cost_rows(hud, catalog, false)
 	await screenshot("making")
 
 	crystal = state.resources["crystal"]
@@ -113,6 +122,7 @@ func run(main: MainScript) -> void:
 	await frames(2)
 	check(state.research_unit == "" and hud.toast_text() == "Research already running",
 		"a unit's research waits for the ability's: %s" % hud.toast_text())
+	_check_cost_rows(hud, catalog, true)
 	# The abilities' cards sit after the units': the strip scrolled to them for the shot.
 	var card := hud.research_ability_card(FIRST)
 	var strip := card.get_parent().get_parent().get_parent() as ScrollContainer
@@ -126,6 +136,20 @@ func run(main: MainScript) -> void:
 	check(state.ability_level(FIRST) == 2 and hud.research_line() == ""
 		and hud.research_ability_card_lines(FIRST)[0] == "Level 2",
 		"the %s reached level 2: %s" % [FIRST, " / ".join(hud.research_ability_card_lines(FIRST))])
+
+
+## Every ability's card on the making page, or (`research`) its research card, keeps its cost row
+## inside its ink border.
+func _check_cost_rows(hud: Hud, catalog: Catalog, research: bool) -> void:
+	var outside := PackedStringArray()
+	for ability: String in catalog.ability_types():
+		var row := hud.army_card_cost_row(hud.research_ability_card(ability) if research else hud.make_card(ability))
+		var left := (row.get_parent() as Control).position.x + row.position.x
+		var right := left + maxf(row.size.x, row.get_combined_minimum_size().x)
+		if left < Hud.BORDER - 0.5 or right > Hud.CARD_SIZE.x - Hud.BORDER + 0.5:
+			outside.append("%s %.0f..%.0f" % [ability, left, right])
+	check(outside.is_empty(), "every ability's %s card keeps its cost row inside it (outside: %s)"
+		% ["research" if research else "making", ", ".join(outside)])
 
 
 func _first(state: BaseState, type: String) -> BuildingState:

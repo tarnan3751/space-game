@@ -17,7 +17,7 @@ own in the same theme (**Battle HUD**).
 `WorldInput` uses `_unhandled_input`, so any `Control` that is not `MOUSE_FILTER_IGNORE`
 swallows every touch over it and the world underneath stops responding. Layout-only containers
 that span empty screen space — the root, the top bar's column and its rows, the place bar's
-row, the build panel's rows, the army panel's rows and pages — are set to `MOUSE_FILTER_IGNORE`. Panels and buttons keep the
+row, the build panel's rows, the army panel's rows and columns — are set to `MOUSE_FILTER_IGNORE`. Panels and buttons keep the
 default and block, which is what they should do. A new container must be IGNORE unless it is
 meant to block. The meters and the drone meter block too, like the panels: an opaque part of the
 HUD never lets a tap through to select or drag what lies under it. Each meter's root and the
@@ -33,8 +33,9 @@ does not). The build panel's `PanelContainer` behind them is `STOP`, so a touch 
 open panel never reaches the world. Each card's content (its drawn parts, its picture, its labels and
 their rows) is IGNORE, so the button itself is what a touch lands on, and so is the strip's fade over
 the cards' row (`StripFade`). The army
-panel's unit cards and queue entries are the same: `PASS` buttons whose content is IGNORE, on a
-`STOP` panel.
+panel's cards are the same build cards, on a `STOP` panel. Its queue column's entries are paper
+cards that take no touch, so a drag on one reaches the column's `ScrollContainer`; only their cancel
+buttons (`STOP`) take a tap.
 
 ## Theme
 
@@ -66,10 +67,11 @@ a build card's cost 22 (`InkCardCost`), its time and strips 17 (`InkCardTime`, `
 info panel's stats 19 (`InfoDetail`, `InfoNext`), its upgrade's cost 24, or 20 where it must
 (`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the surfaces
 the later lanes restyle keep their lines at 19 to 20 (`CardCost` 20, `CardCount` and `CardReason` 19,
-`InfoNote`, `QueueName`, `QueueHeadName`, `HousingText` 19; the sector map's `SectorRow` 20 and
-`SectorRibbon`, Bangers 20 in ink), their small lines 17 (`CardTime`, `CardWarning`, `CardChip`,
-`LockText`, `QueueHeadTime`), names 22 (`CardName`, `SectorLoot`), and the close buttons' (unused)
-text 28. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
+`InfoNote`, `HousingText` 19; the sector map's `SectorRow` 20 and
+`SectorRibbon`, Bangers 20 in ink), their small lines 17 (`CardChip`), names 22 (`SectorLoot`), and the
+close buttons' (unused) text 28. The army panel: the queue's heading and count, Bangers 27
+(`QueueHeading`, `QueueCount`), the head's name, Bangers 24 (`QueueHeadName`), a waiting entry's
+name, 19 (`QueueName`), the head's state, 17 (`QueueHeadTime`); its cards take the build cards'. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
 phone a pixel is about 0.09 mm: 17 px is a 1.5 mm em, 22 a 2 mm one, and a 56 px button 5 mm.
 
 Bangers has no `∞`, which the meters show under the dev cheats, so the meters' digits take a
@@ -96,11 +98,12 @@ space every other text, the building view's timer label included, wider.
 | Ink dim `INK_DIM` | `57506B` | dim text on paper (a build card's time) |
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
-| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the army panel's cards and queue entries and the sector map's fields take; the debug row's chips |
+| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the sector map's fields take; the debug row's chips |
 | Warning `WARNING` | `FFB37A` | the sector map's hint, a research card's lab level the lab lacks |
 | Resource colours | `rules.json`, `Catalog.resource_color` | the meters' fills and icons, the cost rows' icons |
 | Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
-| Army accent | `MaterialKit.ARMY`, `FF7F11` | the training header's housing meter's fill and figure, the training queue's head fill, the unit glyphs, the stripe along a unit card's top |
+| Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's colour (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill and figure, the training queue's head fill, a training card's housing figure, the unit glyphs |
+| Nanite green | `MaterialKit.NANITE_GREEN` | the abilities' cards' header blocks and tiles (`ABILITIES`), the making queue's head fill |
 
 **Colour roles.** Gold commits a spend (Build, Place, Upgrade, Attack), raid orange starts a raid
 (Expedition), cyan is the selected or the safe choice only (the selected tab, Done, Keep fighting);
@@ -144,14 +147,22 @@ tab, the toast, the bursts) needs none. A label's `outline_size` is four times t
 pixels (`OUTLINE_PER_PX`), since the font's stroke reaches a quarter of `outline_size` out from each
 glyph.
 
+**Scroll bars.** No scroll bar shows in the base's HUD: every scroll hides its bar where a fade at
+its cut edge already says there is more (`StripFade`): the build panel's and the army panel's card
+strips at their left and right, the army panel's queue column at its top and bottom (`vertical`),
+the battle's tray too; the sector map's grid hides its own. The theme still draws `HScrollBar` and
+`VScrollBar` in the style, as the safe fallback for one that shows: a trough's fill in a 2 px ink
+border, 12 thick (`SCROLL_BAR`), its grabber paper in a 2 px ink border (yellow while held),
+`StyleBoxFlat`s, so a scroll builds nothing.
+
 **Touch sizes.** The tabs are 56 tall and at least 110 wide (`TAB_SIZE`), their words setting the
 rest, the close buttons and the gear 56×56, Build 150×72 and Expedition 220×72, the place bar's
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
 tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
-and its Move 120×72 (`MOVE_SIZE`); the army cards 200×184 and the queue's entries
-220×56; the sector map's Scan 190×56, its cards 360×200 at least, Back 140×72 and Attack 240×72. In
-battle (**Battle HUD**): speed 96×64 and End 140×64, Keep fighting 220×72 and End battle 200×72,
-Return 300×72, the deploy cards 112×132. A button grows past its size when its words
+and its Move 120×72 (`MOVE_SIZE`); the army panel's cards the build cards' 204×224 and its queue's
+cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the sector map's Scan 190×56, its cards 360×200 at
+least, Back 140×72 and Attack 240×72. In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
+fighting 220×72 and End battle 200×72, Return 300×72, the deploy cards 112×132. A button grows past its size when its words
 need more.
 
 The `hud_directions` scenario is the HUD's gallery: the top bar, the info panel at a top level, on a
@@ -167,18 +178,18 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Part | Where | Contents |
 | --- | --- | --- |
 | Top bar | top, `MARGIN` (16) in, a column across the width | First row, from the left: a meter per resource in catalog order, then the drone meter (**Top bar**). The army's housing is not here: it shows in the training facilities' UI (**Info panel**, **Army panel**). |
-| Build button | bottom right, `MARGIN` from the safe area's corner, 150×72 | "BUILD" in Bangers 38, ink on yellow with its band; opens the build panel (**Build panel**). Hidden while placing or painting, and while the build panel is open. |
+| Build button | bottom right, `MARGIN` from the safe area's corner, 150×72 | "BUILD" in Bangers 38, ink on yellow with its band; opens the build panel (**Build panel**). Hidden while placing or painting, and while the build panel or the army panel is open. |
 | Expedition button | bottom left, `MARGIN` from the safe area's corner, 220×72 | "EXPEDITION" in Bangers 38, paper outlined in ink (5 px) on raid orange with its band, with a starburst 54 across (`HudIcon` "starburst", yellow) centred on its top right corner: the open fields' count in `BadgeText` (Bangers 24, ink), turned 8 degrees, hidden at none. Emits `expedition_pressed`. Shown with Build, and hidden while the build panel or the army panel is open across its corner (`_show_expedition`). |
 | Build panel | bottom, the screen's full width | Slides up over the bottom of the screen (**Build panel**). |
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom centre, 716 wide | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
-| Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training or the lab's research (**Army panel**). |
+| Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**). |
 | Toast | top centre, 96 down, clear of the top bar | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
 | Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, then Reset base, which emits `reset_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
 The army panel is built after the build panel and before the root, outside it like the build
-panel, so the Build button draws over it. `add_screen(control)` adds a full screen (the sector
+panel. `add_screen(control)` adds a full screen (the sector
 map) under the root, so it sits on the safe area and takes the theme, and moves the toast after
 it, so a toast shows over it. The place bar and the info panel are anchored to the bottom edge and grow upward
 (`_anchor_bottom`).
@@ -295,14 +306,14 @@ The coin is part of the icon's one triangle array. A coin keeps its own backing 
 selected card's cyan does not swallow the emblem on it. The unit glyphs wear the army orange's
 coin, the abilities their effect's.
 
-**Unit glyphs.** The queue entries show a unit by its crew (`catalog.unit_crew`), drawn the same
-way in the army accent on an army coin (the army panel's cards show the unit's picture instead, **Pictures**): **human** a space helmet from the front, a dome over two cheek guards
+**Unit glyphs.** A unit by its crew (`catalog.unit_crew`), drawn the same way in the army accent on
+an army coin, kept on the icon sheet (`icon_sheet`); the army panel's cards and queue show the
+unit's own picture instead (**Pictures**): **human** a space helmet from the front, a dome over two cheek guards
 with a cyan visor across it; **piloted** a cyan cockpit canopy on a hull over a track with three
 wheels; **autonomous** a block head with an ink sensor slit and a cyan eye, an antenna with a cyan
 bulb on top, over a darker shoulder bar. An air unit (`unit_class` `air`, `HudIcon.winged`) adds a
 wing mark at the box's lower right, a swept white wing with its ink outline. `show_icon(kind,
-winged)` swaps a glyph in place, redrawing only when either changed, as a queue entry does when
-the queue moves.
+winged)` swaps a glyph in place, redrawing only when either changed.
 
 **Ability glyphs.** An ability has no model, so the making and research cards, the making queue's
 entries and the battle's deploy tray and result show its emblem by its effect
@@ -361,10 +372,10 @@ connects to itself from the state `refresh` is given (`_watch`): a change marks 
 next `refresh` (`main.gd`'s, at the end of that frame) rebuilds it once however many changes came;
 and when it opens: the housing meter, the cards, the queue (copied once by `queue_of` and kept
 until the next change; its entries set again only when the copy differs from the queue shown) and
-the research line's words. A `refresh` while it is open with nothing changed, the one-second
+the research's words. A `refresh` while it is open with nothing changed, the one-second
 tick's, only counts down (`_tick_army`): it reads the head's `training_status` and
 `training_seconds_left`, or `research_seconds_left`, none of which copies anything, and sets the
-head's or the research line's text and its progress fill (a size and a shader uniform) only when
+head's or the research's time left and its progress fill (a size and a shader uniform) only when
 the value it shows changed. So a tick with no state
 change copies nothing from the state and builds one short string, the new time left, while a
 countdown runs; a tick that changes the state (production paid, a unit trained) emits `changed`
@@ -565,8 +576,9 @@ mock-up's `ref-building-selected.png`.
 
 **Header.** At the left the picture's tile, 104 px square (`INFO_TILE`), its block in the building's
 category's colour with its band and halftone as a build card's header block is, a 4 px ink border
-over a 5 px shadow, turned -3 degrees (`PictureTile_<category>`, `tile_variation`; the Command
-Center's category, which has no colour, takes the accent), showing **the building at its current
+over a 5 px shadow, turned -3 degrees (`PictureTile_<key>_<side>`, `tile_variation(key, side)`: a
+variation per category and the abilities' at each tile's side, 104 here, 76 and 44 in the army
+panel's queue; the Command Center's category, which has no colour, takes the accent), showing **the building at its current
 level** (level 1's while it is first constructed) turned with it: `ModelPreview.building_key(catalog,
 type, level)`'s picture (keyed by the model that level shows, **Pictures**), the part of its texture from 8 px in on every side (`TILE_CROP`). The tile is never
 blank: until the picture is made its block shows alone, and the picture is set when it comes
@@ -653,121 +665,129 @@ on every refresh and changes the button only when its result or a shortfall did.
 
 ## Army panel
 
-Shaped like the build panel and in its place: a `PanelContainer` outside the root, the screen's
-full width at its bottom edge, its content padded into the safe area (`apply_safe_area`), the same
-slide (`_slide`, **Build panel**), and the same column kept clear on the right for the Build
-button. Its height is its content's, with the build panel's (336 at 720p) as the minimum; unlike
-the build panel it is not held to 47 % of the screen, so a page taller than that grows the panel
-upward past it: the training and making pages, their 184 px cards over the queue, are about 368 px
-at 720p (51 %), more under a bottom inset, the research page a little less. Its header, with the
-close button, stays on screen above the world, so Close is always within reach. A header, the building's `"Name   Lv N"` in Bangers 30 with the close button (56×56,
-the cross, `add_cross`) at the right, over one of three pages: training, making (the training page's, its unit
-cards swapped for the ability cards) or research. The panel stops every touch on it; its layout
-containers take none. The close button slides it down and shows the building's info panel again,
-still selected. Hidden while closed.
+The training, making and research pages, **docked exactly as the build panel is** and in its place:
+a `PanelContainer` outside the root in the build panel's shape (`BuildPanel`: the panel's fill,
+opaque, the 6 px ink line along its top, the halftone), the screen's full width at its bottom edge,
+its content padded into the safe area (`apply_safe_area`), the same slide (`_slide`, **Build panel**)
+with `ui_open` and `ui_close`, its height the build panel's (336 at 720p), more if its content needs
+it. It owns the bottom edge as the build panel does: **Build and Expedition are hidden while it is
+open** (`_open_army`) and come back on every way it closes (`_close_army`: its close button, a
+deselection, another building selected, placing begun, which keeps Build hidden till it ends). It
+stops every touch on it; its layout containers take none. Hidden while closed.
 
-The header carries the page's state beside the title. On the training page that is the army's
-housing (`_refresh_housing`, rebuilt with the panel after every `BaseState.changed`) as a top bar
-meter in small, 220×32 (`HOUSING_SIZE`): the army's figure (`HudIcon` "army", the army accent) on
-a trough coin 36 across over the left end of a slanted trough (`MeterTrough`), the army's orange
-in the meters' stripes grown across it by `housing_used()` over `housing_capacity()`, the ink border
-again over it (`MeterFrame`), and "12 / 280" (`Format.amount`) right-aligned on it in `HousingText`
-(19 px, paper with 2.5 px of ink); when the Hangars are full, the meters' full state, a yellow line
-inside the trough and the digits in yellow (its
-shader and digits are kept with the meters' under `HOUSING_KEY`, so `_set_full` sets it as
-theirs). With no Hangar (capacity 0) the meter hides and the line reads
-"No Hangar: build one to house units" (`NO_HANGAR`) in the dim style (`CardCount`). On the
-research page it is the research's progress (**Research panel**); the making page shows nothing
-there.
+**Header**, across the top, 20 px in from the left: the building's name in the info panel's style
+(Bangers 36, yellow, turned -2 degrees, `InfoName`), its level on the paper chip ("LV 4",
+`LevelChip`); on the training page the army's housing as a top bar meter in small (below); at the
+right the close button (`CloseButton`, `add_cross`), which slides the panel down and shows the
+building's info panel again, still selected. `army_title()` reads them as "Name   Lv N".
 
-**Army cards.** The training, making and research pages' cards are one kind, 200×184
-(`ARMY_CARD_SIZE`), the dark card (`CardButton`, upright) whose drawn parts are one triangle array
-(`Hud.CardArt`: its stripe, its plinth, its chips' pills and its icons): a stripe along its top and a
-plinth 104
-across (`ARMY_PLINTH`) in its colour, the army's orange for a unit and the Foundry's nanite green
-(`MaterialKit.NANITE_GREEN`) for an ability; on the plinth a unit's picture at 96×96
-(`PICTURE_SIZE`, **Pictures**: the unit at its researched level's tier) or an ability's emblem on
-its coin at 64×64 (**Ability glyphs**); a level chip at the top left (`CardChip`), and a chip at
-the top right where the page has one; then the name (Lilita One 22), the cost row (each amount at
-20 px in its resource's colour after its resource's coin at 20 px, or "Free"), and a last row: the
-time after the `clock` mark (`Format.duration`, 19 px, dim) and beside it the card's last line
-(17 px, dim, `CardTime`; the warning colour, `CardWarning`, for a need not met). The time shares
-the last row because a cost of two resources fills the cost row. A card the building cannot serve
-yet is **locked**: its picture or emblem greyed (`locked.gdshader`), the lock chip (`LockChip`, a
-yellow strip with the `lock` mark) over the plinth's foot naming what it needs by the last word of that building's name
-and the level ("Academy 2", "Lab 2", "Foundry 3"), its name at 70 %; nothing fades to 55 %.
-Whether a locked card takes a tap is the page's. Cards `PASS`, their content IGNORE and sinking
-with them when pressed.
+The housing meter (`_refresh_housing`, rebuilt with the panel after every `BaseState.changed`),
+220×32 (`HOUSING_SIZE`): the army's figure (`HudIcon` "army", the army accent) on a trough coin 36
+across over the left end of a slanted trough (`MeterTrough`), the army's orange in the meters' stripes
+grown across it by `housing_used()` over `housing_capacity()`, the ink border again over it
+(`MeterFrame`), and "12 / 280" (`Format.amount`) right-aligned on it in `HousingText` (19 px, paper
+with 2.5 px of ink); when the Hangars are full, the meters' full state, a yellow line inside the
+trough and the digits in yellow (its shader and digits are kept with the meters' under `HOUSING_KEY`,
+so `_set_full` sets it as theirs). With no Hangar (capacity 0) the meter hides and the line reads
+"No Hangar: build one to house units" (`NO_HANGAR`) in the dim style (`CardCount`).
 
-**Training panel.** A horizontal strip of unit cards, one per unit the producer's type trains, in
-`units.json` order (`catalog.unit_types()`; a card per unit is built up front and the page shows
-its producer's): the level chip "Lv N" (`unit_level`), the chip "Housed N" (`army_count`), the
-train cost at the unit's level and its `train_seconds`, and the last line "Housing N", the unit's
-housing. A unit the producer's finished level does not train yet (`unit_producer_level`) is
-locked, and disabled; `train_card_info(unit)` reads its reason in words, "Needs Cadet Academy 2".
-Tapping a card emits `train_pressed(id, unit)`; `main.gd` queues one through
-`PlacementController.train` and toasts the error when it fails.
+**Body**: on the left the page's cards, in a strip that scrolls sideways (`_card_strip`, the build
+panel's: no scroll bar, the cards 18 apart, the fade into the panel at a cut edge, `StripFade`); on
+the right, behind a 4 px ink line (`QUEUE_DIVIDER`), the **queue column**, 400 px wide
+(`QUEUE_WIDTH`). One strip per page (`_train_strip`, `_make_strip`, `_research_strip`), the one shown
+scrolled back to its start when the panel opens.
 
-Under the cards, the **queue strip**, scrolled like the cards: an entry (220×56, `QueueEntry`, the
-dark card slanted -8 degrees) per queued unit,
-oldest first (`queue_of`), each the unit's glyph on its coin (36 px) beside its name (19 px) and
-an "x" (the `cross` mark, 16 px, dim) at its right end, saying a tap takes it back; the head adds
-its state under the name (17 px, dim): its time left, "12s left" (`training_seconds_left`),
-"Waiting for room" (`training_status` `waiting`) or "Paused" (`paused`, its producer upgrading).
-Across the head lies a progress fill (below) of the share of its `train_seconds` gone, in the
-army's orange (the Foundry's green on the making page), so its name and state take an ink outline
-(`QueueHeadName`, `QueueHeadTime`), as text over a bright fill does. With no queue the strip reads
-"Nothing in training". Tapping an entry, anywhere on it, emits `cancel_training_pressed(id, unit)`;
-`main.gd` cancels the newest queued unit of that type (`PlacementController.cancel_training`,
-which need not be the entry tapped) and toasts "Refunded". Entries are made as the queue first
-grows that long and kept; after that a rebuild only sets text and swaps glyphs, and nothing is
-allocated per frame (**Refresh**).
+**Cards.** Every unit and ability card is a **build card**, made by the same builder
+(`_build_card`, **Build panel**, **Cards**): 204×224, paper, turned one way or the other, the header
+block in its colour with its band and halftone (a unit's its producer's category's, the army
+orange; an ability's the Foundry's nanite green, the `abilities` variations), the unit's picture
+filling the block (`ModelPreview.unit_key` at its researched level's tier, `UnitModels.tier_of`,
+cropped as a building's) or an ability's emblem on its coin, 96 px, over the block (**Ability
+glyphs**), the name on its slanted ink strip, the cost row under the same fit rule (`_show_cost`,
+`COST_FITS`), and one line for the time after the paper `clock`, and on a training card the unit's
+housing after the army's figure, in `InkCardTime` (17 px, ink dim). Added to a build card's parts: the
+level on a paper chip at the top left ("LV 1", `LevelText` on a slanted paper strip with a 3 px ink
+border and a 4 px shadow, drawn by the card's `BuildArt`), and the count in the yellow starburst at
+the top right ("×12", the units housed or the abilities in stock), hidden at none. A card the
+building cannot serve yet is **locked**: the locked look (grey, the picture or emblem greyed) with
+the yellow lock strip saying what it needs, the last word of that building's name and its level
+("ACADEMY 2", "LAB 2", "FOUNDRY 3"). Any other reason the card cannot be used now is on the alert-red
+strip in its last line's place, as a build card gives its reason; such a card still takes a tap,
+which toasts the refusal. Cards `PASS`, their content IGNORE, and they sink with their content when
+pressed; a disabled card buzzes when let go (`_on_card_input`).
 
-**Progress fills.** The top bar's meters, the housing meter, the queue's head, the research bar and
-the info panel's busy building's meter share one piece, `Hud.Fill`: a `Control` (`clip`, whose width
-is the fill's, for the harness; it clips nothing) over a `TextureRect` of the meters' stripe mask
+**The queue column**: a heading, "QUEUE" in Bangers 27 (`QueueHeading`) and the count in yellow
+(`QueueCount`), over a vertical scroll of the entries, oldest first (`queue_of`, `making_queue_of`),
+with no scroll bar: where more entries lie above or below, the column fades into the panel over
+its last 40 px there (`StripFade`, `vertical`, `QUEUE_FADE`), the panel's halftone carried on over
+it, as a card strip does at its ends; "Nothing queued" (`CardCount`) when there are
+none. Each entry is a paper card (`QueueCard`: a 3 px ink border, a 4 px shadow) holding a picture's
+tile (the info panel's tile in small, `tile_variation`: the block in the unit's colour, turned, the
+**unit's or ability's own picture**: a unit's `ModelPreview` picture at its tier, an ability's emblem),
+its name and its cancel: a red slanted square 40 across with the paper cross in a 56×56 touch target
+(`QueueCancel`, `QueueCancelBox`, `CANCEL_SIZE`). The entry in progress is drawn large: a 76 px tile,
+its name in Bangers 24 in ink (`QueueHeadName`), a thick progress meter (a 26 px slanted trough, the
+meters' stripes in the army's orange or the Foundry's green of the share of its time gone, the ink
+border again over them) and under it its state (`QueueHeadTime`, 17 px): its time left, "12s left"
+(`training_seconds_left`), "Waiting for room" (`training_status` `waiting`) or "Paused" (`paused`, its
+producer upgrading). The waiting ones are compact, 60 tall, a 44 px tile and the name (`QueueName`, 19
+px in ink). A tap on an entry's cancel emits `cancel_training_pressed(id, unit)`; `main.gd` cancels
+the newest queued unit of that type (`PlacementController.cancel_training`, which need not be the
+entry tapped) and toasts "Refunded". The card itself takes no touch, so a drag on it scrolls the
+column. Entries are made as the queue first grows that long and kept; after that a rebuild only sets
+text and pictures, each picture only when its key changed, and nothing is allocated per frame
+(**Refresh**).
+
+**Progress fills.** The top bar's meters, the housing meter, the queue's head (and the research's),
+and the info panel's busy building's meter share one piece, `Hud.Fill`: a `Control` (`clip`, whose
+width is the fill's, for the harness; it clips nothing) over a `TextureRect` of the meters' stripe mask
 drawn through `meter.gdshader` (the two colours, the drift, the glint, the cut to the track's slanted
 sides and the fill's ink end; **Top bar**), in its colour and that colour's lighter tint
-(`_tint_meter`). Its sides lean as its trough or button does (the meters' troughs -14 degrees, the
-queue's entries and the upgrade button -8), so the stripes reach a little past either end of the
-track (`pad`) for the shader to cut. Setting its fraction sizes `clip` and sets the shader's
-`fill_width`, and only when the width in pixels changed; nothing is built. Its shader is kept with
-the meters' (`_meter_shaders`).
+(`_tint_meter`). Its sides lean as its trough does (-14 degrees), so the stripes reach a little past
+either end of the track (`pad`) for the shader to cut. Setting its fraction sizes `clip` and sets the
+shader's `fill_width`, and only when the width in pixels changed; nothing is built. Its shader is kept
+with the meters' (`_meter_shaders`).
 
-**Making panel.** The Foundry's page: a strip of ability cards, one per ability in
-`catalog.ability_types()` order: the level chip "Lv N" (`ability_level`), the stock as the chip
-at the top right, "In stock N" (`stock`), the make cost at the ability's level and its make time
-(`ability_make_seconds`), and no last line. An ability the Foundry's finished level does not make
-yet (`ability_requires_foundry`) is locked, and disabled; `make_card_info(ability)` reads its
-stock chip, or its reason, "Needs Nanite Foundry L". Tapping a card emits `make_pressed(id,
-ability)`; `main.gd` queues one through `PlacementController.make` and toasts the error when it
-fails. Under the cards the training page's queue strip, its entries the queued abilities
-(`making_queue_of`) with their glyphs and names, the head's state from `making_status` and
-`making_seconds_left` ("Waiting for room": the stock is full), "Nothing being made" when empty;
-tapping an entry emits `cancel_making_pressed(id, ability)`, which cancels the newest of that
-ability (`PlacementController.cancel_making`) and toasts "Refunded".
+**Training page.** A card per unit the producer's type trains, in `units.json` order
+(`catalog.unit_types()`; a card per unit is built up front and the page shows its producer's): the
+level chip (`unit_level`), the count housed (`army_count`), the train cost at the unit's level and its
+`train_seconds`, and its housing. A unit the producer's finished level does not train yet
+(`unit_producer_level`) is locked, and disabled; `train_card_info(unit)` reads its reason in words,
+"Needs Cadet Academy 2", or else its housing, "Housing N"; `train_card_chip(unit)` its count, "Housed
+N". A card `check_train` refuses says why on its strip: "Hangars full" (`not_enough_housing`; "No
+Hangar" with none), "Need N more" (`insufficient_resources`, the first resource short), else
+`error_text`. Tapping a card emits `train_pressed(id, unit)`; `main.gd` queues one through
+`PlacementController.train` and toasts the error when it fails.
 
-**Research panel.** Beside the title, while a research runs, a line naming it, "Researching
-Ranger to Lv 2: 30s left" (`research_unit`, `research_seconds_left`; `InfoDetail`, 19 px), over a
-bar 420×20 (`RESEARCH_BAR_SIZE`): a meter's trough, the accent's progress fill of the share of the
-level's `research_seconds` gone, the ink border over it; with no research running both hide. Under
-the header a strip of cards, one per unit the base has unlocked (`is_unit_unlocked`), in
-`units.json` order: the level chip "Level N", then the next level's research cost and time, and
-the last line "Needs Lab L" (its `requires_lab`), "Researching" on the unit being researched, or,
-at the unit's top level, "Max level" with no cost or time. A card whose lab level the lab lacks is
-shown locked ("Lab L"), its last line in the warning colour, but still takes a tap; a card at the
-top level is shown as any other. Tapping a card emits `research_pressed(unit)`; `main.gd` starts
-the research through `PlacementController.research` or toasts why not, in `research_error_text`
-(**Messages**). There is nothing to cancel.
+**Making page.** The Foundry's: a card per ability in `catalog.ability_types()` order, its level
+(`ability_level`), its stock as the count (`stock`), the make cost at the ability's level and its
+make time (`ability_make_seconds`). An ability the Foundry's finished level does not make yet
+(`ability_requires_foundry`) is locked, and disabled; `make_card_info(ability)` reads its stock, "In
+stock N", or its reason, "Needs Nanite Foundry L". Refused for now: "Stock full"
+(`not_enough_stock_room`) or "Need N more". Tapping a card emits `make_pressed(id, ability)`;
+`main.gd` queues one through `PlacementController.make` and toasts the error when it fails. The
+queue column holds the queued abilities (`making_queue_of`), each with its emblem, the head's state
+from `making_status` and `making_seconds_left` ("Waiting for room": the stock is full); a cancel
+emits `cancel_making_pressed(id, ability)`, which cancels the newest of that ability
+(`PlacementController.cancel_making`) and toasts "Refunded".
 
-After the units' cards come the abilities', every ability in `catalog.ability_types()` order, in
-the Foundry's green: the emblem, the name, "Level N", the next level's research cost and time,
-and "Needs Lab L", "Needs Foundry L" while no Foundry makes it yet (`is_ability_unlocked`; locked,
-"Foundry L"), "Researching", or "Max level"; locked in the same cases as the units'. Tapping one
-emits `research_ability_pressed(ability)`, which `main.gd` sends through
-`PlacementController.research_ability`, toasting in `research_error_text`. The progress line names
-an ability's research too ("Researching Repair Swarm to Lv 2: …", `research_ability`); a unit's
-and an ability's share the one slot.
+**Research page.** The cards: one per unit the base has unlocked (`is_unit_unlocked`), in
+`units.json` order, then every ability in `catalog.ability_types()` order: the level chip, the next
+level's research cost and time (`research_cost`, `research_seconds`), no count. At the top level, no
+cost and "Max level" on the dark strip (`DARK_STRIP`); the one researching, "Researching" on the dark
+strip; a next level whose lab level the lab lacks, locked ("LAB 2"), and an ability no Foundry makes
+yet, locked ("FOUNDRY 3"), both still taking a tap; refused for now, "Lab busy" (another research
+runs) or "Need N more" on the alert strip. `research_card_lines(unit)` and
+`research_ability_card_lines(ability)` read the level, "Level N", and the last line in words: "Needs
+Lab L", "Needs Foundry L", "Researching" or "Max level". Tapping a unit's card emits
+`research_pressed(unit)`, an ability's `research_ability_pressed(ability)`; `main.gd` starts the
+research through `PlacementController.research` or `research_ability` or toasts why not, in
+`research_error_text` (**Messages**). The queue column reads "RESEARCH" and holds the research running
+as its large entry, without a cancel (there is nothing to cancel): its picture or emblem, "Ranger LV
+2", the thick meter in the accent of the share of the level's `research_seconds` gone, and the time
+left (`research_seconds_left`); "Nothing researching" with none. `research_line()` reads it in words,
+"Researching Ranger to Lv 2: 30s left" (`research_unit`, `research_ability`; a unit's and an
+ability's share the one slot).
 
 ## Sector map
 
@@ -880,7 +900,7 @@ The HUD plays its own sounds on `audio` (main's `Audio`, `audio.md`, **Hooks**).
 size, variation, tap)` connects its `pressed` to the tap it names: `ui_tap` (the default: Build,
 Expedition, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close, the debug chips,
 the gear, Mute), `ui_tab` (the tabs), `card_press` (the build and army cards), `cancel` (Cancel), or none
-(a queue entry, whose refund or refusal sounds). The build and army panels play `ui_open` and
+(a queue entry's cancel, whose refund or refusal sounds). The build and army panels play `ui_open` and
 `ui_close` whenever they slide, by any path, while the HUD shows. A disabled card (locked, or refused for now) takes no
 press, so its `gui_input` is read: a finger lifted within 16 px of where it came down
 (`DENY_SLOP`) plays `ui_denied`, a drag that scrolls the strip nothing. `show_message(text, kind,
@@ -1064,15 +1084,18 @@ key for two levels that show one model) and `info_picture()` the picture (null u
 `upgrade_progress()` the busy building's meter's words ("" when not busy) and `upgrade_fill()` its
 fill, and `info_maxed()` whether the "MAX LEVEL" chip shows; `army_panel()` the army panel, `is_training_open()`, `is_making_open()` and
 `is_research_open()` which page it shows (open or opening),
-`army_close_button()` its close button and `army_title()` its header; `train_card(unit)` and
-`train_card_info(unit)` a training card and its last line (or, locked, its reason in words), and
-`train_card_chip(unit)` its "Housed N" chip; `queue_shown()` the queued units the
-strip shows, `queue_entry(index)` an entry and `queue_head_status()` the head's state;
-`make_card(ability)` and `make_card_info(ability)` a making card and its stock chip (or, locked,
-its reason);
-`research_card(unit)`, `research_card_lines(unit)` (its level line and its last line), the same for
-an ability (`research_ability_card(ability)`, `research_ability_card_lines(ability)`) and
-`research_line()` the research page's ("" while none runs) and `research_fill()` its bar's fill;
+`army_close_button()` its close button and `army_title()` its header in words; `train_card(unit)` and
+`train_card_info(unit)` a training card and its housing in words (or, locked, its reason), and
+`train_card_chip(unit)` its count in words, "Housed N"; `army_card_cost_row(card)` any army card's
+cost row (inside its turned content, as `entry_cost_row`'s); `queue_shown()` the queued units (or
+abilities) the queue column shows (none on the research page), `queue_entry(index)` an entry's
+cancel button, `queue_card(index)` its whole card, `queue_scroll()` the column's scroll and
+`queue_head_status()` the head's state; `make_card(ability)` and `make_card_info(ability)` a making
+card and its stock in words (or, locked, its reason);
+`research_card(unit)`, `research_card_lines(unit)` (its level and its last line in words), the same
+for an ability (`research_ability_card(ability)`, `research_ability_card_lines(ability)`) and
+`research_line()` the research running in words ("" while none runs) and `research_fill()` its
+meter's fill, the queue column's head's;
 `toast_text()` the toast's text while it shows and `toast_kind()` the kind of the last one.
 `expedition_button()` is the Expedition button and `expedition_badge()` its badge's count ("" while
 the badge is hidden). The sector map's own queries are under **Sector map**.
