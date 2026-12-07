@@ -119,6 +119,9 @@ var flags: int = 0
 ## A tint the parts added from now on take in place of their own (Surf.tint), as `ink` is kept:
 ## none (alpha 0), but where a caller paints a whole figure one colour, a hologram's.
 var tint := Color(0, 0, 0, 0)
+## A card's picture's body (ModelPreview): the foundation pad is left out (Parts.foundation), so the
+## picture is the building, not its slab.
+var bare: bool = false
 ## The motion given to the parts added from now on (set_motion), null for none, and its pivot.
 var _motion: Motion = null
 var _motion_pivot := Vector3.ZERO

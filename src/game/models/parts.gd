@@ -194,8 +194,10 @@ static var ROD := Surf.make(MaterialKit.Layer.FLAT, MaterialKit.GUNMETAL, 1.0, S
 
 
 ## The foundation pad every building stands on: a chamfered concrete slab under the whole
-## footprint of `size` cells, inset PAD_INSET, PAD_HEIGHT high.
+## footprint of `size` cells, inset PAD_INSET, PAD_HEIGHT high; none on a picture's bare body.
 static func foundation(m: LowPolyMesh, size: int) -> void:
+	if m.bare:
+		return
 	var side := size - 2.0 * PAD_INSET
 	m.box_chamfered(Vector3(side, PAD_HEIGHT, side), 0.05, Vector3.ZERO, CONCRETE_PAD)
 

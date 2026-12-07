@@ -84,7 +84,7 @@ class PictureJob:
 	var high := Vector2(-INF, -INF)
 
 	func run() -> void:
-		var p := UnitModels.build(unit, tier) if unit != "" else BuildingModels.parts_of(type, level, size, tier)
+		var p := UnitModels.build(unit, tier) if unit != "" else BuildingModels.parts_of(type, level, size, tier, false)
 		data = BuildingModels.mesh_data(p)
 		if unit == "":
 			return

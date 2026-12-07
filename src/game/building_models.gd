@@ -234,10 +234,11 @@ static func cache_data(type: String, level: int, tier: int, data: MeshData) -> v
 ## The parts of `type`'s model at `level` for `tier`, at its built size (scale_of scales it to
 ## `size` cells), uncached; a type with no model is the generic block. They read no cache, write
 ## none and make no resource or node, so they may be built on a worker thread, and mesh_data()
-## with them (ModelPreview's pictures).
-static func parts_of(type: String, level: int, size: int, tier: int) -> Parts:
+## with them (ModelPreview's pictures). A picture's (`pad` false) leaves the foundation pad out.
+static func parts_of(type: String, level: int, size: int, tier: int, pad: bool = true) -> Parts:
 	var p := Parts.new()
 	p.tier = tier
+	p.body.bare = not pad
 	if MODELS.has(type):
 		_build(p, type, _shown(type, level))
 	else:
