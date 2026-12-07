@@ -26,7 +26,7 @@ const KINDS := [
 	["speaker", "e8e4da", "17162a", "speaker"], ["muted", "fffdf3", "ff3b5c", "muted"],
 	["hull", "6fe06a", "17162a", "hull"], ["damage", "ff4a2e", "17162a", "damage"],
 	["range", "3edcff", "17162a", "range"], ["targets", "fffdf3", "17162a", "targets"],
-	["hidden", "fffdf3", "17162a", "hidden"],
+	["hidden", "fffdf3", "17162a", "hidden"], ["scan", "0d0a1a", "17162a", "scan"],
 ]
 const SIZES := [24, 36, 48, 64]
 const ROWS_PER_COLUMN := 10

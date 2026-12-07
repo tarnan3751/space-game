@@ -295,7 +295,9 @@ disc in its colour with a lighter band across its top and a white "!" (a bar ove
 refusal's toast mark in alert red; **info** the same disc with a paper "i", the information toast's
 mark in ink (cyan stays for the selected and the safe); **starburst** a 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`),
 turned 10 degrees, flat in its colour in a 2.5 px ink outline over a 3 px hard shadow, both in pixels
-whatever its size (the Expedition button's count, a build card's count).
+whatever its size (the Expedition button's count, a build card's count); **scan** a scanner's screen,
+the info mark's disc in its colour with a paper sweep (a wedge from straight up to the upper right),
+a paper ring inside the rim, the hub and a blip, in ink on the sector map's Scan.
 
 **Coins.** Any icon can wear a coin, the badge the icon families share (`HudIcon.coin`, or
 `paint`'s `coin`; transparent, the default, for none): a disc filling the rect (18.5 units of the

@@ -563,8 +563,8 @@ pictures were the model before, blank, or misframed with their moved parts astra
 `scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**, **Marks**,
 **Coins**): over the game, a page per background, the panel's, the card's, the accent's (a
 selected card) and the paper's (a build card, where the resource icons stand bare), each with every
-`HudIcon` kind in two columns, twenty a page (the rest, the settings' speaker marks and the info
-panel's stat marks, on a second page per background), a row per kind with its name in `InfoTitle` (in
+`HudIcon` kind in two columns, twenty a page (the rest, the settings' speaker marks, the info
+panel's stat marks and the sector map's scan mark, on a second page per background), a row per kind with its name in `InfoTitle` (in
 ink on the accent and the paper), the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and the
 hull-dark of a star not won); then a block of the three ability emblems and the three unit glyphs on
 their coins at 128 px on the card's colour. In both modes it paints every kind into a `HudIcon.Pen`

@@ -45,8 +45,8 @@ const STEEL := Color("7fa6cc")
 ## "metal", "crystal", "antimatter", "drones", "army" (the army's figure, on the training panel's
 ## housing line), or a unit's crew, "human", "piloted" or "autonomous", or an ability's effect,
 ## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear",
-## "alert", "info", "starburst", "speaker" or "muted", or one of the info panel's stat marks, "hull",
-## "damage", "range", "targets" or "hidden"; anything else draws a plain gem.
+## "alert", "info", "starburst", "speaker", "muted" or "scan", or one of the info panel's stat marks,
+## "hull", "damage", "range", "targets" or "hidden"; anything else draws a plain gem.
 var kind: String = ""
 var color: Color = Color.WHITE
 ## A wing mark at the lower right: an air unit.
@@ -158,6 +158,8 @@ static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color, wing: bool =
 				_reticle(pen, tint)
 			"hidden":
 				_shut_eye(pen, tint)
+			"scan":
+				_scan(pen, tint)
 			_:
 				_gem(pen, tint)
 		if wing:
@@ -680,6 +682,20 @@ static func _shut_eye(pen: Pen, tint: Color) -> void:
 		var at := lid[3 + k * 3]
 		pen.band(PackedVector2Array([at, at + (at - Vector2(20, 12)).normalized() * 6.0]), tint)
 	pen.band(PackedVector2Array([Vector2(6, 34), Vector2(34, 6)]), tint)
+
+
+## A scanner's screen: the toast marks' disc in the colour (Scan's is ink) with a paper sweep, a
+## wedge from straight up to the upper right, a paper ring inside the rim, the hub and a blip.
+static func _scan(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	_mark_disc(pen, tint)
+	var sweep := PackedVector2Array([centre])
+	sweep.append_array(_ellipse(centre, Vector2(14.5, 14.5), -PI * 0.5, -PI * 0.12, 8))
+	pen.facet(sweep, Hud.PAPER)
+	for half: float in [0.0, PI]:
+		pen.facet(_arc_band(centre, 8.6, 10.4, half, half + PI, 12), Hud.PAPER)
+	pen.facet(_ellipse(centre, Vector2(2.6, 2.6), 0.0, TAU, 10), Hud.PAPER)
+	pen.facet(_ellipse(Vector2(12.5, 26.5), Vector2(2.6, 2.6), 0.0, TAU, 10), Hud.PAPER)
 
 
 ## `rect` with its corners rounded to `radius`.
