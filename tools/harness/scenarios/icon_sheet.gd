@@ -2,7 +2,8 @@ extends HarnessScenario
 ## The HUD icons' sheet (docs/reference/hud.md, **Icons**): every HudIcon kind at 24, 36, 48 and
 ## 64 px, bare and on its coin, on a page per background, the panel's, the card's, the accent's (a
 ## selected card) and the paper's (a build card, where the resource icons stand bare), with each
-## kind's name in InfoTitle; then a block of the three ability emblems
+## kind's name in InfoTitle, PER_PAGE kinds a page (the rest on a second page per background, the
+## settings' and the info panel's marks); then a block of the three ability emblems
 ## and the three unit glyphs on their coins at twice the largest size.
 ##
 ## In both modes it paints every kind into a Pen of its own and checks that it adds triangles, that
@@ -22,9 +23,14 @@ const KINDS := [
 	["star", "ffc13b", "17162a", "star"], ["star", "4a5168", "17162a", "star off"],
 	["skull", "e8e4da", "17162a", "skull"], ["alert", "ff3b5c", "17162a", "alert"],
 	["info", "0d0a1a", "17162a", "info"], ["starburst", "ffe135", "17162a", "starburst"],
+	["speaker", "e8e4da", "17162a", "speaker"], ["muted", "fffdf3", "ff3b5c", "muted"],
+	["hull", "6fe06a", "17162a", "hull"], ["damage", "ff4a2e", "17162a", "damage"],
+	["range", "3edcff", "17162a", "range"], ["targets", "fffdf3", "17162a", "targets"],
+	["hidden", "fffdf3", "17162a", "hidden"],
 ]
 const SIZES := [24, 36, 48, 64]
 const ROWS_PER_COLUMN := 10
+const PER_PAGE := 20
 const ROW_HEIGHT := 70
 const NAME_WIDTH := 120
 const GAP := 8
@@ -48,11 +54,12 @@ func run(main: MainScript) -> void:
 	main.add_child(layer)
 	var backgrounds := {"panel": Hud.PANEL, "card": Hud.CARD, "accent": Hud.ACCENT, "paper": Hud.PAPER}
 	for name: String in backgrounds:
-		var page := _page(main, layer, backgrounds[name])
-		_sheet(page, name == "accent" or name == "paper")
-		await frames(4)
-		await screenshot("sheet-%s" % name)
-		page.queue_free()
+		for first: int in range(0, KINDS.size(), PER_PAGE):
+			var page := _page(main, layer, backgrounds[name])
+			_sheet(page, name == "accent" or name == "paper", first)
+			await frames(4)
+			await screenshot("sheet-%s" % name if first == 0 else "sheet-%s-%d" % [name, first / PER_PAGE + 1])
+			page.queue_free()
 	var block := _page(main, layer, Hud.CARD)
 	for k: int in BLOCK.size():
 		var kind: String = BLOCK[k]
@@ -70,7 +77,7 @@ func run(main: MainScript) -> void:
 	for k: int in KINDS.size():
 		var entry: Array = KINDS[k]
 		var icon := _icon(row, entry[0], Color(entry[1] as String), Color(entry[2] as String), 48)
-		icon.position = Vector2(40 + k * 60, 300)
+		icon.position = Vector2(40 + (k % PER_PAGE) * 60, 300 + (k / PER_PAGE) * 70)
 		icons.append(icon)
 	await frames(6)
 	var with_icons := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -100,12 +107,12 @@ func _page(main: MainScript, layer: CanvasLayer, color: Color) -> Control:
 	return page
 
 
-## The kinds in two columns, each row its name, the four sizes bare, then the four on coins; the
-## names in ink on a bright page (`bright`: the accent's, the paper's).
-func _sheet(page: Control, bright: bool) -> void:
-	for k: int in KINDS.size():
+## The kinds from `first`, PER_PAGE at most, in two columns, each row its name, the four sizes bare,
+## then the four on coins; the names in ink on a bright page (`bright`: the accent's, the paper's).
+func _sheet(page: Control, bright: bool, first: int) -> void:
+	for k: int in range(first, mini(first + PER_PAGE, KINDS.size())):
 		var entry: Array = KINDS[k]
-		var at := Vector2(24 + (k / ROWS_PER_COLUMN) * 620, 12 + (k % ROWS_PER_COLUMN) * ROW_HEIGHT)
+		var at := Vector2(24 + ((k - first) / ROWS_PER_COLUMN) * 620, 12 + ((k - first) % ROWS_PER_COLUMN) * ROW_HEIGHT)
 		var label := Label.new()
 		label.theme_type_variation = &"InfoTitle"
 		label.text = entry[3]

@@ -563,14 +563,16 @@ pictures were the model before, blank, or misframed with their moved parts astra
 `scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**, **Marks**,
 **Coins**): over the game, a page per background, the panel's, the card's, the accent's (a
 selected card) and the paper's (a build card, where the resource icons stand bare), each with every
-`HudIcon` kind in two columns, a row per kind with its name in `InfoTitle` (in ink on the accent and
-the paper), the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and the
+`HudIcon` kind in two columns, twenty a page (the rest, the settings' speaker marks and the info
+panel's stat marks, on a second page per background), a row per kind with its name in `InfoTitle` (in
+ink on the accent and the paper), the kind at 24, 36, 48 and 64 px bare and then on its coin (the star twice, gold and the
 hull-dark of a star not won); then a block of the three ability emblems and the three unit glyphs on
 their coins at 128 px on the card's colour. In both modes it paints every kind into a `HudIcon.Pen`
 of its own and checks that it adds triangles (`Pen.triangle_count()`), that no kind but the fallback
 draws the fallback's gem, and that a coin adds to it. Rendered, it shoots the pages (`sheet-panel`,
-`sheet-card`, `sheet-accent`, `sheet-paper`) and the block (`emblems-2x`), and checks that a row of
-20 coined icons costs at most a draw call each (the draw calls with the row shown and hidden).
+`sheet-card`, `sheet-accent`, `sheet-paper`, each with its second page, `sheet-panel-2` and so on)
+and the block (`emblems-2x`), and checks that two rows of every coined icon cost at most a draw call
+each (the draw calls with the rows shown and hidden).
 
 `scenarios/figures.gd` is the humanoid design study (`docs/reference/art-style.md`, **Figures**):
 on the field, the base's own views hidden, a row of figures (`Figures`), each on a small concrete
