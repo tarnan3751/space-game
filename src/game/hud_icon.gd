@@ -183,10 +183,11 @@ static func _ingot(pen: Pen, tint: Color) -> void:
 	pen.outline(outline)
 
 
-## A tall kite with a smaller one leaning on it, each with a lighter left face.
+## A tall kite with a smaller one leaning on it, each with a lighter left face; broad enough that
+## the colour shows between the ink at 24 px, on a build card's cost row.
 static func _shards(pen: Pen, tint: Color) -> void:
-	_kite(pen, tint, Vector2(9, 11), Vector2(16, 20), Vector2(13, 36), Vector2(3, 24))
-	_kite(pen, tint, Vector2(24, 3), Vector2(34, 16), Vector2(23, 37), Vector2(15, 17))
+	_kite(pen, tint, Vector2(10, 9), Vector2(19, 20), Vector2(13, 37), Vector2(2, 23))
+	_kite(pen, tint, Vector2(25, 2), Vector2(38, 17), Vector2(24, 38), Vector2(13, 17))
 
 
 static func _kite(pen: Pen, tint: Color, top: Vector2, right: Vector2, bottom: Vector2, left: Vector2) -> void:
