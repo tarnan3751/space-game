@@ -346,13 +346,14 @@ const NO_HANGAR := "No Hangar: build one to house units"
 ## How far a finger may move between down and up on a disabled card for its lift to buzz (px).
 const DENY_SLOP := 16.0
 ## The settings panel: its width, the gear on its button, the volume sliders' row label width,
-## height and track, the grabber, and the mute switch.
+## their trough's thickness, the knob's side and its shadow, and the Mute button's mark.
 const SETTINGS_WIDTH := 360.0
 const GEAR_ICON := Vector2(36, 36)
 const SETTINGS_LABEL := 90.0
-const SLIDER_TRACK := 20
-const KNOB := 36
-const SWITCH := Vector2i(72, 40)
+const SLIDER_TRACK := 24
+const KNOB := 34
+const KNOB_SHADOW := 4
+const MUTE_MARK := Vector2(34, 34)
 
 ## The dev cheats are on (main.gd): every meter shows, full, reading "∞" instead of amount / cap.
 var cheats: bool = false
@@ -531,7 +532,8 @@ var _settings: PanelContainer
 var _settings_close: Button
 var _music_slider: HSlider
 var _sound_slider: HSlider
-var _mute_button: CheckButton
+var _mute_button: Button
+var _mute_mark: HudIcon
 
 
 ## A build card's parts that a refresh sets, and what it last showed.
@@ -1047,7 +1049,7 @@ func sound_slider() -> HSlider:
 	return _sound_slider
 
 
-func mute_button() -> CheckButton:
+func mute_button() -> Button:
 	return _mute_button
 
 
@@ -2630,7 +2632,7 @@ static func _spacer(parent: Control, size: Vector2) -> Control:
 
 ## Top right: the gear, which opens the settings panel under it, the HUD's panel shape at
 ## SETTINGS_WIDTH: its title and close button, a slider for the music and one for every other
-## sound (0 to 100, the SFX and UI buses together), and the mute switch, all on Audio. A slider
+## sound (0 to 100, the SFX and UI buses together), and the Mute button, all on Audio. A slider
 ## sets its bus as it moves and keeps it in the settings when let go (and when the panel closes);
 ## the Sound slider let go plays a tap at its new level. The panel stops touches, as panels do.
 func _build_settings() -> void:
@@ -2686,12 +2688,31 @@ func _build_settings() -> void:
 	_sound_slider.drag_ended.connect(func(_changed: bool) -> void:
 		_keep_volumes()
 		audio.play(&"ui_tap", Audio.TAP_JITTER))
-	_mute_button = CheckButton.new()
-	_mute_button.text = "Mute"
-	_mute_button.focus_mode = Control.FOCUS_NONE
-	_mute_button.custom_minimum_size = Vector2(0, CLOSE_SIZE.y)
-	_mute_button.toggled.connect(func(on: bool) -> void: audio.set_muted(on))
+	# A toggle that says its state: pressed, the sound is muted.
+	_mute_button = _button("", Vector2(0, CLOSE_SIZE.y), &"MuteButton", &"ui_tap_soft")
+	_mute_button.toggle_mode = true
+	_mute_button.toggled.connect(func(on: bool) -> void:
+		audio.set_muted(on)
+		_show_mute(on))
 	column.add_child(_mute_button)
+	_mute_mark = HudIcon.new()
+	_mute_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mute_mark.custom_minimum_size = MUTE_MARK
+	_mute_mark.size = MUTE_MARK
+	_card_body(_mute_button).add_child(_mute_mark)
+	_mute_mark.position = Vector2(18, (CLOSE_SIZE.y - MUTE_MARK.y) / 2.0)
+	_show_mute(false)
+
+
+## The Mute button as the sound is: "SOUND ON" on paper with the speaker in ink, or "MUTED" on the
+## alert red with the crossed speaker in paper.
+func _show_mute(muted: bool) -> void:
+	_mute_button.text = "Muted" if muted else "Sound on"
+	_mute_button.theme_type_variation = &"MutedButton" if muted else &"MuteButton"
+	if _mute_mark.color != (PAPER if muted else INK):
+		_mute_mark.color = PAPER if muted else INK
+		_mute_mark.queue_redraw()
+	_mute_mark.show_icon("muted" if muted else "speaker", false)
 
 
 ## A row of `parent`: the bus's name over SETTINGS_LABEL and its slider, 0 to 100, filling the rest,
@@ -2727,6 +2748,7 @@ func _show_settings(open: bool) -> void:
 		_music_slider.set_value_no_signal(roundf(audio.volume(&"Music") * 100.0))
 		_sound_slider.set_value_no_signal(roundf(audio.volume(&"SFX") * 100.0))
 		_mute_button.set_pressed_no_signal(audio.is_muted())
+		_show_mute(audio.is_muted())
 	else:
 		_keep_volumes()
 	_settings.visible = open
@@ -3585,29 +3607,26 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"InfoNext", 19, ACCENT, 0)
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
-	# Settings: the rows' names; the volume sliders, a pill trough with the ink border the accent
-	# fills up to a round knob; the mute, a plain row of its word (paper on the panel) and a switch
-	# (no button shape round it).
+	# Settings: the rows' names; the volume sliders, a thick slanted trough as the meters' that a yellow
+	# fill fills up to a square paper knob; Mute, a button that says its state: paper with ink words
+	# while the sound is on, alert red with paper words while it is muted (pressed, as a toggle).
 	_label_variation(ui, &"SettingsLabel", 22, TEXT, 0)
-	var trough := _flat(TROUGH, SLIDER_TRACK / 2)
-	trough.border_color = INK
-	trough.set_border_width_all(BORDER)
-	trough.content_margin_top = SLIDER_TRACK / 2.0
-	trough.content_margin_bottom = SLIDER_TRACK / 2.0
-	ui.set_stylebox("slider", "HSlider", trough)
-	var filled := trough.duplicate() as StyleBoxFlat
-	filled.bg_color = meter_fill(ACCENT)
+	var slider := _ink(TROUGH, Color.TRANSPARENT, SLANT_METER, BORDER, SHADOW_SMALL, Vector2(0, SLIDER_TRACK / 2.0))
+	ui.set_stylebox("slider", "HSlider", slider)
+	var filled := _ink(GOLD, GOLD_BAND, SLANT_METER, BORDER, Vector2.ZERO, Vector2(0, SLIDER_TRACK / 2.0))
 	ui.set_stylebox("grabber_area", "HSlider", filled)
 	ui.set_stylebox("grabber_area_highlight", "HSlider", filled)
-	ui.set_icon("grabber", "HSlider", _knob(KNOB, TEXT))
-	ui.set_icon("grabber_highlight", "HSlider", _knob(KNOB, ACCENT))
-	for item: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		ui.set_stylebox(item, "CheckButton", StyleBoxEmpty.new())
-	ui.set_font_size("font_size", "CheckButton", 22)
-	for item: String in BUTTON_TEXT_COLORS:
-		ui.set_color(item, "CheckButton", TEXT)
-	ui.set_icon("checked", "CheckButton", _switch(true))
-	ui.set_icon("unchecked", "CheckButton", _switch(false))
+	ui.set_icon("grabber", "HSlider", _knob(PAPER))
+	# Under the finger the knob sinks onto its shadow, as a pressed button does: paper still (cyan is the
+	# selected and the safe only).
+	ui.set_icon("grabber_highlight", "HSlider", _knob(PAPER, true))
+	var mute_margin := Vector2(18 + MUTE_MARK.x + 8, BUTTON_MARGIN)
+	_ink_button(ui, &"MuteButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, mute_margin), spaced,
+		TAB_TEXT, 0, INK)
+	var muted := _ink(ALERT, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, mute_margin)
+	_ink_button(ui, &"MutedButton", muted, spaced, TAB_TEXT, 0, TEXT)
+	for item: String in ["pressed", "hover_pressed"]:
+		ui.set_stylebox(item, &"MutedButton", muted)
 
 	# Sector map: the band's word in ink on its ribbon (SectorMap.Minimap); the detail's loot
 	# amounts and its lines of what a field holds.
@@ -3873,40 +3892,35 @@ static func _circle(centre: Vector2, radius: float, sides: int) -> PackedVector2
 	return points
 
 
-## A round knob `diameter` across, its fill inside an ink ring BORDER wide, antialiased: the
-## volume sliders' grabber.
-static func _knob(diameter: int, fill: Color) -> ImageTexture:
-	var image := Image.create_empty(diameter, diameter, false, Image.FORMAT_RGBA8)
-	var centre := Vector2.ONE * diameter / 2.0
-	for y: int in diameter:
-		for x: int in diameter:
-			var edge := diameter / 2.0 - Vector2(x + 0.5, y + 0.5).distance_to(centre)
-			var color := INK.lerp(fill, clampf(edge - BORDER + 0.5, 0.0, 1.0))
-			color.a = clampf(edge + 0.5, 0.0, 1.0)
+## The volume sliders' knob: a square KNOB on a side in `fill`, slanted as the trough, inside an ink
+## border BORDER wide, over a hard ink shadow KNOB_SHADOW down and right, or (`sunk`) moved onto it;
+## antialiased by sampling each pixel 4 x 4.
+static func _knob(fill: Color, sunk: bool = false) -> ImageTexture:
+	var lean := -tan(deg_to_rad(SLANT_METER))
+	var size := Vector2i(KNOB + ceili(KNOB * lean) + KNOB_SHADOW, KNOB + KNOB_SHADOW)
+	var centre := Vector2(size.x - KNOB_SHADOW, KNOB) / 2.0 + (Vector2.ONE * KNOB_SHADOW if sunk else Vector2.ZERO)
+	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y: int in size.y:
+		for x: int in size.x:
+			var ink := 0
+			var face := 0
+			for sample: int in 16:
+				var at := Vector2(x + (sample % 4 + 0.5) / 4.0, y + (sample / 4 + 0.5) / 4.0) - centre
+				var knob := _in_knob(at, lean, 0.0)
+				if knob or (not sunk and _in_knob(at - Vector2.ONE * KNOB_SHADOW, lean, 0.0)):
+					ink += 1
+				if _in_knob(at, lean, BORDER):
+					face += 1
+			var color := INK.lerp(fill, face / maxf(ink, 1.0))
+			color.a = ink / 16.0
 			image.set_pixel(x, y, color)
 	return ImageTexture.create_from_image(image)
 
 
-## The mute's switch, SWITCH big, antialiased: a pill with an ink border, cyan when `on` and the
-## trough's dark when off, its knob (the text colour in an ink ring) at the end it is switched to.
-static func _switch(on: bool) -> ImageTexture:
-	var image := Image.create_empty(SWITCH.x, SWITCH.y, false, Image.FORMAT_RGBA8)
-	var radius := SWITCH.y / 2.0
-	var left := Vector2(radius, radius)
-	var right := Vector2(SWITCH.x - radius, radius)
-	var knob := right if on else left
-	var knob_radius := radius - 6.0
-	for y: int in SWITCH.y:
-		for x: int in SWITCH.x:
-			var point := Vector2(x + 0.5, y + 0.5)
-			var along := clampf(point.x, left.x, right.x)
-			var edge := radius - point.distance_to(Vector2(along, radius))
-			var color := INK.lerp(ACCENT if on else TROUGH, clampf(edge - BORDER + 0.5, 0.0, 1.0))
-			var knob_edge := knob_radius - point.distance_to(knob)
-			color = color.lerp(INK.lerp(TEXT, clampf(knob_edge - BORDER + 0.5, 0.0, 1.0)), clampf(knob_edge + 0.5, 0.0, 1.0))
-			color.a = clampf(edge + 0.5, 0.0, 1.0)
-			image.set_pixel(x, y, color)
-	return ImageTexture.create_from_image(image)
+## Whether `at`, from the knob's middle, lies inside its square, `inset` px in from its edges: KNOB
+## on a side, its top leaning `lean` px right per px up.
+static func _in_knob(at: Vector2, lean: float, inset: float) -> bool:
+	return absf(at.x + at.y * lean) <= KNOB / 2.0 - inset and absf(at.y) <= KNOB / 2.0 - inset
 
 
 ## A plain rounded fill, for the scroll bar.

@@ -267,7 +267,10 @@ side of each point, filled in its colour (gold for a star won, `MaterialKit.HULL
 yet); **skull** a comic skull, a round cranium over a narrower jaw with ink eye sockets, nose and
 teeth, for difficulty marks; **cross** an "x", two thick bars crossed at the centre, the upper left
 arm lighter, at the end of a queue entry and, in paper, on every close button (`Hud.add_cross`);
-**gear** a cog with a lighter band and an ink-ringed hole, in ink on the gear's paper; **alert** a
+**gear** a cog with a lighter band and an ink-ringed hole, in ink on the gear's paper; **speaker** a
+speaker's box and cone, the box's face lighter, with two sound waves beside it as ink bands, and
+**muted** the same speaker with an "x" where the waves were, the settings' Mute button's marks
+(**Settings**); **alert** a
 disc in its colour with a lighter band across its top and a white "!" (a bar over a dot), the
 refusal's toast mark in alert red; **info** the same disc with a paper "i", the information toast's
 mark in ink (cyan stays for the selected and the safe); **starburst** a 12-point burst, its inner radius 74 % of its outer (`BURST_INNER`),
@@ -779,12 +782,16 @@ The gear at the top right opens a panel under it, 10 below, its right edge on th
 panel shape (`PanelContainer`'s, the floating panel with its halftone), 360 wide (`SETTINGS_WIDTH`). A "Settings" title
 (`InfoTitle`) beside its close button, the cross (`CloseButton`, 56×56); a row "Music" and a row "Sound",
 each its name (`SettingsLabel`, Lilita One 22, 90 wide) and an `HSlider` 0 to 100 in steps of 1,
-56 tall, filling the rest: a pill trough (`TROUGH`, a 4 px ink border, 20 tall) the accent's meter
-fill fills up to the grabber, a round knob 36 across in the text colour (cyan under the finger)
-inside an ink ring, both drawn into textures at setup (`_knob`); the wheel moves neither. Then
-"Mute", a `CheckButton` 56 tall at 22 px with no button shape round it and a switch at its right
-(72×40, `_switch`: a pill with an ink border, cyan with its knob at the right when on, the trough's
-dark with it at the left when off). All on `Audio` (`audio.md`): Music sets the `Music` bus, Sound
+56 tall, filling the rest, so the whole row's height takes the finger: the meters' trough (an `InkBox`
+in the trough's colour, 24 thick, a 4 px ink border and a 5 px shadow, slanted -14 degrees) that a
+yellow fill with its band (the same shape, no shadow) fills up to the knob, a square of paper 34 on a
+side slanted as the trough, in a 4 px ink border over a 4 px hard ink shadow, and
+under the finger sunk onto its shadow, still paper (cyan is only the selected and the safe), both
+drawn into a texture at setup (`_knob`); the wheel moves neither. Then **Mute**, a toggle that says
+its state rather than lighting up: "SOUND ON" (Bangers 27 in ink) on paper with the `speaker` mark in
+ink at its left (`MuteButton`), and pressed, "MUTED" in paper on the alert red with the `muted` mark
+in paper (`MutedButton`, the same in every state), slanted -8 degrees with a 5 px shadow, 56 tall
+(`_show_mute`). All on `Audio` (`audio.md`): Music sets the `Music` bus, Sound
 the `SFX` and `UI` buses together, as they move (`set_volume(bus, v, false)`), kept in the settings
 file when let go (`drag_ended`) and when the panel closes; the Sound slider let go plays a tap at its
 new level. Mute is `Audio.set_muted`: Master to 0, its volume kept to bring back. The panel opens on
@@ -797,7 +804,7 @@ sector map, added later under the root, covers it.
 The HUD plays its own sounds on `audio` (main's `Audio`, `audio.md`, **Hooks**). `_button(text,
 size, variation, tap)` connects its `pressed` to the tap it names: `ui_tap` (the default: Build,
 Expedition, Place, Train, the upgrade), `ui_tap_soft` (the close buttons, Close, the debug chips,
-the gear), `ui_tab` (the tabs), `card_press` (the build and army cards), `cancel` (Cancel), or none
+the gear, Mute), `ui_tab` (the tabs), `card_press` (the build and army cards), `cancel` (Cancel), or none
 (a queue entry, whose refund or refusal sounds). The build and army panels play `ui_open` and
 `ui_close` whenever they slide, by any path, while the HUD shows. A disabled card (locked, or refused for now) takes no
 press, so its `gui_input` is read: a finger lifted within 16 px of where it came down

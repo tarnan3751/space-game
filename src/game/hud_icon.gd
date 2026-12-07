@@ -45,7 +45,7 @@ const STEEL := Color("7fa6cc")
 ## "metal", "crystal", "antimatter", "drones", "army" (the army's figure, on the training panel's
 ## housing line), or a unit's crew, "human", "piloted" or "autonomous", or an ability's effect,
 ## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear",
-## "alert", "info" or "starburst"; anything else draws a plain gem.
+## "alert", "info", "starburst", "speaker" or "muted"; anything else draws a plain gem.
 var kind: String = ""
 var color: Color = Color.WHITE
 ## A wing mark at the lower right: an air unit.
@@ -143,6 +143,10 @@ static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color, wing: bool =
 				_info(pen, tint)
 			"starburst":
 				_starburst(pen, tint)
+			"speaker":
+				_speaker(pen, tint, false)
+			"muted":
+				_speaker(pen, tint, true)
 			_:
 				_gem(pen, tint)
 		if wing:
@@ -580,6 +584,29 @@ static func _starburst(pen: Pen, tint: Color) -> void:
 		return
 	pen.add_fill(pen.place(points), tint, false)
 	pen.add_stroke(pen.place(points), BURST_OUTLINE, Hud.INK, true)
+
+
+## The settings' Mute button's marks: a speaker, a box and its cone with a lighter face on the box,
+## and two sound waves beside it as ink bands ("speaker"); or, `muted`, the speaker with an "x" in
+## its colour where the waves were ("muted").
+static func _speaker(pen: Pen, tint: Color, muted: bool) -> void:
+	var outline := PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(22, 5), Vector2(22, 35),
+		Vector2(12, 26), Vector2(4, 26)])
+	pen.shape(outline, tint)
+	pen.facet(PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(12, 26), Vector2(4, 26)]),
+		tint.lightened(0.35))
+	pen.edge(PackedVector2Array([Vector2(12, 14), Vector2(12, 26)]))
+	pen.outline(outline)
+	if not muted:
+		for radius: float in [7.0, 13.0]:
+			pen.band(_ellipse(Vector2(23, 20), Vector2(radius, radius), -PI / 4.0, PI / 4.0, 8), tint)
+		return
+	var centre := Vector2(32, 20)
+	var cross := PackedVector2Array()
+	for point: Vector2 in _plus(centre, 8.5, 2.8):
+		cross.append(centre + (point - centre).rotated(PI / 4.0))
+	pen.shape(cross, tint)
+	pen.outline(cross)
 
 
 ## `rect` with its corners rounded to `radius`.
