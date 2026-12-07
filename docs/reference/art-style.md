@@ -185,8 +185,8 @@ Every value is sRGB; a tint multiplies a near-white layer. The constants are on 
 | Core gold | `F2B134` | `CORE_GOLD` | Command Center trim, the Gold tier's trim on every type, the selected outline |
 | Core glass | `7FE7FF` | `CORE_GLASS` | domes, windows |
 | Metal (resource) | `3FC9C0` | `METAL` | metal extractor and silo accents |
-| Crystal (resource) | `E2A4FF` | `CRYSTAL` | crystal harvester and silo accents (HUD `e2a4ff`) |
-| Antimatter | `B48CFF` | `ANTIMATTER` | siphon and vault accents (HUD `b48cff`) |
+| Crystal (resource) | `E2A4FF` | `CRYSTAL` | crystal harvester and silo accents (the HUD's crystal is `d05cff`, `rules.json`) |
+| Antimatter | `B48CFF` | `ANTIMATTER` | siphon and vault accents (the HUD's antimatter is `6b5bff`, `rules.json`) |
 | Army orange | `FF7F11` | `ARMY` | army category accent |
 | Defence red | `E63946` | `DEFENCE` | defence category accent, the invalid ghost |
 | Hazard yellow | `FFD60A` | `HAZARD` | traps, hazard stripes, warning lights |
