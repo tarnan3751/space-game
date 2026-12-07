@@ -267,8 +267,8 @@ above 0; `{}` when none), `ticks` the ticks run, `hash` the final
 | Member | What |
 | --- | --- |
 | `tick`, `ticks_total()`, `seconds_left()`, `is_over()` | The clock. |
-| `step()`, `run_to_end()`, `command(cmd)`, `check_deploy(unit, cell)`, `is_deploy_cell(cell)`, `left_to_deploy(unit)` | Running it and the deploy bar. |
-| `check_ability(ability, cell)`, `left_to_use(ability)` | The abilities bar. |
+| `step()`, `run_to_end()`, `command(cmd)`, `check_deploy(unit, cell)`, `is_deploy_cell(cell)`, `left_to_deploy(unit)` | Running it and the deploy tray's unit cards. |
+| `check_ability(ability, cell)`, `left_to_use(ability)` | The deploy tray's ability cards. |
 | `unit_count()`; per unit id: `unit_type`, `unit_position` (field units), `unit_heading` (the last move, not normalised), `unit_hp`, `unit_max_hp`, `unit_state`, `unit_target` (a building id, 0 for none) | Units. `unit_state` is one of `BattleArmy.IDLE`, `WALKING`, `ATTACKING`, `DEAD`, `STUNNED`, `HELD`. |
 | `building_ids()`; per building id: `building_hp`, `building_max_hp`, `is_destroyed`, `is_revealed`, `shield_hp`, `building_disabled` (an EMP burst has it off now), `building_target` (the unit id a defence is aiming at, `BattleCombat.aim`: the one it last chose to fire on, kept until its next shot though it may have died since; 0 for none, a building that does not fire, or a fallen one) | Buildings. `building_target` is for the view's turning heads; reading it changes nothing. |
 | `destruction_pct()`, `stars()`, `loot()` | Progress. |

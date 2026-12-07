@@ -9,38 +9,42 @@ extends HarnessScenario
 ## Hangars' 280 housing) and SEED, not the base's scenery seed, opened through main.open_battle
 ## once the base's idle frames are making the cards' pictures (Hud.prerender):
 ## the field in a landscape of its own, the base's view and input out of the tree, its HUD hidden,
-## the BattleHud shown with a card per type, the first selected and the red zone up, and in a
-## rendered run every card's picture made. Through the
+## the BattleHud shown with a card per type, the first selected and the red zone up, its tray across
+## the screen's width cutting no card without its fade, and in a rendered run every card's picture
+## made. Through the
 ## HUD: the Ranger's card selects it; a tap deploys one and a tap in the zone is refused with a
 ## toast; a drag over SMEAR cells deploys one a cell, one a tick; a drag back and forth over two cells
 ## deploys two. One Ranger is kept back. The rest of the army is deployed
 ## as the battle scenario deploys it, in three groups a second apart from SCRIPT_TICK, each spread
 ## over the deploy cells within SPREAD of its point, sent live through
-## BattleView.script_commands. Rendered only, once the whole army is down, the battle is paused
+## BattleView.script_commands; once it is down every type but the Ranger shows its card spent.
+## Rendered only, once the whole army is down, the battle is paused
 ## (speed 0) and measured at the widest zoom in a MEASURE window (_measure): the draw calls,
 ## primitives and render CPU time a frame against the Cost ceilings, the slowest frame's process
-## time, the frame rate and the units drawn. At tick 200, through the abilities bar (two of each
+## time, the frame rate and the units drawn. At tick 200, through the tray's ability cards (two of each
 ## ability brought, ABILITIES_EACH): the orbital strike on the nearest defence, its marker, its bolt
 ## from the sky, its blast and its smoke a few ticks after shot and the defence's hull down; an EMP burst on the standing defence farthest from the army, disabled in the sim
 ## and dimmed; a repair swarm on a living unit, its dome shot; the Ranger's card selected again.
 ## The top bar is checked against the sim; the speed
 ## button takes the battle to 2x; at tick 1,000 End asks (a real touch beside it, the kept Ranger
 ## selected, deploys nothing), Keep fighting goes back, End battle
-## surrenders, and the result panel replaces the deploy bar; the battle stays until Return.
-## Screenshots: tick 0 (the red zone and the toast), the smear, tick 200 and a strip of the fight
-## there (rendered only), the strike's marker,
-## bolt, blast and after, the EMP, the swarm, tick 1,000, the confirmation, the result panel (its abilities used),
-## the base after it. The sim's step time is checked against
+## surrenders, and the result replaces the tray (its banner, its loot's heading, a tile per type
+## deployed and per ability used); the battle stays until Return.
+## Screenshots: tick 0 (the red zone and the toast), the smear, tick 200 (the spent cards) and a strip
+## of the fight there (rendered only), the strike's marker, bolt, blast and after, the EMP, the
+## swarm, tick 1,000, the confirmation, the result, the base after it. The sim's step time is checked against
 ## STEP_CEILING.
 ##
 ## At the end: the sim's result equals a headless BattleSim.run of the same setup with the
 ## commands the view sent (so the view altered nothing), the HUD's deploys among them; every unit
 ## was deployed and something fell; `finished` brought the base back (its view and input in the
 ## tree, its HUD shown, the toast "Practice: nothing applied", the camera where it was), and the
-## base's save is as it was but for its clock. Last, a practice battle bringing one of every unit
-## type and every ability: both bars end left of the Build column (the deploy bar scrolls); one of
-## each deployed and each ability cast, then End: the result panel lists them all and Return ends
-## inside the safe area (the panel's middle scrolls when it would not fit), then Return.
+## base's save is as it was but for its clock. Then a practice battle bringing one of every unit
+## type and every ability: the tray scrolls and, at the strip's start and its far end, spans the
+## screen and cuts no card without the fade; one of each deployed and each ability cast, then End:
+## the result shows a tile for each, Return inside the safe area, on the dim over the whole screen,
+## its content above Return and no scroll bar; then Return. Last, a victory with one unit type
+## (_victory): VICTORY_ARMY against the Command Center alone, three stars, "LOOT", one tile.
 
 ## Each ability brought, two of each.
 const ABILITIES_EACH := 2
@@ -82,6 +86,11 @@ const RENDER_CPU_CEILING := 6.0
 const STEP_CEILING := 5.0
 ## The tick from which every scripted unit is down.
 const ALL_DOWN := SCRIPT_TICK + 41
+## The victory's army, one type, against the Command Center alone, and how long it may take.
+const VICTORY_ARMY := {"hover_tank": 30}
+const VICTORY_WAIT_MS := 60000
+## The height a result must fit: a 16:9 screen's HUD.
+const FIT_HEIGHT := 720.0
 
 var _result: Dictionary = {}
 var _finished: bool = false
@@ -130,11 +139,12 @@ func run(main: MainScript) -> void:
 		and not main.world_input.is_inside_tree() and not main.hud.visible,
 		"the battle and its HUD took the base's place: its view and input out, its HUD hidden")
 	var brought := view.units_brought()
-	check(view.deploy_unit == brought[0] and view.field.deploy_strength() > 0.0,
+	check(view.deploy_unit == brought[0] and view.field.deploy_strength() > 0.0 and hud.is_card_selected(brought[0]),
 		"the first card (%s) starts selected, the red zone showing" % view.deploy_unit)
+	_check_tray(main, hud, brought.size() + view.abilities_brought().size())
 	for unit: String in brought:
-		check(hud.card(unit).is_visible_in_tree() and hud.card_count(unit) == "x%d" % int(ARMY[unit]),
-			"%s's card shows x%d (%s)" % [unit, int(ARMY[unit]), hud.card_count(unit)])
+		check(hud.card(unit).is_visible_in_tree() and hud.card_count(unit) == "×%d" % int(ARMY[unit]),
+			"%s's card shows ×%d (%s)" % [unit, int(ARMY[unit]), hud.card_count(unit)])
 	if harness.headless:
 		say("the deploy cards' pictures skipped (headless: nothing is drawn)")
 	else:
@@ -169,7 +179,7 @@ func run(main: MainScript) -> void:
 
 	# The Ranger's card selects it; a tap deploys one; a tap in the zone is refused with a toast.
 	hud.card("ranger").pressed.emit()
-	check(view.deploy_unit == "ranger" and hud.card("ranger").theme_type_variation == &"BattleCardSelected",
+	check(view.deploy_unit == "ranger" and hud.is_card_selected("ranger") and not hud.is_card_selected(brought[0]),
 		"the Ranger's card selected the Ranger")
 	var tap_cell: Vector2i = spots[0][0]
 	view.input.tapped.emit(_screen(main, view, tap_cell))
@@ -183,7 +193,7 @@ func run(main: MainScript) -> void:
 		"a tap in the zone deploys nothing: '%s'" % hud.toast_text())
 	# The cards count on the sim's step, which a fixed number of frames may not reach.
 	await view.stepped
-	check(hud.card_count("ranger") == "x%d" % (int(ARMY["ranger"]) - 1), "the Ranger's card counts down: %s"
+	check(hud.card_count("ranger") == "×%d" % (int(ARMY["ranger"]) - 1), "the Ranger's card counts down: %s"
 		% hud.card_count("ranger"))
 	await screenshot("tick-%d" % CLOSE_TICKS[0])
 
@@ -229,6 +239,13 @@ func run(main: MainScript) -> void:
 	check(view.sim.unit_count() == n + BY_HUD and view.units.drawn() > 0,
 		"all %d units but the one kept back deployed (%d), %d drawn" % [n + BY_HUD, view.sim.unit_count(),
 		view.units.drawn()])
+	# Every type but the Ranger is down to none: its card grey with "×0", never selected.
+	var spent := 0
+	for unit: String in brought:
+		if unit != "ranger" and hud.is_card_spent(unit) and hud.card_count(unit) == "×0" and not hud.is_card_selected(unit):
+			spent += 1
+	check(spent == brought.size() - 1 and not hud.is_card_spent("ranger"),
+		"every type deployed to the last shows spent with ×0 (%d of %d), the Ranger not" % [spent, brought.size() - 1])
 	if harness.headless:
 		say("the battle's draw calls and frame time skipped (headless)")
 	else:
@@ -278,12 +295,17 @@ func run(main: MainScript) -> void:
 		await frames(1)
 	await frames(4)
 	var lines := hud.result_lines()
-	# Each ability's name under its glyph, after the "x1" on its chip.
-	var listed := lines.has("Abilities used")
-	for name: String in ["Orbital Strike", "EMP Burst", "Repair Swarm"]:
-		listed = listed and lines.find(name) > 0 and lines[lines.find(name) - 1] == "x1"
-	check(listed, "the result panel lists the abilities used")
-	check(hud.is_result_open() and not hud.deploy_bar().visible, "the result panel replaces the deploy bar: %s"
+	var tiles := hud.result_tiles()
+	# A tile per ability used, "×1" on its chip, after a tile per unit type deployed.
+	var listed := lines.has("ARMY DEPLOYED") and tiles.size() == brought.size() + 3
+	for ability: String in ["orbital_strike", "emp_burst", "repair_swarm"]:
+		listed = listed and tiles.get(ability, "") == "×1"
+	check(listed, "the result shows a tile per type deployed and per ability used: %s" % [tiles])
+	# A defeat keeps its loot: the heading says so.
+	check(lines.has("LOOT" if view.sim.stars() > 0 else "LOOT KEPT") and lines[0] == ("VICTORY" if view.sim.stars() > 0
+		else "DEFEAT"), "the result's banner and loot heading: %s" % ", ".join(lines))
+	_check_result(main, hud)
+	check(hud.is_result_open() and not hud.deploy_bar().visible, "the result replaces the deploy tray: %s"
 		% ", ".join(hud.result_lines()))
 	await screenshot("end")
 	var step := view.step_ms()
@@ -318,8 +340,8 @@ func run(main: MainScript) -> void:
 	await frames(4)
 	await screenshot("back")
 
-	# Every unit type and every ability brought, one each: both bars stay left of the Build column,
-	# the deploy bar scrolling in what the abilities bar leaves.
+	# Every unit type and every ability brought, one each: the tray spans the screen and scrolls,
+	# cutting no card without its fade at either end of the strip.
 	var every := {}
 	for unit: String in catalog.unit_types():
 		every[unit] = 1
@@ -331,14 +353,20 @@ func run(main: MainScript) -> void:
 	_finished = false
 	check(main.open_battle(wide, true) == "", "a battle with one of every type opens")
 	await frames(4)
-	var bar := main.battle_hud.deploy_bar().get_global_rect()
 	var safe := Hud.safe_area(main.get_viewport())
-	var column := safe.end.x - Hud.MARGIN - Hud.BUILD_SIZE.x
-	var abilities := main.battle_hud.ability_bar().get_global_rect()
-	check(bar.end.x <= column and abilities.end.x <= column and abilities.position.x > bar.end.x,
-		"with %d types and %d abilities the deploy bar ends at x %.0f and the abilities bar runs from %.0f to %.0f, left of the Build column at %.0f"
-		% [every.size(), three.size(), bar.end.x, abilities.position.x, abilities.end.x, column])
+	var strip := main.battle_hud.tray_strip()
+	check(strip.get_h_scroll_bar().max_value > strip.size.x, "with %d types and %d abilities the tray scrolls (%.0f across %.0f)"
+		% [every.size(), three.size(), strip.get_h_scroll_bar().max_value, strip.size.x])
+	_check_tray(main, main.battle_hud, every.size() + three.size())
+	if not harness.headless:
+		await _pictures(main.battle_hud, PackedStringArray(every.keys()))
 	await screenshot("every-type")
+	# The strip's far end: the fade at the left, the last card whole inside the right edge.
+	strip.scroll_horizontal = int(strip.get_h_scroll_bar().max_value)
+	await frames(3)
+	_check_tray(main, main.battle_hud, every.size() + three.size())
+	await screenshot("every-type-end")
+	strip.scroll_horizontal = 0
 	main.battle.finished.connect(func(_setup: Dictionary, _result: Dictionary) -> void: _finished = true)
 	var cell := Vector2i(-1, -1)
 	for y: int in catalog.grid_size.y:
@@ -354,35 +382,145 @@ func run(main: MainScript) -> void:
 	main.battle_hud.end_button().pressed.emit()
 	main.battle_hud.confirm_end_button().pressed.emit()
 	await frames(4)
-	var every_lines := main.battle_hud.result_lines()
+	var every_tiles := main.battle_hud.result_tiles()
 	var named := 0
 	for unit: String in every:
-		named += 1 if every_lines.has(catalog.unit_name(unit)) else 0
+		named += 1 if every_tiles.get(unit, "") == "×1" else 0
 	for ability: String in three:
-		named += 1 if every_lines.has(catalog.ability_name(ability)) else 0
+		named += 1 if every_tiles.get(ability, "") == "×1" else 0
 	var back := main.battle_hud.return_button().get_global_rect()
 	check(main.battle_hud.is_result_open() and named == every.size() + three.size()
 		and back.end.y <= safe.end.y,
-		"the result lists all %d types and abilities (%d) and Return ends at y %.0f, inside the safe area's %.0f"
+		"the result shows all %d types and abilities (%d) and Return ends at y %.0f, inside the safe area's %.0f"
 		% [every.size() + three.size(), named, back.end.y, safe.end.y])
+	_check_result(main, main.battle_hud)
+	var every_text := main.battle_hud.result_lines()
+	check(every_text.has("No loot") and not every_text.has("LOOT") and not every_text.has("LOOT KEPT"),
+		"with nothing taken the result says only \"No loot\", no loot heading: %s" % ", ".join(every_text))
 	await screenshot("result-every-type")
 	main.battle_hud.return_button().pressed.emit()
 	while not _finished:
 		await frames(1)
 	await frames(2)
 	check(main.battle == null, "it ends and the base comes back")
+	await _victory(main)
 
 
-## Through the abilities bar: the strike cast on a standing defence (its marker, then its blast,
+## A victory with one unit type: the practice setup's defence cut to its Command Center, which
+## VICTORY_ARMY knocks down for all three stars. The result: "VICTORY", three stars, "LOOT", one
+## tile, and the checks of _check_result.
+func _victory(main: MainScript) -> void:
+	var catalog: Catalog = main.catalog
+	var setup := main.practice_setup()
+	var kept: Array = []
+	for building: Dictionary in setup["defender"]["buildings"]:
+		if building["type"] == Catalog.HQ_TYPE:
+			kept.append(building)
+	setup["defender"]["buildings"] = kept
+	setup["attacker"] = {"army": VICTORY_ARMY, "unit_levels": {}, "abilities": {}}
+	_finished = false
+	check(kept.size() == 1 and main.open_battle(setup, true) == "", "a battle against the Command Center alone opens")
+	if main.battle == null:
+		return
+	var view: BattleView = main.battle
+	view.finished.connect(func(_setup: Dictionary, _result: Dictionary) -> void: _finished = true)
+	await frames(2)
+	var unit: String = VICTORY_ARMY.keys()[0]
+	var centre := Vector2(BattleMath.whole(kept[0]["cell"][0]), BattleMath.whole(kept[0]["cell"][1]))
+	var cell := Vector2i(-1, -1)
+	for y: int in catalog.grid_size.y:
+		for x: int in catalog.grid_size.x:
+			var at := Vector2i(x, y)
+			if not view.is_masked(at) and view.sim.is_deploy_cell(at) \
+					and (cell.x < 0 or Vector2(at).distance_to(centre) < Vector2(cell).distance_to(centre)):
+				cell = at
+	var refused := 0
+	for k: int in int(VICTORY_ARMY[unit]):
+		refused += 0 if view.deploy(unit, cell) == "" else 1
+	check(refused == 0, "%d %s deployed at %s beside the Command Center" % [int(VICTORY_ARMY[unit]), unit, cell])
+	view.speed = 2
+	var until := Time.get_ticks_msec() + VICTORY_WAIT_MS
+	while not view.sim.is_over() and Time.get_ticks_msec() < until:
+		await frames(1)
+	await frames(4)
+	var hud: BattleHud = main.battle_hud
+	var lines := hud.result_lines()
+	check(view.sim.is_over() and view.sim.stars() == 3 and lines[0] == "VICTORY" and lines.has("LOOT")
+		and hud.result_tiles().size() == 1, "the Command Center fell: a victory, 3 stars, one tile: %s" % ", ".join(lines))
+	_check_result(main, hud)
+	if not harness.headless:
+		await _pictures(hud, PackedStringArray([unit]))
+	await screenshot("result-victory")
+	hud.return_button().pressed.emit()
+	while not _finished:
+		await frames(1)
+	await frames(2)
+	check(main.battle == null, "the victory's Return brings the base back")
+
+
+## The tray: across the screen's whole width on its bottom edge, with `cards` cards; each card cut
+## by the strip's edge has the fade at that edge.
+func _check_tray(main: MainScript, hud: BattleHud, cards: int) -> void:
+	var screen := main.get_viewport().get_visible_rect()
+	var tray := hud.deploy_bar().get_global_rect()
+	check(tray.position.x <= screen.position.x and tray.end.x >= screen.end.x and is_equal_approx(tray.end.y, screen.end.y),
+		"the tray spans the screen's width on its bottom edge: x %.0f to %.0f, foot %.0f (screen %s)"
+		% [tray.position.x, tray.end.x, tray.end.y, screen.size])
+	var strip := hud.tray_strip().get_global_rect()
+	var found := 0
+	var bad := PackedStringArray()
+	for button: Node in hud.deploy_bar().find_children("*", "Button", true, false):
+		var card := (button as Control).get_global_rect()
+		found += 1
+		if card.position.x < strip.position.x and not hud.tray_fade(true):
+			bad.append("cut at the left at x %.0f" % card.position.x)
+		if card.end.x > strip.end.x and not hud.tray_fade(false):
+			bad.append("cut at the right at x %.0f" % card.end.x)
+	check(found == cards and bad.is_empty(), "%d cards (%d expected), none cut without the fade (%s; fades %s, %s)"
+		% [found, cards, ", ".join(bad), hud.tray_fade(true), hud.tray_fade(false)])
+	# Every card's name within its room, so it never runs past its strip.
+	var wide := PackedStringArray()
+	for label: Node in hud.deploy_bar().find_children("*", "Label", true, false):
+		var name := label as Label
+		if BattleHud.NAME_FITS.has(name.theme_type_variation) and name.size.x > BattleHud.NAME_ROOM + 1.0:
+			wide.append("%s %.0f" % [name.text, name.size.x])
+	check(wide.is_empty(), "every card's name is within its %.0f px room (%s)" % [BattleHud.NAME_ROOM, ", ".join(wide)])
+
+
+## The result: over the dim, which covers the screen; its panel inside the safe area and no taller
+## than FIT_HEIGHT, the 720 px a 16:9 screen's HUD has (a headless run's viewport is 1280x1280, so
+## the safe area alone would not hold a 720-tall screen to it); Return inside the panel.
+func _check_result(main: MainScript, hud: BattleHud) -> void:
+	var screen := main.get_viewport().get_visible_rect()
+	var safe := Hud.safe_area(main.get_viewport())
+	var dim := hud.result_dim()
+	var panel := hud.result_panel().get_global_rect()
+	var back := hud.return_button().get_global_rect()
+	check(dim.is_visible_in_tree() and dim.is_ancestor_of(hud.result_panel()) and dim.get_global_rect().encloses(screen),
+		"the result sits on the dim over the whole screen")
+	check(safe.encloses(panel) and panel.size.y <= FIT_HEIGHT and panel.encloses(back),
+		"the result's panel (y %.0f to %.0f, %.0f tall) lies inside the safe area (%s) and fits %.0f px, Return (y %.0f to %.0f) inside it"
+		% [panel.position.y, panel.end.y, panel.size.y, safe, FIT_HEIGHT, back.position.y, back.end.y])
+
+
+## Waits for the pictures of `units`' cards, up to 240 frames.
+func _pictures(hud: BattleHud, units: PackedStringArray) -> void:
+	var waited := 0
+	while waited < 240 and _unpictured(hud, units) > 0:
+		await frames(1)
+		waited += 1
+
+
+## Through the tray's ability cards: the strike cast on a standing defence (its marker, then its blast,
 ## the defence's hull down after it lands), an EMP burst on the farthest (it dims, disabled in the sim),
 ## and a repair swarm on a living unit (its dome); each card counts down, and selecting an ability
 ## lets the unit type go and hides the red zone.
 func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void:
 	var brought := view.abilities_brought()
-	check(brought.size() == 3, "the abilities bar brings %s" % ", ".join(brought))
+	check(brought.size() == 3, "the tray brings the abilities %s" % ", ".join(brought))
 	for ability: String in brought:
-		check(hud.ability_card(ability).is_visible_in_tree() and hud.ability_count(ability) == "x%d" % ABILITIES_EACH,
-			"%s's card shows x%d (%s)" % [ability, ABILITIES_EACH, hud.ability_count(ability)])
+		check(hud.ability_card(ability).is_visible_in_tree() and hud.ability_count(ability) == "×%d" % ABILITIES_EACH,
+			"%s's card shows ×%d (%s)" % [ability, ABILITIES_EACH, hud.ability_count(ability)])
 	var defences := _standing_defences(main, view)
 	check(defences.size() >= 2, "%d defences stand" % defences.size())
 	if defences.size() < 2:
@@ -438,7 +576,7 @@ func _cast_abilities(main: MainScript, view: BattleView, hud: BattleHud) -> void
 		await _until_tick(view, view.sim.tick + 4)
 	check(view.sim.left_to_use("repair_swarm") == ABILITIES_EACH - 1, "a tap cast the swarm on unit %d" % unit)
 	await screenshot("swarm")
-	check(hud.ability_count("orbital_strike") == "x%d" % (ABILITIES_EACH - 1), "the cards count down")
+	check(hud.ability_count("orbital_strike") == "×%d" % (ABILITIES_EACH - 1), "the cards count down")
 	# Back to the Rangers, as the rest of the scenario has them.
 	hud.card("ranger").pressed.emit()
 	check(view.deploy_unit == "ranger" and view.cast_ability == "", "the Ranger's card takes the selection back")

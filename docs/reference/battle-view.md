@@ -45,7 +45,7 @@ The sector map's Attack (`hud.md`, **Sector map**) emits the field's index and i
 `main._on_attack_pressed` takes the field the map laid out and builds the battle with
 `OutpostGenerator.battle_setup(field, army, state.unit_levels, abilities, state.ability_levels)`,
 the army being the Hangars' units with a count above 0 (none: refused with "Train some units
-first", the map left open) and the abilities the stock's entries above 0, for the abilities bar
+first", the map left open) and the abilities the stock's entries above 0, for the deploy tray's ability cards
 (`hud.md`, **Battle HUD**); it closes the map and opens the battle with
 `expedition` `{"epoch": state.sector.epoch, "index": index}`; a setup the sim refuses is toasted
 (`hud.show_error`) and the map opens again. The setup's seed is the field's, so
@@ -635,7 +635,7 @@ direction; `BuildingView` collects them from its model's root and moving parts
 The view has a `WorldInput` of its own (main's is out of the tree): a pinch, the wheel or a
 two-finger pan zooms and pans the base's `IsoCamera`, bounded to the field.
 
-- **Casting.** `select_ability(ability)` (the abilities bar) sets `cast_ability` and lets the unit
+- **Casting.** `select_ability(ability)` (an ability's card in the deploy tray) sets `cast_ability` and lets the unit
   type go, so the red zone hides; `select_unit` with a type lets the ability go. With an ability
   selected a tap casts it at the cell under it (`cast(ability, cell)`, the sim's `ability`
   command at the current tick), anywhere on the field, buildings included; a refusal is emitted as
@@ -645,7 +645,7 @@ two-finger pan zooms and pans the base's `IsoCamera`, bounded to the field.
   EMP's grey on it), `cast_ability` and `deploy_unit` (what is selected), `cast(ability, cell)`,
   `select_ability(ability)`, `select_unit(unit)`, `abilities_brought()`, `units_brought()`.
 
-- **Selecting.** `select_unit(unit)` (the deploy bar's cards) sets `deploy_unit`, the type a tap or
+- **Selecting.** `select_unit(unit)` (the deploy tray's unit cards) sets `deploy_unit`, the type a tap or
   a drag deploys; "" selects none. While one is selected the ground shows the deploy mask: a
   48×48 texture, one texel a cell, white where `is_deploy_cell` refuses, drawn by `ground.gdshader`
   as a faint hatched red (`BaseView.set_deploy_mask`, strength `MASK_STRENGTH` 0.32) over the
@@ -673,7 +673,7 @@ shows changed (`hud.md`, **Battle HUD**).
 Measured by the `battle_view` scenario (`tools/harness/README.md`) in a 1600×900 window at the
 widest zoom (camera size 44), the battle paused once the whole scripted army (the battle scenario's
 167 units, 280 housing) is down, the template base standing: 557 draw calls with the attack HUD
-and the abilities bar over it since the performance pass folded the idle parts and the UI pass cut
+(then its deploy and abilities bars) over it since the performance pass folded the idle parts and the UI pass cut
 the HUD's own draws (974 without and about 1,046 with the HUD before them; 1,040 before the weapons
 pass: the bolts' sheath, the effect lists live at that moment and one MultiMesh for the shields),
 1.92 million primitives and about 2.1 to 2.4 ms of render CPU a frame (after the effects' second

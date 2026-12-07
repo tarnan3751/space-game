@@ -321,28 +321,39 @@ Practice raid: the Practice raid button with the Hangars empty is refused with i
 practice setup on the template base, given the battle scenario's army at its top levels and a seed
 other than the base's (the field checked to stand in another landscape), is opened through
 `main.open_battle` (the base's view and input out of the tree, its HUD hidden, the `BattleHud` shown
-with the first card selected and the red zone up). Through the HUD: the Ranger's card, a tap
+with the first card selected and the red zone up, its deploy tray across the screen's whole width on
+its bottom edge with no card cut without the strip's fade). Through the HUD: the Ranger's card, a tap
 deploying one, a tap in the zone refused with "Can't deploy there", a drag over four cells deploying
 one a tick. The rest of the army goes down in the battle scenario's three groups from tick 60, each
-spread over the deploy cells within two of its point, sent live through `script_commands`. Rendered
+spread over the deploy cells within two of its point, sent live through `script_commands`; once it
+is down, every type deployed to the last shows its card spent ("×0", grey) and the Ranger's not. Rendered
 only, once the whole army is down, the battle is paused (`speed` 0) and measured at the widest zoom
 in a 1600×900 window, as `template_base` measures the base: the draw calls, primitives and render
 CPU a frame against the same ceilings (1,600, 2.1 million, 6 ms), with the slowest frame's process
 time, the frame rate and the units drawn. At tick 200, shot at the play camera (size 24, as tick 0
 and the abilities are) with, rendered, a strip of the fight there (12 frames, 50 ms of battle apart
-on the battle's clock, `frame_step`), then through the abilities bar (two of each
+on the battle's clock, `frame_step`), then through the tray's ability cards (two of each
 ability brought): the orbital strike cast on the nearest defence (its marker, its blast, the
 defence's hull down after it lands), an EMP burst on the standing defence farthest from the army
 (disabled in the sim and dimmed), a repair swarm on a living unit (its dome), the cards counting
 down. Then the top bar checked against
 the sim, the speed button to 2x, at tick 1,000 End, Keep fighting, End again and End battle, the
-result panel in the deploy bar's place, and Return. Screenshots: tick 0, the smear, tick 200, the
-strike's marker and blast, the EMP, the swarm, tick 1,000, the confirmation, the result panel and
-the base after it. Last, a practice battle with one of every unit type and ability brought: both
-bars left of the Build column, one of each deployed and each ability cast, End, and the result
-panel listing them all with Return inside the safe area (shot `result-every-type`). It checks the sim's step under 5 ms on average and logs its longest and the tick
+result in the tray's place (a defeat: "DEFEAT", "LOOT KEPT", a tile per type and per ability used),
+and Return. Screenshots: tick 0 (the first card selected, the Ranger's then), the smear, tick 200
+(the spent cards), the strike's marker and blast, the EMP, the swarm, tick 1,000, the confirmation,
+the result and the base after it. Then a practice battle with one of every unit type and ability
+brought: the tray scrolls, spans the screen and cuts no card nor any card's name past its room
+without the fade, at the strip's start and at its far end (shots `every-type`, `every-type-end`);
+one of each deployed and each ability cast, End, and the result showing a tile for each and only
+"No loot", with no loot heading (shot `result-every-type`). Every result shown (this one, the
+first battle's and the victory's) is checked on the dim over the whole screen, its panel inside the
+safe area and no taller than 720 px with Return inside it: a headless run's viewport is 1280×1280,
+so the 720 px is checked as a number there, and on the screen in the rendered run. Last, a victory with one unit type: the practice setup's defence cut to its
+Command Center, thirty Hover Tanks deployed beside it at 2x, which knock it down for three stars;
+the result "VICTORY" with "LOOT" and one tile, checked as the last (shot `result-victory`). It
+checks the sim's step under 5 ms on average and logs its longest and the tick
 it fell on; the result against a headless `BattleSim.run` of the setup with the commands the view
-sent (equal text, hash included); every unit deployed; the result panel's abilities used; something
+sent (equal text, hash included); every unit deployed; the result's abilities used; something
 fallen; the base back with the toast "Practice: nothing applied", the camera where it was and its
 save as it was but for its clock. About a minute headless, under two rendered.
 

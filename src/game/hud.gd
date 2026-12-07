@@ -156,8 +156,6 @@ const BUTTON_MARGIN := 6.0
 ## shadow; PRESSED_SINK for the small parts and the dark cards.
 const PRESSED_LIGHTEN := 0.15
 const PRESSED_SINK := 5.0
-## The battle result's inner edge: a line this light just inside its ink border.
-const EDGE_LIGHT := Color("f4f2ff", 0.12)
 ## The type sizes of the buttons (Build and Expedition; the place bar's), the tabs; a raised tab's
 ## lift.
 const BIG_TEXT := 38
@@ -1246,7 +1244,7 @@ func ui_theme() -> Theme:
 	return _theme
 
 
-## The cards' pictures, shared with the battle's deploy bar (BattleHud).
+## The cards' pictures, shared with the battle's deploy tray (BattleHud).
 func preview() -> ModelPreview:
 	return _preview
 
@@ -3190,7 +3188,7 @@ func _glyph(parent: Control, unit: String, glyph_size: Vector2) -> HudIcon:
 
 
 ## Shows `ability`'s glyph on `glyph` (HudIcon): its effect's emblem in its effect's colour
-## (ABILITY_COLORS) on a coin of it. Shared with the battle's abilities bar and result (BattleHud).
+## (ABILITY_COLORS) on a coin of it. Shared with the battle's deploy tray and result (BattleHud).
 static func show_ability_glyph(glyph: HudIcon, catalog: Catalog, ability: String) -> void:
 	var effect := catalog.ability_effect(ability)
 	glyph.color = ABILITY_COLORS.get(effect, MaterialKit.ARMY)
@@ -3617,124 +3615,77 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"SectorLoot", 22, TEXT, 0)
 	_label_variation(ui, &"SectorRow", 20, TEXT, 0)
 
-	# Battle HUD: the attack HUD's own variations (battle_hud.gd), the dark family over the field.
+	# Battle HUD: the attack HUD's own variations (battle_hud.gd). Top left the status, a slanted
+	# caption box in the panel's fill; top centre a paper chip per resource, as the result's loot;
+	# top right speed, a paper secondary button, and End, alert red with paper text outlined in ink.
 	ui.set_type_variation(&"BattlePanel", &"PanelContainer")
-	ui.set_stylebox("panel", &"BattlePanel", _shape(PANEL, 12))
-	_label_variation(ui, &"BattleFigure", 28, TEXT, 0, DISPLAY_FONT)
+	ui.set_stylebox("panel", &"BattlePanel", _ink(PANEL, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST,
+		Vector2(22, 8)))
+	_label_variation(ui, &"BattleFigure", 30, TEXT, 0, spaced)
 	_label_variation(ui, &"BattleDim", 17, TEXT_DIM, 0)
-	_label_variation(ui, &"BattleAmount", 20, TEXT, 0)
-	_button_variation(ui, &"BattleBarButton", CARD, 12, DISPLAY_FONT, 24, 0)
-	# End stops the battle: the defence's red, ink text.
-	_button_variation(ui, &"EndButton", MaterialKit.DEFENCE, 12, DISPLAY_FONT, 24, 0, INK)
-	# Both disabled once the battle is over: the dark family's dim text.
-	for type: StringName in [&"BattleBarButton", &"EndButton"]:
-		ui.set_color("font_disabled_color", type, Color(TEXT, DISABLED_ALPHA))
-	# The deploy and abilities bars: the bottom panel. Their cards: a button's shape, and the
-	# selected one cyan in every state with an ink ring inside its border (BattleCardRing).
-	var menu := StyleBoxFlat.new()
-	menu.bg_color = PANEL
-	menu.border_color = INK
-	menu.border_width_top = BORDER
-	menu.corner_radius_top_left = 16
-	menu.corner_radius_top_right = 16
-	menu.content_margin_left = MARGIN
-	menu.content_margin_right = MARGIN
-	menu.content_margin_top = 12
-	menu.content_margin_bottom = MARGIN
+	ui.set_type_variation(&"BattleLootChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"BattleLootChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
+		Vector2(12, 3)))
+	_label_variation(ui, &"BattleAmount", 22, INK, 0)
+	_ink_button(ui, &"BattleBarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
+		32, 0, INK)
+	_ink_button(ui, &"EndButton", _ink(ALERT, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide, 32, 5,
+		TEXT)
+	# The deploy tray, docked on the screen's bottom edge as the build panel is: the panel's fill, a
+	# 6 px ink line along its top, the halftone; its strip reaches its sides.
+	var tray := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2.ZERO)
+	tray.docked = true
+	tray.halftone = true
+	tray.content_margin_top = PANEL_LINE
 	ui.set_type_variation(&"BattleBar", &"PanelContainer")
-	ui.set_stylebox("panel", &"BattleBar", menu)
-	_button_variation(ui, &"BattleCard", CARD, 12, BODY_FONT, 20, 0)
-	_button_variation(ui, &"BattleCardSelected", ACCENT, 12, BODY_FONT, 20, 0, INK)
-	for item: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		ui.set_stylebox(item, &"BattleCardSelected", _shape(ACCENT, 12, BUTTON_MARGIN))
-	var ring := StyleBoxFlat.new()
-	ring.draw_center = false
-	ring.border_color = INK
-	ring.set_border_width_all(BORDER)
-	ring.set_corner_radius_all(8)
-	ui.set_type_variation(&"BattleCardRing", &"Panel")
-	ui.set_stylebox("panel", &"BattleCardRing", ring)
-	_label_variation(ui, &"BattleCardName", 17, TEXT, 0)
-	_label_variation(ui, &"BattleCount", 22, TEXT, 0)
-	# The End confirmation: its title, and Keep fighting, the safe choice, in cyan.
+	ui.set_stylebox("panel", &"BattleBar", tray)
+	# Its cards (deploy_variation): the build cards' paper card, small, its header block in the card's
+	# colour, the army's orange for a unit and each ability's for an ability, turned as the build
+	# cards are; the selected one raised with a cyan border; a spent one the locked build card's grey.
+	var tints: Array[Color] = [MaterialKit.ARMY]
+	for effect: String in ABILITY_COLORS:
+		tints.append(ABILITY_COLORS[effect])
+	for alternate: int in 2:
+		for tint: Color in tints:
+			_deploy_card(ui, deploy_variation(tint, BattleHud.READY, alternate), PAPER, tint, alternate, false)
+			_deploy_card(ui, deploy_variation(tint, BattleHud.SELECTED, alternate), PAPER, tint, alternate, true)
+		_deploy_card(ui, deploy_variation(LOCKED_BLOCK, BattleHud.SPENT, alternate), LOCKED_CARD, LOCKED_BLOCK,
+			alternate, false)
+	# The cards' names (Bangers, the widest of these that fits: BattleHud.NAME_FITS) and counts.
+	_label_variation(ui, &"DeployName", 19, TEXT, 0, spaced)
+	_label_variation(ui, &"DeployNameTight", 19, TEXT, 0, DISPLAY_FONT)
+	_label_variation(ui, &"DeployNameSmall", 17, TEXT, 0, DISPLAY_FONT)
+	_label_variation(ui, &"DeployCount", 20, INK, 0, DISPLAY_FONT)
+	# The End confirmation, on the floating panel (PanelContainer's): its title; Keep fighting takes
+	# ConfirmButton, End battle EndButton.
 	_label_variation(ui, &"BattleTitle", 30, TEXT, 0, DISPLAY_FONT)
-	_button_variation(ui, &"BattleConfirmButton", ACCENT, 12, DISPLAY_FONT, 24, 0, INK)
-	# The result panel: its light inner line (`edge`, drawn by the panel), the banner gold for a
-	# victory and red for a defeat with its title in ink, the figures, the loot, the headings, the
-	# count chips on the pictures, and Return, gold.
-	var edge := StyleBoxFlat.new()
-	edge.draw_center = false
-	edge.border_color = EDGE_LIGHT
-	edge.set_border_width_all(1)
-	edge.set_corner_radius_all(12 - BORDER)
-	ui.set_stylebox("edge", &"BattlePanel", edge)
-	for banner: StringName in [&"BattleBannerVictory", &"BattleBannerDefeat"]:
-		var band := _shape(GOLD if banner == &"BattleBannerVictory" else MaterialKit.DEFENCE, 12, 4.0)
-		ui.set_type_variation(banner, &"PanelContainer")
-		ui.set_stylebox("panel", banner, band)
-	_label_variation(ui, &"BattleBanner", 48, INK, 0, DISPLAY_FONT)
-	_label_variation(ui, &"BattleResultFigure", 40, TEXT, 0, DISPLAY_FONT)
-	_label_variation(ui, &"BattleLoot", 24, TEXT, 0)
-	_label_variation(ui, &"BattleHeading", 19, TEXT_DIM, 0)
-	var chip := _flat(CARD_DISABLED, 10)
-	chip.border_color = INK
-	chip.set_border_width_all(roundi(CHIP_RING))
-	chip.content_margin_left = CHIP_PAD.x + CHIP_RING
-	chip.content_margin_right = CHIP_PAD.x + CHIP_RING
-	chip.content_margin_top = CHIP_PAD.y
-	chip.content_margin_bottom = CHIP_PAD.y
-	ui.set_type_variation(&"BattleChip", &"PanelContainer")
-	ui.set_stylebox("panel", &"BattleChip", chip)
-	_label_variation(ui, &"BattleChipText", 17, TEXT, 0)
-	_button_variation(ui, &"BattleCommitButton", GOLD, 12, DISPLAY_FONT, 24, 0, INK)
-	# The result's middle scrolls when it overflows: the card strip's bar, upright.
-	ui.set_type_variation(&"BattleScrollBar", &"VScrollBar")
-	ui.set_stylebox("scroll", &"BattleScrollBar", track)
-	ui.set_stylebox("scroll_focus", &"BattleScrollBar", track)
-	ui.set_stylebox("grabber", &"BattleScrollBar", _flat(TEXT_DIM, 4))
-	ui.set_stylebox("grabber_highlight", &"BattleScrollBar", _flat(TEXT, 4))
-	ui.set_stylebox("grabber_pressed", &"BattleScrollBar", _flat(ACCENT, 4))
-	# The toast: its shape in the colour of its kind's edge (red a refusal, cyan the rest), the
-	# panel's fill over all of it but a 4 px band at its left.
-	for kind: StringName in [&"BattleToastInfo", &"BattleToastRefusal"]:
-		var rim := _shape(MaterialKit.DEFENCE if kind == &"BattleToastRefusal" else ACCENT, 10, BORDER)
-		rim.content_margin_left = BORDER + 4
-		ui.set_type_variation(kind, &"PanelContainer")
-		ui.set_stylebox("panel", kind, rim)
-	var body := _flat(Color(PANEL, 1.0), 7)
-	body.corner_radius_top_left = 4
-	body.corner_radius_bottom_left = 4
-	body.content_margin_left = 14
-	body.content_margin_right = 18
-	body.content_margin_top = 8
-	body.content_margin_bottom = 8
-	ui.set_type_variation(&"BattleToastBody", &"PanelContainer")
-	ui.set_stylebox("panel", &"BattleToastBody", body)
-	_label_variation(ui, &"BattleToastText", 19, TEXT, 0)
+	# The result, on the floating panel: the banner's face and the slab behind it, which the banner
+	# rims in ink (BattleHud.Banner), yellow over alert red for a victory and alert red over ink for a
+	# defeat, slanted and turned; its word in ink, or in paper outlined in ink; the destruction in
+	# yellow; the headings; the loot's amounts on the loot chips; "No loot"; the deployed tiles'
+	# counts on their yellow chips. Return takes CommitButton.
+	for victory: bool in [true, false]:
+		var variation := &"BattleBannerVictory" if victory else &"BattleBannerDefeat"
+		var face := _ink(GOLD if victory else ALERT, GOLD_BAND if victory else ALERT.lerp(PAPER, 0.3), SLANT,
+			BORDER_BIG, Vector2.ZERO, Vector2.ZERO)
+		face.turn = BattleHud.BANNER_TURN
+		var slab := _ink(ALERT if victory else INK, Color.TRANSPARENT, SLANT, 0.0, Vector2.ZERO, Vector2.ZERO)
+		slab.turn = BattleHud.BANNER_TURN
+		slab.offset = BattleHud.BANNER_SLAB
+		ui.set_type_variation(variation, &"Control")
+		ui.set_stylebox("face", variation, face)
+		ui.set_stylebox("slab", variation, slab)
+	_label_variation(ui, &"BattleBanner", 60, INK, 0, wide)
+	_label_variation(ui, &"BattleBannerPaper", 60, TEXT, 5, wide)
+	_label_variation(ui, &"BattleResultFigure", 44, GOLD, 0, DISPLAY_FONT)
+	_label_variation(ui, &"BattleResultDim", 22, TEXT_DIM, 0)
+	_label_variation(ui, &"BattleHeading", 21, TEXT, 0, wide)
+	_label_variation(ui, &"BattleLoot", 24, INK, 0)
+	_label_variation(ui, &"BattleNote", 20, TEXT_DIM, 0)
+	ui.set_type_variation(&"BattleTileChip", &"PanelContainer")
+	ui.set_stylebox("panel", &"BattleTileChip", _ink(GOLD, Color.TRANSPARENT, SLANT, 3, Vector2.ZERO, Vector2(7, 0)))
+	_label_variation(ui, &"BattleTileCount", 20, INK, 0, DISPLAY_FONT)
 	return ui
-
-
-## `outline`: the ink round the text, in pixels; 0 for none.
-static func _button_variation(ui: Theme, variation: StringName, fill: Color, radius: int, font: Font,
-		font_size: int, outline: float, text: Color = TEXT) -> void:
-	ui.set_type_variation(variation, &"Button")
-	_button_shapes(ui, variation, fill, radius)
-	ui.set_font("font", variation, font)
-	ui.set_font_size("font_size", variation, font_size)
-	ui.set_constant("outline_size", variation, roundi(outline * OUTLINE_PER_PX))
-	for item: String in BUTTON_TEXT_COLORS:
-		ui.set_color(item, variation, text)
-
-
-## Every state but focus: hover a shade lighter, pressed lighter still and sunk onto its shadow,
-## disabled in the card-disabled fill.
-static func _button_shapes(ui: Theme, type: StringName, fill: Color, radius: int) -> void:
-	var pressed := fill.lightened(PRESSED_LIGHTEN)
-	ui.set_stylebox("normal", type, _shape(fill, radius, BUTTON_MARGIN))
-	ui.set_stylebox("hover", type, _shape(fill.lightened(0.08), radius, BUTTON_MARGIN))
-	ui.set_stylebox("pressed", type, _shape(pressed, radius, BUTTON_MARGIN, true))
-	ui.set_stylebox("hover_pressed", type, _shape(pressed, radius, BUTTON_MARGIN, true))
-	ui.set_stylebox("disabled", type, _shape(CARD_DISABLED, radius, BUTTON_MARGIN))
 
 
 ## A button variation `variation` (or the Button type itself) shaped by `box` in every state
@@ -3787,6 +3738,32 @@ static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color
 ## `alternate` 1, the other.
 static func card_variation(category: String, locked: bool, alternate: int) -> StringName:
 	return StringName("InkCardLocked%d" % alternate if locked else "InkCard_%s_%d" % [category, alternate])
+
+
+## A deploy card's variation (BattleHud's tray): `face` with a header block of `tint` and its band,
+## turned one way or, `alternate`, the other and a little lower, as a build card; `selected`, raised
+## BattleHud.CARD_LIFT with a BattleHud.SELECTED_BORDER cyan border. Pressed, it sinks onto its shadow.
+static func _deploy_card(ui: Theme, variation: StringName, face: Color, tint: Color, alternate: int,
+		selected: bool) -> void:
+	var box := _ink(face, Color.TRANSPARENT, 0.0, BORDER, SHADOW_CARD, Vector2.ZERO)
+	box.turn = CARD_TURNS[alternate]
+	box.offset = Vector2(0, CARD_DROP * alternate - (BattleHud.CARD_LIFT if selected else 0.0))
+	box.header = BattleHud.CARD_HEADER
+	box.header_fill = tint
+	box.header_band = tint.lerp(Color.WHITE, HEADER_BAND_WHITE) if face == PAPER else Color.TRANSPARENT
+	if selected:
+		box.border = BattleHud.SELECTED_BORDER
+		box.border_color = ACCENT
+	ui.set_type_variation(variation, &"Button")
+	_ink_states(ui, variation, box)
+
+
+## The variation of a deploy card whose header is `tint` in `state` (BattleHud.READY, SELECTED or
+## SPENT, which is grey whatever its tint), turned one way or, `alternate` 1, the other.
+static func deploy_variation(tint: Color, state: int, alternate: int) -> StringName:
+	if state == BattleHud.SPENT:
+		return StringName("DeploySpent%d" % alternate)
+	return StringName("Deploy_%s_%d_%d" % [tint.to_html(false), state, alternate])
 
 
 ## An InkBox: `fill` with its `band` (transparent for none), slanted `slant` degrees, a `width` px ink
@@ -3854,32 +3831,6 @@ static func _spaced(font: Font, px: int) -> FontVariation:
 	spread.base_font = font
 	spread.spacing_glyph = px
 	return spread
-
-
-## The comic shape: a flat fill, a 3 px ink border, round corners and a flat ink shadow
-## offset 4 px down and right, with `margin` round its content. Sunk (pressed), the shape and
-## its content move PRESSED_SINK px down and right, onto the shadow, which stays where it was.
-static func _shape(fill: Color, radius: int, margin: float = 12.0, sunk: bool = false) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = INK
-	box.set_border_width_all(BORDER)
-	box.set_corner_radius_all(radius)
-	box.shadow_color = SHADOW
-	box.shadow_size = 1
-	box.shadow_offset = Vector2(4, 4)
-	box.set_content_margin_all(margin)
-	if sunk:
-		box.shadow_size = 0
-		box.expand_margin_left = -PRESSED_SINK
-		box.expand_margin_top = -PRESSED_SINK
-		box.expand_margin_right = PRESSED_SINK
-		box.expand_margin_bottom = PRESSED_SINK
-		box.content_margin_left = margin + PRESSED_SINK
-		box.content_margin_top = margin + PRESSED_SINK
-		box.content_margin_right = margin - PRESSED_SINK
-		box.content_margin_bottom = margin - PRESSED_SINK
-	return box
 
 
 ## The outline of `rect` with its corners rounded by `radius` (across, down), clockwise from its

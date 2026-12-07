@@ -83,16 +83,16 @@ space every other text, the building view's timer label included, wider.
 | Panel `PANEL` | `2B2080`, opaque | the build panel, the army panel, the info panel, the place bar, the settings; busy drone slots |
 | Paper `PAPER` | `FFFDF3` | the build cards, unselected tabs, secondary buttons (Cancel, the info panel's Close), the gear, a meter's icon disc, the close buttons' cross |
 | Trough `TROUGH` | `1A124F` | the meters' troughs, a busy upgrade button |
-| Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, a full meter's digits and line, the cleared stamp, won stars |
+| Yellow `GOLD` and its band `GOLD_BAND` | `FFE135`, `FFF48F` | commit and spend: Build, Place, the upgrade button, Attack, the battle's Return; the toast, the bursts, the lock strips, the deploy cards' and the result tiles' count chips, a full meter's digits and line, the cleared stamp, won stars, a victory's banner, the result's destruction |
 | Select cyan `ACCENT` and its band `ACCENT_BAND` | `3EDCFF`, `A8F3FF` | the selected and the safe only: the selected tab, Done, Train, Make and Research, Scan, Keep fighting, free drones, the unit glyphs' visors |
 | Raid orange `RAID` and its band `RAID_BAND` | `FF4A2E`, `FF9166` | the Expedition button |
-| Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark |
+| Alert red `ALERT` | `FF3B5C` | the close buttons, a shortfall's strip and every other reason a build card gives, a refusal's toast mark; in battle End and End battle, a defeat's banner and the slab behind a victory's |
 | Shortfall `SHORT` | `E3183D` | a cost number the base cannot pay |
 | Text `TEXT`, dim `TEXT_DIM` | `FFFDF3`, `D5CDFA` | text on the dark panel |
 | Ink dim `INK_DIM` | `57506B` | dim text on paper (a build card's time) |
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
-| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the army panel's cards and queue entries, the sector map's fields and the battle's cards take; the debug row's chips |
+| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the army panel's cards and queue entries and the sector map's fields take; the debug row's chips |
 | Warning `WARNING` | `FFB37A` | the info panel's note, a research card's lab level the lab lacks |
 | Resource colours | `rules.json`, `Catalog.resource_color` | the meters' fills and icons, the cost rows' icons |
 | Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
@@ -101,10 +101,9 @@ space every other text, the building view's timer label included, wider.
 **Colour roles.** Gold commits a spend (Build, Place, Upgrade, Attack), raid orange starts a raid
 (Expedition), cyan is the selected or the safe choice only (the selected tab, Done, Keep fighting);
 each carries ink text but Expedition, whose paper label is outlined in ink. Alert red closes (every
-close button) and refuses (a shortfall's strip, a refusal's mark). The battle's End, a defeat's
-banner and a refused deploy's toast edge take the defence red (`MaterialKit.DEFENCE`), End with ink
-text, so it reads as stop. Place takes `CommitButton` and swaps to the cyan `ConfirmButton` while
-walls are painted, when it reads Done.
+close button) and refuses (a shortfall's strip, a refusal's mark); in battle it ends (End, End
+battle, a defeat's banner), its paper text outlined in ink, so it reads as stop. Place takes
+`CommitButton` and swaps to the cyan `ConfirmButton` while walls are painted, when it reads Done.
 
 **Shapes.** Every button, panel, trough and chip is an `InkBox` (`ink_box.gd`), a `StyleBox` that
 draws in its `_draw` what a `StyleBoxFlat` cannot: square corners and an ink border (`BORDER`, 4 px;
@@ -129,7 +128,8 @@ card's content, which is not the button's text, sinks with it (`_card_body`, `_s
 shadow); the selected tab is raised 5 px with its shadow (`offset`, `TAB_LIFT`). Hover is a shade
 lighter; disabled takes `DISABLED_FILL` without its band, its text at 55 %, but a build card is never
 dimmed. `InkBox.slab` draws the same slanted box into any `Pen` (the build cards' strips, the drone
-meter's slots). The battle HUD's own variations keep their rounded `StyleBoxFlat`s (`_shape`).
+meter's slots). Its border is ink but where `border_color` says otherwise: a selected deploy card's
+is cyan (**Battle HUD**).
 
 **The outline rule.** Paper or yellow text takes an ink outline only over a bright fill or over the
 world: the meters' digits and Expedition's label (5 px), the housing meter's and a busy upgrade's
@@ -145,8 +145,8 @@ Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders
 tall, the info panel's Train, Make or Research 128×56 at least and its Close 112×56 (`ACTION_SIZE`,
 `INFO_CLOSE_SIZE`) and its upgrade button 64 tall; the army cards 200×184 and the queue's entries
 220×56; the sector map's Scan 190×56, its cards 360×200 at least, Back 140×72 and Attack 240×72. In
-battle (**Battle HUD**): speed 96×64 and End 140×64, Keep fighting 200×72 and End battle 180×72,
-Return 240×72, the deploy and ability cards 124×136. A button grows past its size when its words
+battle (**Battle HUD**): speed 96×64 and End 140×64, Keep fighting 220×72 and End battle 200×72,
+Return 300×72, the deploy cards 112×132. A button grows past its size when its words
 need more.
 
 The `hud_directions` scenario is the HUD's gallery: the top bar, the build panel, the training
@@ -292,7 +292,7 @@ winged)` swaps a glyph in place, redrawing only when either changed, as a queue 
 the queue moves.
 
 **Ability glyphs.** An ability has no model, so the making and research cards, the making queue's
-entries and the battle's abilities bar and result panel show its emblem by its effect
+entries and the battle's deploy tray and result show its emblem by its effect
 (`catalog.ability_effect`), in its effect's colour on a coin of that colour (`Hud.ABILITY_COLORS`,
 set by `Hud.show_ability_glyph`), each drawn with mass rather than lines: **swarm** three fat nanites of
 three sizes overlapping, each with a darker lower band and a white highlight, the largest in front
@@ -508,7 +508,7 @@ model, too, is built for its picture alone, outside `UnitModels`' cache, and fre
 readback: the texture is all the picture keeps (the battle builds and caches its own meshes). The army panel asks for its shown
 cards' pictures (each unit at its researched level's tier, `UnitModels.tier_of`) when it opens
 and on each refresh, and the preview runs while the build panel or the army panel is open
-(`_run_preview`); a card is blank until its picture comes (`rendered`). The battle's deploy bar
+(`_run_preview`); a card is blank until its picture comes (`rendered`). The battle's deploy tray
 shares the preview (`Hud.preview()`).
 
 The pictures are also made ahead, in the base's idle frames: `main.gd` calls `prerender(on)`
@@ -837,34 +837,99 @@ that inset stays until the device's safe area changes.
 battle (`battle-view.md`) while the base's HUD is hidden. It takes the base HUD's theme
 (`Hud.ui_theme()`) and its pictures (`Hud.preview()`), reads the `BattleView` and its sim, and
 reports presses to the view (`select_unit`, `select_ability`, `speed`, `surrender`, `leave`); it
-never changes the sim itself. Its root takes no touch and sits in the safe area (`Hud.safe_area`, fitted on a resize
-and when the timer's second changes); its panels and buttons take theirs.
+never changes the sim itself. Its root takes no touch and sits in the safe area (`Hud.safe_area`,
+fitted on a resize and when the timer's second changes); the tray and the two dims reach the
+screen's edges and pad their content into it. Its panels and buttons take their touches. It is in
+the Ink and Action look (**Theme**), its parts the theme's `InkBox`es.
 
 | Part | Where | What |
 | --- | --- | --- |
-| Status panel | top left | the time left as `m:ss` (`seconds_left`, Bangers 28), the destruction as "41%" (`destruction_pct`, Bangers 28) with "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 36 px: the buildings' dark hull grey (`MaterialKit.HULL_DARK`, `BattleHud.UNEARNED`) with the ink outline until won, gold once won |
-| Loot | top centre, one pill in the status panel's shape | per resource its icon in its colour on a trough coin (40 px, the silhouette 28) and the amount taken so far (`loot()`, `Format.short`) at 20 px in the text colour |
-| Speed and End | top right, 24 apart | speed 96×64 (`1x`/`2x`, toggling `BattleView.speed` through `SPEEDS`), End 140×64 in the defence red with ink text (`EndButton`), which opens the confirmation; both disabled once the battle ends |
-| Deploy bar | along the bottom from the left margin, as wide as its cards (and scrolling when they would reach the Build button's column, which stays clear), the rest of the bottom edge left to the field | a panel (`BattleBar`, the bottom panel's shape) with a strip of cards (124×136), one per unit type brought in sorted order: the unit's picture (64×64, its attacker's level's tier), its name (17) and "xN" left (22, `left_to_deploy`). A press selects the type (`BattleCardSelected`: the cyan fill, a 4 px ink ring 5 px inside its edge framing the picture, its text in ink) or, on the selected card, lets it go; the first card starts selected. A type run out is let go and its card shown at 55 %. Cards PASS, so a drag on one scrolls the strip |
-| Abilities bar | along the bottom, right of the deploy bar after a 16-unit gap, as wide as its cards; the deploy bar scrolls in what is left, the Build column still clear; hidden when no ability is brought | the same panel with a card per ability brought (above 0) in the catalog's order: its emblem on its coin (**Ability glyphs**, 64 px), its name and "xN" left (`left_to_use`) as the deploy cards'. A press selects the ability and lets the unit type go, so the red zone hides (a unit card's press does the reverse); on the selected card it lets it go. A tap on the field then casts it at the cell, anywhere on the field (`BattleView.cast`); a drag pans. An ability run out is let go and its card shown at 55 % |
-| Confirmation | centred, over the ink at 55 % across the whole screen that takes every touch while it is open, so no tap or drag beside the panel reaches the field | "End the battle?" (Bangers 30), Keep fighting (cyan, the safe choice, 200×72) and End battle (the card's fill, 180×72), which surrenders (`BattleView.surrender`) |
-| Result panel | top centre, 12 under the loot pill, on `ended`, 720 wide, its height capped so Return ends `MARGIN` above the safe area's bottom, the battle panel's shape with a light inner line (`BattleHud._draw_edge`) | the title on a rounded banner across the top, gold with "Victory!" when a star was won, else red with "Defeat", in Bangers 48 in ink; the stars at 80 px (won gold, the rest the dark hull grey) over the destruction as "41%" (Bangers 40) with "destruction" dim, beside the loot as three rows of a coin and "+amount" at 24 px; "Units deployed" (or "No units deployed") over a strip of each type's picture (64 px, the deploy cards') with its count "xN" on a chip at its lower right corner (17 px, the disabled card's fill, an ink ring) and its name under it at 17 (the result's `deployed`); "Abilities used", when any was, the same with each ability's emblem at 48 px (the result's `abilities_used`); a strip too wide for the panel wraps. All between the banner and Return sits in a vertical scroll that scrolls only when it would not fit (`_fit_result`, again on a resize and once a wrapped strip knows its height), so the banner and Return stay in place. Return, gold, 240×72, leaves the battle (`BattleView.leave`). The deploy and abilities bars hide and Speed and End are disabled |
-| Toast | top centre, 96 down | a refused cast (`cast_failed`): "Can't cast there" (`blocked`, off the field), "None of those left" (`none_left`); a refused deploy (`deploy_failed`): "Can't deploy there" (`blocked`), "None of those left" (`none_left`: a tap never meets it, since a card run out is let go at once, but a smear can when a frame steps several ticks and the type runs out between two), faded after a second. Text at 19 on the panel's fill, with a 4 px band down its left edge in its kind's colour (`ToastKind`, the show function's argument, `INFO` by default): the defence red for a refusal, as every toast here is, cyan for anything else |
+| Status | top left | a slanted caption box (`BattlePanel`: the panel's fill, a 4 px ink border, a 6 px hard shadow, slanted -8 degrees): the time left as `m:ss` (`seconds_left`) and the destruction as "41%" (`destruction_pct`), both Bangers 30 in paper (`BattleFigure`), "destruction" dim beside it at 17, and the three stars, `HudIcon`'s `star` at 34 px with its ink outline: yellow once won, the trough's colour until |
+| Loot | top centre, 14 apart | a paper chip per resource (`BattleLootChip`: paper, a 4 px ink border, a 5 px shadow, slanted -8 degrees): the resource's icon in full colour at 28 px and the amount taken so far (`loot()`, `Format.short`) in ink at 22 |
+| Speed and End | top right, 24 apart | speed 96×64, a paper secondary button (`BattleBarButton`), `1x`/`2x` toggling `BattleView.speed` through `SPEEDS`; End 140×64 in alert red with paper text outlined in ink (`EndButton`), which opens the confirmation; both Bangers 32 with a 5 px border and an 8 px shadow, slanted; both disabled once the battle ends |
+| Deploy tray | docked along the bottom across the screen's whole width, its content padded into the safe area | the docked panel (`BattleBar`: the panel's fill, a 6 px ink line along its top, the halftone, as the build panel) holding one strip that scrolls sideways with no scroll bar: a card per unit type brought, in sorted order, then a 4 px ink divider and a card per ability brought (above 0), in the catalog's order. Where more cards lie beyond an edge the strip fades into the panel there (`Hud.StripFade`, the build panel's), so no card is cut hard. Cards PASS, so a drag on one scrolls the strip; the panel stops every touch on it |
+| Confirmation | centred, over the ink at 55 % across the whole screen that takes every touch while it is open, so no tap or drag beside the panel reaches the field | the floating panel (`PanelContainer`'s): "End the battle?" (Bangers 30), Keep fighting (cyan, the safe choice, `ConfirmButton`, 220×72) and End battle (`EndButton`, 200×72), which surrenders (`BattleView.surrender`) |
+| Result | on `ended`, over the ink at 55 % across the whole screen that takes every touch; the panel centred in the safe area | below |
+| Toast | top centre, 96 down | the base's toast (**Messages**: `ToastPanel`, its mark and `ToastText`), with the refusal's mark: a refused cast (`cast_failed`): "Can't cast there" (`blocked`, off the field), "None of those left" (`none_left`); a refused deploy (`deploy_failed`): "Can't deploy there" (`blocked`), "None of those left" (`none_left`: a tap never meets it, since a card run out is let go at once, but a smear can when a frame steps several ticks and the type runs out between two); faded after a second. `ToastKind` (the show function's argument, `INFO` by default) picks the mark: the alert for a refusal, as every toast here is, the information mark for anything else |
 
-Every part takes a variation of its own (`BattlePanel`, `BattleBar`, `BattleCard`, `BattleBarButton`,
-`EndButton`, `BattleConfirmButton`, `BattleCommitButton`, the `Battle*` labels, the banners, the
-chip, the result's scroll bar and the toast's, its text `BattleToastText` included), made in the Battle HUD block at the end of `_make_theme`. Every control tapped mid-battle is at
-least 64 tall; no text is under 17 px.
+**Deploy cards.** 112×132 (`CARD_SIZE`), the build cards' language small: paper with a 4 px ink
+border and a 7 px shadow, turned -1.1 degrees, or every second card in the strip +0.9 and 3 px
+lower; a header block 80 tall (`CARD_HEADER`) in the card's colour with its lighter band and the
+halftone, a 4 px ink line under it: the army's orange (`MaterialKit.ARMY`) for a unit, the ability's
+effect's colour (`Hud.ABILITY_COLORS`) for an ability. Their variations are
+`Hud.deploy_variation(tint, state, alternate)`, built for each of those colours in the theme. On the
+block the unit's picture (70×70, at its attacker's level's tier) or the ability's emblem on its coin
+(58 px, **Ability glyphs**); across the block's foot the name on a slanted ink strip, turned -2
+degrees, in Bangers 19 in paper with its letters spread 1 px (`DeployName`), or, when that is wider
+than 94 px (`NAME_ROOM`), tight (`DeployNameTight`), or at 17 (`DeployNameSmall`); a name wider than its room even then
+(none shipped is) is cut at 94 px with an ellipsis, so it never runs past its strip; at the
+lower right the count left (`left_to_deploy`, `left_to_use`) as "×40" in Bangers 20 in ink on a
+yellow chip (a 3 px ink border and shadow, slanted -8 degrees). What a card draws over its picture
+(the strip and the chip) is one triangle array (`BattleHud.DeployArt`), redrawn only when its state
+or its labels change. The states:
+
+- **Selected**: the card and its content rise 8 px (`CARD_LIFT`), its border turns cyan and 5 px
+  (`SELECTED_BORDER`, `InkBox.border_color`), its name strip cyan with ink text; the picture and the
+  block are as they were. A press on a card selects it or, on the selected card, lets it go; the
+  first unit card starts selected. An ability's card selects the ability and lets the unit type go,
+  so the red zone hides (a unit card's press does the reverse); a tap on the field then casts it at
+  the cell, anywhere on the field (`BattleView.cast`); a drag pans.
+- **Spent** (none left): the locked build card's look, the card `LOCKED_CARD`, the block
+  `LOCKED_BLOCK` with no band, the name strip `DARK_STRIP`, the picture or emblem greyed
+  (`locked.gdshader`), its chip reading "×0". A type run out is let go.
+- **Pressed**: lighter and sunk onto its shadow with its content, as every card.
+
+**Result.** The floating panel (**Shapes**: the panel's fill, a 5 px border, a 10 px shadow, the
+halftone in its top-right corner), 780 wide (`RESULT_WIDTH`), or the safe area's width less `MARGIN`
+either side when that is less; its column, top to bottom, 10 apart:
+
+- the banner, 560×84: "VICTORY" in Bangers 60 in ink on yellow with its band when a star was won,
+  else "DEFEAT" in paper outlined in ink on alert red, slanted -8 and turned -2 degrees, over a slab
+  9 px down and right in alert red (a victory) or ink (a defeat) in a 5 px ink rim; one triangle
+  array (`BattleHud.Banner`, the theme's `BattleBannerVictory` and `BattleBannerDefeat`);
+- the three stars at 80 px, the middle one 10 px higher and 1.14 times the size, each with a 5 px
+  hard ink shadow: yellow when won, a dim violet (`UNWON`, `3B3480`) with the ink outline when not;
+  one triangle array (`BattleHud.ResultStars`);
+- the destruction, "41%" in Bangers 44 in yellow, "destruction" dim at 22 beside it;
+- "LOOT" on a victory, "LOOT KEPT" on a defeat (Bangers 21 in paper), over a paper chip per
+  resource as the loot's at the top: its icon at 34 px and "+175,131" in ink at 24; when every
+  amount is 0, only "No loot", dim, with no heading, on a victory as on a defeat;
+- "ARMY DEPLOYED" (or "NO UNITS DEPLOYED") over a tile per unit type deployed (the result's
+  `deployed`) and then, after a 12 px gap, per ability used (`abilities_used`): paper, 72×72, a
+  4 px ink border and a 5 px shadow, turned -2 and +1.5 degrees in turn (their boxes one triangle
+  array, `BattleHud.TileArt`), the unit's picture at 60 px or the ability's emblem at 50, and the
+  count "×40" in Bangers 20 in ink on a yellow chip reaching 8 px past the tile's lower right corner;
+  the tiles 14 apart, in rows that wrap: eleven unit types and three abilities take two rows and fit
+  at 1280×720 with nothing scrolled;
+- Return, "RETURN TO BASE" (`CommitButton`, yellow, 300×72), centred at the foot, under the content,
+  which leaves the battle (`BattleView.leave`).
+
+The tray hides and Speed and End are disabled. The result's sting plays with the banner and each
+star won chimes (`audio.md`, **Battle**).
+
+Every part takes a variation of its own, made in the Battle HUD block at the end of `_make_theme`
+(`BattlePanel`, `BattleLootChip`, `BattleBarButton`, `EndButton`, `BattleBar`, the deploy cards',
+the banners', `BattleTileChip` and the `Battle*` and `Deploy*` labels), or the base HUD's
+(`ConfirmButton`, `CommitButton`, the floating panel, `ToastPanel`). Every control tapped mid-battle
+is at least 64 tall; no text is under 17 px.
 
 The top bar's text is set on the view's `stepped`, only where what it shows changed: the time,
 the destruction, the stars and each card's count are kept as ints and formatted only when one
 moves, and the loot is read (`BattleSim.loot()` builds a dictionary) only after a building has
-fallen (`BattleView.falls()`), so a refresh with nothing changed allocates nothing. Queries for
-the harness: `card(unit)`, `card_count(unit)`, `card_picture(unit)`, `timer_text()`,
-`ability_card(ability)`, `ability_count(ability)`, `destruction_text()` (the number, "41%"), `stars_lit()` (the stars won), `speed_button()`, `end_button()`,
-`is_confirm_open()`, `confirm_end_button()`, `keep_button()`, `is_result_open()`,
-`result_lines()` (the title, then every text under the banner in order: a chip's "xN" comes just
-before the name under its picture), `return_button()`, `deploy_bar()`, `ability_bar()`, `toast_text()`.
+fallen (`BattleView.falls()`), so a refresh with nothing changed allocates nothing. The HUD's own
+draw calls (the frame's with it shown less the frame's with it hidden, the battle paused): 75 on
+the tray with every type, 76 on the result with every type (74 and 80 before the Ink and Action
+pass). Queries for the harness: `card(unit)`, `card_count(unit)` ("×40"), `card_picture(unit)`,
+`ability_card(ability)`, `ability_count(ability)`, `is_card_selected(id)` and `is_card_spent(id)`
+(a unit type's or an ability's), `timer_text()`, `destruction_text()` (the number, "41%"),
+`stars_lit()` (the stars won), `speed_button()`, `end_button()`, `is_confirm_open()`,
+`confirm_end_button()`, `keep_button()`, `is_result_open()`, `result_lines()` (the title, then every
+text under the banner in order: the destruction, the headings, the loot's amounts, each tile's
+count), `result_tiles()` (each unit type deployed and ability used with its count's text),
+`result_panel()`, `result_dim()`, `result_content()` (what lies between the banner and Return),
+`return_button()`, `deploy_bar()` (the tray), `ability_bar()` (its abilities' part: the divider and
+their cards), `tray_strip()` (the tray's `ScrollContainer`), `tray_fade(left)` (whether its fade
+shows at that edge), `toast_text()`.
 
 ## Signals
 
