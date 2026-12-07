@@ -208,29 +208,27 @@ const BADGE_SIZE := Vector2(36, 36)
 const BADGE_RING := 2
 ## Debug builds: the dev buttons, demoted to small grey chips under a "DEV" label.
 const DEBUG_SIZE := Vector2(132, 40)
-## A meter: a pill-shaped trough (its radius half its height) with the resource's coin over its
-## left end, the coin's centre on the trough's left edge, so it overlaps the trough by half.
-const METER_SIZE := Vector2(240, 44)
-const METER_COIN := 48.0
-const METER_TROUGH_LEFT := METER_COIN / 2.0
-## The amount ends this far in from the trough's right end.
-const METER_TEXT_RIGHT := 12.0
-## What the fill grows across: the trough inside its border.
-const METER_TRACK := Vector2(METER_SIZE.x - METER_TROUGH_LEFT - 2 * BORDER, METER_SIZE.y - 2 * BORDER)
-## The fill is the resource's colour at this share of its value, so it stays a colour under the
-## stripes and the digits read on it.
+## A meter: the resource's icon in full colour on a paper disc METER_DISC across at its left, over
+## the left end of a slanted trough from METER_TROUGH_LEFT to the meter's right end, METER_TROUGH_INSET
+## in from its top and bottom; the meters METER_GAP apart.
+const METER_SIZE := Vector2(236, 48)
+const METER_DISC := 48.0
+const METER_TROUGH_LEFT := 22.0
+const METER_TROUGH_INSET := 5.0
+const METER_GAP := 18
+## The amount ends this far in from the meter's right end.
+const METER_TEXT_RIGHT := 18.0
+## What the fill grows across: the trough inside its border, measured at its mid-height.
+const METER_TRACK := Vector2(METER_SIZE.x - METER_TROUGH_LEFT - 2 * BORDER,
+	METER_SIZE.y - 2 * METER_TROUGH_INSET - 2 * BORDER)
+## The slider's fill (and any fill taking meter_fill) is the colour at this share of its value.
 const METER_VALUE := 0.85
-## The meters sit on one strip, the panel's fill at this alpha, so the top bar reads as one
-## instrument.
-const STRIP_ALPHA := 0.6
-const STRIP_RADIUS := 24
-const STRIP_PADDING := 8
-## The fill's texture: a tile this many pixels square crossed by a 45-degree band this wide.
-## The band is white and the rest STRIPE_BASE grey, so the band is 12 % lighter; the stripes'
-## shader tints it by the fill's colour over STRIPE_BASE, so the rest reads as the colour itself.
-const STRIPE_TILE := 16
-const STRIPE_BAND := 6
-const STRIPE_BASE := 1.0 / 1.12
+## The fill's stripes: the colour, and its lighter tint, the colour this far towards white.
+const METER_LIGHT := 0.6
+## The fill's texture: a tile this many pixels square crossed by a 45-degree band this wide, the
+## band 1 and the rest 0: the shader mixes the fill's colour and its tint by it.
+const STRIPE_TILE := 18
+const STRIPE_BAND := 9
 ## The stripes' shader: their drift, the glint and the flash on a change (meter.gdshader).
 const METER_SHADER: Shader = preload("res://src/game/meter.gdshader")
 ## Each meter glints this share of the glint's period after the one before it.
@@ -331,7 +329,7 @@ var _fitted_area: Rect2 = Rect2()
 var _top: VBoxContainer
 ## Each resource's meter, the fill that grows across it, and its amount.
 var _meters: Dictionary[String, Control] = {}
-var _meter_fills: Dictionary[String, Control] = {}
+var _meter_fills: Dictionary[String, Fill] = {}
 var _meter_labels: Dictionary[String, Label] = {}
 ## Each meter's stripes' material, and the amount it last showed, which a change flashes.
 var _meter_shaders: Dictionary[String, ShaderMaterial] = {}
@@ -595,13 +593,18 @@ class ArmyCard:
 
 
 ## A progress fill: the meters' stripes (meter.gdshader) grown across a `track` by a fraction, cut to
-## the track's pill. Setting it sizes the clip and sets the shader's fill_width, and only when the
-## width changed; nothing is built.
+## the track's slanted sides and ending in an ink line. Setting it sizes `clip` (its width the fill's,
+## for the harness; it clips nothing, the shader cuts) and sets the shader's fill_width, and only
+## when the width changed; nothing is built.
 class Fill:
 	var clip: Control
 	var stripes: Control
 	var shader: ShaderMaterial
 	var track: Vector2
+	## How far the track's sides lean right per px up, and how far the stripes reach past either end
+	## for it.
+	var lean: float = 0.0
+	var pad: float = 0.0
 	var fraction: float = 0.0
 
 	func set_fraction(new_fraction: float) -> void:
@@ -623,9 +626,12 @@ class Fill:
 		if new_track == track:
 			return
 		track = new_track
-		stripes.size = track
+		pad = ceilf(lean * track.y / 2.0)
+		stripes.position = Vector2(-pad, 0)
+		stripes.size = track + Vector2(2.0 * pad, 0)
 		shader.set_shader_parameter(&"track_width", track.x)
 		shader.set_shader_parameter(&"track_height", track.y)
+		shader.set_shader_parameter(&"pad", pad)
 		_apply(true)
 
 
@@ -940,7 +946,7 @@ func resource_panel(res: String) -> Control:
 
 ## A meter's fill; its parent is the track it grows across.
 func resource_fill(res: String) -> Control:
-	return _meter_fills[res]
+	return _meter_fills[res].clip
 
 
 func place_button() -> Button:
@@ -1929,8 +1935,8 @@ static func _seconds(ms: int) -> String:
 
 # --- Construction ----------------------------------------------------------------
 
-## The top-left row: a meter per resource, then the drone meter, on one strip that stops a touch
-## on it as any opaque part does.
+## The top-left row: a meter per resource, then the drone meter, each standing on its own; a touch
+## on one stops there, as on any opaque part.
 func _build_top_bar() -> void:
 	_top = VBoxContainer.new()
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1941,106 +1947,87 @@ func _build_top_bar() -> void:
 	_top.offset_right = -MARGIN
 	_top.offset_top = MARGIN
 	_top.offset_bottom = MARGIN
-	var strip := PanelContainer.new()
-	strip.theme_type_variation = &"MeterStrip"
-	strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_top.add_child(strip)
 	var bar := HBoxContainer.new()
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_theme_constant_override("separation", 14)
-	strip.add_child(bar)
-	var stripe := _make_stripe()
+	bar.add_theme_constant_override("separation", METER_GAP)
+	_top.add_child(bar)
 	for i: int in _catalog.resources.size():
 		var res := _catalog.resources[i]
-		_build_meter(bar, res, res, _resource_color(res), stripe, fmod(i * GLINT_STAGGER, 1.0))
+		_build_meter(bar, res, _resource_color(res), fmod(i * GLINT_STAGGER, 1.0))
 	_drone_ring = DroneRing.new()
 	bar.add_child(_drone_ring)
 
 
-## One meter, under `key` (a resource's id): a pill-shaped trough that the fill, textured with
-## `stripe` and tinted `color` at METER_VALUE, grows across by amount over storage, the amount on
-## it, and the HudIcon `icon_kind` on its coin (in the trough's fill) over its left end. The stripes drift and glint
-## (meter.gdshader), the glint at `phase` of its period. The meter stops a touch on it, as any
-## opaque part does, so it never selects or drags what lies under it; its parts take none.
-func _build_meter(parent: Control, key: String, icon_kind: String, color: Color, stripe: Texture2D,
-		phase: float) -> void:
+## One meter, under `key` (a resource's id): a slanted trough that the fill, the meters' stripes in
+## `color` and its lighter tint (a Fill), grows across by amount over storage, the amount over it,
+## and the resource's icon in `color` on its paper disc over the trough's left end. The stripes
+## drift and glint (meter.gdshader), the glint at `phase` of its period. The meter stops a touch on
+## it, as any opaque part does, so it never selects or drags what lies under it; its parts take none.
+func _build_meter(parent: Control, key: String, color: Color, phase: float) -> void:
 	var meter := Control.new()
 	meter.mouse_filter = Control.MOUSE_FILTER_STOP
 	meter.custom_minimum_size = METER_SIZE
 	meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(meter)
+	var trough := meter_trough(meter)
+	var track := Control.new()
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.position = Vector2(BORDER, BORDER)
+	track.size = METER_TRACK
+	trough.add_child(track)
+	var fill := _build_fill(track, key, METER_TRACK, color, phase, SLANT_METER)
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.theme_type_variation = &"MeterText"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	meter.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_left = METER_DISC
+	label.offset_right = -METER_TEXT_RIGHT
+	meter_icon(meter, key, color)
+	_meters[key] = meter
+	_meter_fills[key] = fill
+	_meter_labels[key] = label
+
+
+## A meter's slanted trough (MeterTrough) in `meter`, from METER_TROUGH_LEFT to its right end,
+## METER_TROUGH_INSET in from its top and bottom: the drone meter's too.
+static func meter_trough(meter: Control) -> Panel:
 	var trough := Panel.new()
 	trough.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	trough.theme_type_variation = &"MeterTrough"
 	meter.add_child(trough)
 	trough.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	trough.offset_left = METER_TROUGH_LEFT
-	var track := Control.new()
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.position = Vector2(BORDER, BORDER)
-	track.size = METER_TRACK
-	trough.add_child(track)
-	var fill := Control.new()
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.clip_contents = true
-	fill.size = Vector2(0, METER_TRACK.y)
-	track.add_child(fill)
-	# The stripes span the whole track; the fill's clip cuts them to the amount, and the shader to
-	# the pill's round ends, with the gloss over its top third.
-	var stripes := TextureRect.new()
-	stripes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stripes.texture = stripe
-	stripes.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	stripes.stretch_mode = TextureRect.STRETCH_TILE
-	stripes.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var shader := ShaderMaterial.new()
-	shader.shader = METER_SHADER
-	_tint_meter(shader, color)
-	shader.set_shader_parameter(&"phase", phase)
-	shader.set_shader_parameter(&"track_height", METER_TRACK.y)
-	shader.set_shader_parameter(&"track_width", METER_TRACK.x)
-	shader.set_shader_parameter(&"full_color", GOLD)
-	stripes.material = shader
-	stripes.size = METER_TRACK
-	fill.add_child(stripes)
-	# The ink border again over the fill.
-	var frame := Panel.new()
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.theme_type_variation = &"MeterFrame"
-	trough.add_child(frame)
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.theme_type_variation = &"MeterText"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	trough.add_child(label)
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.offset_left = METER_COIN - METER_TROUGH_LEFT
-	label.offset_right = -METER_TEXT_RIGHT
-	var coin := HudIcon.new()
-	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin.kind = icon_kind
-	coin.color = color
-	coin.coin = TROUGH
-	coin.position = Vector2(0, (METER_SIZE.y - METER_COIN) / 2.0)
-	coin.size = Vector2.ONE * METER_COIN
-	meter.add_child(coin)
-	_meters[key] = meter
-	_meter_fills[key] = fill
-	_meter_labels[key] = label
-	_meter_shaders[key] = shader
+	trough.offset_top = METER_TROUGH_INSET
+	trough.offset_bottom = -METER_TROUGH_INSET
+	return trough
 
 
-## A meter's fill colour for `color`: at METER_VALUE. The drone meter's free slots take it too.
+## A meter's icon `kind` in `color` on its paper disc, METER_DISC across at the meter's left, over
+## its trough's end: the drone meter's too.
+static func meter_icon(meter: Control, kind: String, color: Color) -> HudIcon:
+	var icon := HudIcon.new()
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.kind = kind
+	icon.color = color
+	icon.disc = PAPER
+	icon.position = Vector2(0, (METER_SIZE.y - METER_DISC) / 2.0)
+	icon.size = Vector2.ONE * METER_DISC
+	meter.add_child(icon)
+	return icon
+
+
+## A meter's fill colour for `color`: at METER_VALUE. The settings' sliders take it.
 static func meter_fill(color: Color) -> Color:
 	return Color.from_hsv(color.h, color.s, color.v * METER_VALUE)
 
 
-## Tints a meter's stripes to its fill colour (meter_fill).
+## Tints a meter's stripes: `color`, and its lighter tint METER_LIGHT towards white.
 static func _tint_meter(shader: ShaderMaterial, color: Color) -> void:
-	var deep := meter_fill(color)
-	shader.set_shader_parameter(&"tint", Color(deep.r / STRIPE_BASE, deep.g / STRIPE_BASE, deep.b / STRIPE_BASE))
+	shader.set_shader_parameter(&"tint", color)
+	shader.set_shader_parameter(&"light", color.lerp(Color.WHITE, METER_LIGHT))
 
 
 ## The full state, when a meter's amount reaches its cap: a gold line inside the pill and the
@@ -2062,10 +2049,7 @@ func _set_full(key: String, full: bool) -> void:
 
 ## Sizes a meter's fill to `fraction` of its track, to the pixel; untouched when that is its width.
 func _set_fill(key: String, fraction: float) -> void:
-	var width := roundf(METER_TRACK.x * fraction)
-	if _meter_fills[key].size.x != width:
-		_meter_fills[key].size = Vector2(width, METER_TRACK.y)
-		_meter_shaders[key].set_shader_parameter(&"fill_width", width)
+	_meter_fills[key].set_fraction(fraction)
 
 
 ## Whether a change of `change` in a resource's amount over `elapsed` seconds flashes its meter:
@@ -2364,7 +2348,7 @@ func _build_settings() -> void:
 	_gear_button.offset_bottom = MARGIN + CLOSE_SIZE.y
 	var gear := HudIcon.new()
 	gear.kind = "gear"
-	gear.color = TEXT
+	gear.color = INK
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.position = (CLOSE_SIZE - GEAR_ICON) / 2.0
 	gear.size = GEAR_ICON
@@ -2630,7 +2614,7 @@ func _build_housing_line(parent: Control) -> void:
 	track.position = Vector2(BORDER, BORDER)
 	track.size = HOUSING_SIZE - Vector2(HOUSING_COIN / 2.0 + 2 * BORDER, 2 * BORDER)
 	trough.add_child(track)
-	_housing_fill = _build_fill(track, HOUSING_KEY, track.size, MaterialKit.ARMY, 0.5)
+	_housing_fill = _build_fill(track, HOUSING_KEY, track.size, MaterialKit.ARMY, 0.5, SLANT_METER)
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.theme_type_variation = &"MeterFrame"
@@ -2685,7 +2669,7 @@ func _build_research_bar(parent: Control) -> void:
 	track.position = Vector2(BORDER, BORDER)
 	track.size = RESEARCH_BAR_SIZE - Vector2(2 * BORDER, 2 * BORDER)
 	trough.add_child(track)
-	_research_fill = _build_fill(track, RESEARCH_KEY, track.size, ACCENT, 0.0)
+	_research_fill = _build_fill(track, RESEARCH_KEY, track.size, ACCENT, 0.0, SLANT_METER)
 	var frame := Panel.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.theme_type_variation = &"MeterFrame"
@@ -2693,17 +2677,17 @@ func _build_research_bar(parent: Control) -> void:
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## A progress fill across `track` (a Control `size` big) in `color`'s meter fill (meter_fill): the
-## meters' stripes, drifting and glinting at `phase` of the glint's period (meter.gdshader), clipped
-## to the fill's width. Its shader is kept with the meters' under `key`. Empty until set.
-func _build_fill(track: Control, key: String, size: Vector2, color: Color, phase: float) -> Fill:
+## A progress fill across `track` (a Control `size` big) in `color` and its lighter tint: the
+## meters' stripes, drifting and glinting at `phase` of the glint's period (meter.gdshader), cut to
+## the track's sides, which lean as a box slanted `slant` degrees does, and to the fill's width. Its
+## shader is kept with the meters' under `key`. Empty until set.
+func _build_fill(track: Control, key: String, size: Vector2, color: Color, phase: float, slant: float) -> Fill:
 	if _fill_stripe == null:
 		_fill_stripe = _make_stripe()
 	var fill := Fill.new()
-	fill.track = size
+	fill.lean = -tan(deg_to_rad(slant))
 	fill.clip = Control.new()
 	fill.clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.clip.clip_contents = true
 	fill.clip.size = Vector2(0, size.y)
 	track.add_child(fill.clip)
 	var stripes := TextureRect.new()
@@ -2712,18 +2696,17 @@ func _build_fill(track: Control, key: String, size: Vector2, color: Color, phase
 	stripes.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stripes.stretch_mode = TextureRect.STRETCH_TILE
 	stripes.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	stripes.size = size
 	fill.shader = ShaderMaterial.new()
 	fill.shader.shader = METER_SHADER
 	_tint_meter(fill.shader, color)
 	fill.shader.set_shader_parameter(&"phase", phase)
-	fill.shader.set_shader_parameter(&"track_height", size.y)
-	fill.shader.set_shader_parameter(&"track_width", size.x)
+	fill.shader.set_shader_parameter(&"slant", fill.lean)
 	fill.shader.set_shader_parameter(&"full_color", GOLD)
 	stripes.material = fill.shader
 	fill.stripes = stripes
 	_meter_shaders[key] = fill.shader
 	fill.clip.add_child(stripes)
+	fill.resize(size)
 	return fill
 
 
@@ -2852,7 +2835,7 @@ func _build_queue_entry(index: int) -> ArmyCard:
 		track.position = Vector2(BORDER, BORDER)
 		track.size = QUEUE_ENTRY_SIZE - Vector2(2 * BORDER, 2 * BORDER)
 		entry.button.add_child(track)
-		_queue_fill = _build_fill(track, QUEUE_KEY, track.size, MaterialKit.ARMY, 0.0)
+		_queue_fill = _build_fill(track, QUEUE_KEY, track.size, MaterialKit.ARMY, 0.0, SLANT)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
@@ -2996,7 +2979,7 @@ func _build_info_panel() -> void:
 	_upgrade_track.offset_top = BORDER
 	_upgrade_track.offset_right = -BORDER
 	_upgrade_track.offset_bottom = -BORDER
-	_upgrade_fill = _build_fill(_upgrade_track, UPGRADE_KEY, Vector2(0, UPGRADE_HEIGHT - 2 * BORDER), GOLD, 0.5)
+	_upgrade_fill = _build_fill(_upgrade_track, UPGRADE_KEY, Vector2(0, UPGRADE_HEIGHT - 2 * BORDER), GOLD, 0.5, SLANT)
 	_upgrade_track.resized.connect(func() -> void: _upgrade_fill.resize(_upgrade_track.size))
 	_upgrade_progress = Label.new()
 	_upgrade_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3109,8 +3092,8 @@ func _resource_color(res: String) -> Color:
 	return Color.from_string(_catalog.resource_color(res), TEXT)
 
 
-## The fill's texture: a 45-degree band, white, across the STRIPE_BASE grey, its edges
-## smoothed by sampling each pixel 4 x 4. It tiles seamlessly both ways.
+## The fill's texture: a 45-degree band STRIPE_BAND wide every STRIPE_TILE px, 1 in the band and 0
+## out of it, its edges smoothed by sampling each pixel 4 x 4. It tiles seamlessly both ways.
 static func _make_stripe() -> ImageTexture:
 	var image := Image.create_empty(STRIPE_TILE, STRIPE_TILE, false, Image.FORMAT_RGBA8)
 	for y: int in STRIPE_TILE:
@@ -3120,7 +3103,7 @@ static func _make_stripe() -> ImageTexture:
 				var along := fposmod(x + y + (sample % 4 + 0.5) / 4.0 + (sample / 4 + 0.5) / 4.0, STRIPE_TILE)
 				if along < STRIPE_BAND:
 					covered += 1
-			var value := lerpf(STRIPE_BASE, 1.0, covered / 16.0)
+			var value := covered / 16.0
 			image.set_pixel(x, y, Color(value, value, value))
 	return ImageTexture.create_from_image(image)
 
@@ -3534,13 +3517,13 @@ static func _label_variation(ui: Theme, variation: StringName, font_size: int, c
 		ui.set_font("font", variation, font)
 
 
-## Lilita One for the meters' amounts, falling back to the engine's own font for the "∞" the
-## dev cheats show, which Lilita One lacks, so it draws the same on every platform rather than
-## from a system font. Only the meters fall back: a fallback's taller line metrics would space
-## every other text wider.
+## Bangers for the meters' amounts, falling back to the engine's own font for the "∞" the dev
+## cheats show, which Bangers lacks, so it draws the same on every platform rather than from a
+## system font. Only the meters fall back: a fallback's taller line metrics would space every other
+## text wider.
 static func _meter_font() -> FontVariation:
 	var font := FontVariation.new()
-	font.base_font = BODY_FONT
+	font.base_font = DISPLAY_FONT
 	var fallbacks: Array[Font] = [ThemeDB.fallback_font]
 	font.fallbacks = fallbacks
 	return font

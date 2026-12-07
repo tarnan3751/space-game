@@ -30,7 +30,7 @@ const COIN_INSET := 0.7
 ## disc, the icon inset on it to DISC_INSET of its rect.
 const DISC_RING := 4.0
 const DISC_SHADOW := Vector2(3, 3)
-const DISC_INSET := 0.625
+const DISC_INSET := 0.72
 ## The starburst ("starburst"): its points, its inner radius as a share of its outer, its turn, its
 ## ink outline and its hard shadow, in pixels.
 const BURST_POINTS := 12
