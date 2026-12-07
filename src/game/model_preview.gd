@@ -20,7 +20,12 @@ extends Node
 ## camera's and the model's transforms reach the renderer at once rather than with the frame's
 ## (force_update_transform), and the model read leaves the viewport at once rather than at the frame's
 ## end. Each picture is its own model's,
-## framed, however the requests interleave and however the frames are drawn. A model is built
+## framed, however the requests interleave and however the frames are drawn. Before it is read, the
+## model's frame takes the sticker's edge, the HUD icons' (HudIcon): a paper keyline, an ink edge and a
+## hard shadow round its silhouette, in two passes, each a 2D viewport drawn once on a frame of its own
+## after the model's draw (picture_reach.gdshader, each texel's distance along its row to the model,
+## then picture_edge.gdshader, the distance down its column and the edge), and that is what is read
+## back; a picture costs nothing per frame after. A model is built
 ## for its picture alone, outside UnitModels' and BuildingModels' caches, and freed after the
 ## readback: the texture is all the picture keeps. A task still running when the HUD stops the
 ## preview finishes and is staged when it runs again; leaving the tree waits for it.
@@ -34,8 +39,15 @@ signal rendered(key: String, texture: Texture2D)
 
 ## The texture's side, in pixels.
 const SIZE := 160
-## Round the model's bounds, as a share of their larger side.
-const MARGIN := 0.08
+## Round the model's bounds, as a share of their larger side: room for the sticker's edge (EDGE_REACH).
+const MARGIN := 0.075
+## The sticker's edge round a picture, in the texture's pixels (picture_edge.gdshader): the paper
+## keyline, the ink past it and the hard shadow's offset; how far they reach, at most.
+const KEYLINE := 4.0
+const EDGE_INK := 2.5
+const EDGE_SHADOW := Vector2(3.0, 3.5)
+const EDGE_SHADER: Shader = preload("res://src/game/picture_edge.gdshader")
+const REACH_SHADER: Shader = preload("res://src/game/picture_reach.gdshader")
 ## The key light's rotation, as main.gd's.
 const SUN_ROTATION := Vector3(-55.0, -30.0, 0.0)
 ## The world's ink line, in pixels at a 720 px viewport height (ink.gdshader's ink_px), which
@@ -60,6 +72,14 @@ var _model: Node3D
 var _model_type: String = ""
 ## Whether a frame has been drawn since the model was staged, so the viewport holds it.
 var _model_drawn: bool = false
+## The edge's two passes: a viewport drawing the distances along the rows, one drawing the edged
+## picture; the key of the picture they are drawing ("" for none), the pass drawing (the first or the
+## second), and whether a frame has been drawn since it was set to draw.
+var _reach: SubViewport
+var _edge: SubViewport
+var _edge_key: String = ""
+var _edge_pass: int = 0
+var _edge_drawn: bool = false
 ## The build running off the main thread, null for none.
 var _job: PictureJob
 
@@ -118,6 +138,8 @@ func _ready() -> void:
 func _on_frame_drawn() -> void:
 	if _model != null:
 		_model_drawn = true
+	if _edge_key != "":
+		_edge_drawn = true
 
 
 ## The key of `unit`'s picture at `tier` (Parts.Tier).
@@ -156,7 +178,7 @@ func request(keys: PackedStringArray) -> void:
 
 ## Whether every type has its picture.
 func is_done() -> bool:
-	return _queue.is_empty() and _model == null and _job == null
+	return _queue.is_empty() and _model == null and _job == null and _edge_key == ""
 
 
 ## Renders while `on`, one model at a time.
@@ -177,15 +199,28 @@ func prioritize(types: PackedStringArray) -> void:
 	_queue = front + rest
 
 
-## The staged model read back once a frame has been drawn since it was staged; a finished build
-## staged, to be drawn; and the next build started. With nothing left, the viewport is freed and
-## processing stops.
+## The edge's passes, each once a frame has been drawn since it was set to draw: the first's handed to
+## the second, the second's read back; the staged model, once drawn, handed to the first pass; a finished build staged, to be drawn; and the next build
+## started. With nothing left, the viewports are freed and processing stops.
 func _process(_delta: float) -> void:
+	if _edge_key != "":
+		# Not drawn yet: the edge viewport still holds the picture before it.
+		if not _edge_drawn:
+			return
+		if _edge_pass == 1:
+			_edge_pass = 2
+			_edge_drawn = false
+			_edge.render_target_update_mode = SubViewport.UPDATE_ONCE
+			return
+		_read_back()
 	if _model != null:
 		# Not drawn yet: the viewport still holds the model before it, or nothing.
 		if not _model_drawn:
 			return
-		_read_back()
+		_bake()
+		# The model's frame stays in the viewport until the edge pass has drawn it: nothing is staged.
+		if _edge_key != "":
+			return
 	if _job != null and WorkerThreadPool.is_task_completed(_job.task):
 		var job := _job
 		_job = null
@@ -199,7 +234,11 @@ func _process(_delta: float) -> void:
 	if is_done():
 		if _viewport != null:
 			_viewport.queue_free()
+			_reach.queue_free()
+			_edge.queue_free()
 		_viewport = null
+		_reach = null
+		_edge = null
 		_camera = null
 		_ink = null
 		set_process(false)
@@ -263,6 +302,37 @@ func _build_viewport() -> void:
 	# viewport is SIZE high, so the same share would be under a pixel.
 	_ink = MaterialKit.ink().duplicate() as ShaderMaterial
 	_ink.set_shader_parameter("ink_px", INK_PX * 720.0 / SIZE)
+	var reach := ShaderMaterial.new()
+	reach.shader = REACH_SHADER
+	reach.set_shader_parameter("picture", _viewport.get_texture())
+	_reach = _pass(reach)
+	var edge := ShaderMaterial.new()
+	edge.shader = EDGE_SHADER
+	edge.set_shader_parameter("keyline", KEYLINE)
+	edge.set_shader_parameter("ink", EDGE_INK)
+	edge.set_shader_parameter("shadow", EDGE_SHADOW)
+	edge.set_shader_parameter("ink_color", Hud.INK)
+	edge.set_shader_parameter("paper_color", Hud.PAPER)
+	edge.set_shader_parameter("picture", _viewport.get_texture())
+	edge.set_shader_parameter("across", _reach.get_texture())
+	_edge = _pass(edge)
+
+
+## A 2D viewport SIZE square, transparent, drawn only when told, showing the model's frame through
+## `material`: one of the edge's passes.
+func _pass(material: ShaderMaterial) -> SubViewport:
+	var view := SubViewport.new()
+	view.size = Vector2i(SIZE, SIZE)
+	view.transparent_bg = true
+	view.disable_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(view)
+	var frame := TextureRect.new()
+	frame.texture = _viewport.get_texture()
+	frame.size = Vector2(SIZE, SIZE)
+	frame.material = material
+	view.add_child(frame)
+	return view
 
 
 ## Puts the model `job` built in front of the camera, its meshes made from its arrays, framed,
@@ -315,9 +385,10 @@ func _stage(job: PictureJob) -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## The staged model's frame, drawn since it was staged, into the cache.
-## A headless run draws nothing, so it has no image to read: the type is done, unpictured.
-func _read_back() -> void:
+## The staged model, drawn since it was staged, taken out, and its frame handed to the edge's first pass, to
+## be drawn this frame. A headless run draws nothing, so it has no frame to edge: the type is done,
+## unpictured.
+func _bake() -> void:
 	# Out of the viewport's world now, not at the frame's end: a draw made within this frame would
 	# draw it beside the next model staged.
 	_viewport.remove_child(_model)
@@ -327,6 +398,16 @@ func _read_back() -> void:
 	_model_type = ""
 	if DisplayServer.get_name() == "headless":
 		return
-	var texture := ImageTexture.create_from_image(_viewport.get_texture().get_image())
+	_edge_key = key
+	_edge_pass = 1
+	_edge_drawn = false
+	_reach.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## The edged picture, drawn since the edge pass was set to draw, into the cache.
+func _read_back() -> void:
+	var key := _edge_key
+	_edge_key = ""
+	var texture := ImageTexture.create_from_image(_edge.get_texture().get_image())
 	_cache[key] = texture
 	rendered.emit(key, texture)
