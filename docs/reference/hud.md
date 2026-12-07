@@ -46,8 +46,9 @@ One `Theme`, built in `_make_theme`, styles every part: its fonts, sizes, colour
 Controls take their style from it by type variation (`theme_type_variation`: `BuildButton`,
 `TabButton`, `MeterText` and so on), not by overrides of their own; only a shortfall's cost number
 takes the shortfall red as an override, and a full meter its digits' yellow. The buttons take no
-focus. The build cards take a variation per category and turn (`card_variation`); the army panel's
-cards and the sector map's take `CardButton`, the dark card.
+focus. The build cards, and the army panel's, take a variation per category and turn
+(`card_variation`); the sector map's field cards a variation per band (`SectorMap.card_variation`,
+**Sector map**).
 
 **Fonts** (`assets/fonts/`, Google Fonts under the SIL Open Font License, each with its
 `OFL.txt`, imported with Godot's default dynamic font settings): **Bangers** for the buttons, the
@@ -66,10 +67,8 @@ meters' digits 26 (`MeterText`), the toast 25 (`ToastText`), the Expedition burs
 a build card's cost 22 (`InkCardCost`), its time and strips 17 (`InkCardTime`, `InkCardStrip`); the
 info panel's stats 19 (`InfoDetail`, `InfoNext`), its upgrade's cost 24, or 20 where it must
 (`UpgradeCost`, `UpgradeCostSmall`), a busy building's meter's words 20 (`ProgressText`); the surfaces
-the later lanes restyle keep their lines at 19 to 20 (`CardCost` 20, `CardCount` and `CardReason` 19,
-`InfoNote`, `HousingText` 19; the sector map's `SectorRow` 20 and
-`SectorRibbon`, Bangers 20 in ink), their small lines 17 (`CardChip`), names 22 (`SectorLoot`), and the
-close buttons' (unused) text 28. The army panel: the queue's heading and count, Bangers 27
+the later lanes restyle keep their lines at 19 (`CardCount` and `CardReason`, `HousingText`), and the
+close buttons' (unused) text 28; the sector map's sizes are under **Sector map**. The army panel: the queue's heading and count, Bangers 27
 (`QueueHeading`, `QueueCount`), the head's name, Bangers 24 (`QueueHeadName`), a waiting entry's
 name, 19 (`QueueName`), the head's state, 17 (`QueueHeadTime`); its cards take the build cards'. The HUD is 720 px tall under the `canvas_items` stretch, so on a 6.1-inch
 phone a pixel is about 0.09 mm: 17 px is a 1.5 mm em, 22 a 2 mm one, and a 56 px button 5 mm.
@@ -98,8 +97,7 @@ space every other text, the building view's timer label included, wider.
 | Ink dim `INK_DIM` | `57506B` | dim text on paper (a build card's time) |
 | Locked `LOCKED_CARD`, `LOCKED_BLOCK`, `DARK_STRIP` | `CFCBD8`, `8B86A0`, `4A4560` | a locked build card's face, its header block and its name strip; `DARK_STRIP` also a maxed card's "Max built" |
 | Disabled `DISABLED_FILL` | `8B86A0` | a button that cannot be pressed now, without its band, its text at 55 % |
-| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | the dark card the sector map's fields take; the debug row's chips |
-| Warning `WARNING` | `FFB37A` | the sector map's hint, a research card's lab level the lab lacks |
+| Card `CARD`, `CARD_DISABLED` | `3B3670`, `2E2B55` | `CARD` no surface's since the sector map's restyle (the icon sheet's card page); `CARD_DISABLED` the debug row's chips |
 | Resource colours | `rules.json`, `Catalog.resource_color` | the meters' fills and icons, the cost rows' icons |
 | Category colours `CATEGORY_STRIPE` | `MaterialKit` roles: resources `ENERGY`, army `ARMY`, defense `DEFENCE`, traps `HAZARD` | a build card's header block (its band the colour 45 % towards white); a category not listed takes `ACCENT` |
 | Army accent | `MaterialKit.ARMY`, `FF7F11` | the army category's colour (`CATEGORY_STRIPE`): the unit cards' header blocks and tiles; the training header's housing meter's fill and figure, the training queue's head fill, a training card's housing figure, the unit glyphs |
@@ -160,8 +158,8 @@ rest, the close buttons and the gear 56×56, Build 150×72 and Expedition 220×7
 Cancel and Place 170×72; the build cards 204×224; the settings panel's sliders, Mute and close 56
 tall, the info panel's Upgrade 72 tall, its Train, Make or Research 150×72 at least (`ACTION_SIZE`)
 and its Move 120×72 (`MOVE_SIZE`); the army panel's cards the build cards' 204×224 and its queue's
-cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the sector map's Scan 190×56, its cards 360×200 at
-least, Back 140×72 and Attack 240×72. In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
+cancels 56×56 (`CANCEL_SIZE`, round a 40 px square); the sector map's Scan 56 tall and at least 200
+wide, its cards 300×196 at least (they fill the panel), Back 170×72 and Attack 300×72. In battle (**Battle HUD**): speed 96×64 and End 140×64, Keep
 fighting 220×72 and End battle 200×72, Return 300×72, the deploy cards 112×132. A button grows past its size when its words
 need more.
 
@@ -184,14 +182,14 @@ area**), every other part. The root comes after the panel, so its parts draw ove
 | Place bar | bottom centre | The floating panel holding `Cancel` (paper) and `Place` (170×72); `Place`, yellow, is disabled unless the ghost is valid. While walls are painted it reads `Done`, cyan, and is always enabled: there is nothing to confirm. |
 | Info panel | bottom centre, 716 wide | The building's picture on its tile, its name, its level's chip and the close button; a row per stat with its mark and bar; Upgrade (or its progress while busy, or "MAX LEVEL"), Train, Make or Research, and Move (**Info panel**). |
 | Army panel | bottom, the screen's full width | Slides up in the build panel's place: a producer's training, the Foundry's making or the lab's research, its cards beside a queue column (**Army panel**). |
-| Toast | top centre, 96 down, clear of the top bar | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
+| Toast | top centre, 96 down (`TOAST_TOP`), clear of the top bar; while the sector map is open, in its header (**Messages**) | A yellow caption box with its kind's mark and a line (**Messages**), that fades out after 1.8 s over 0.6 s, then hides. |
 | Settings gear | top right, `MARGIN` from the safe area's corner, 56×56 | The gear (`HudIcon`'s `gear` mark, 36 px, in ink) on paper (`GearButton`, slanted, a 5 px shadow); toggles the settings panel under it (**Settings**). |
 | Debug row | debug builds only (`OS.is_debug_build()`): under the top bar's row, at the left | A "DEV" label (Lilita One 14, dim, outlined over the world) over three grey chips, 132×40 (`DEBUG_SIZE`; `CARD_DISABLED`, a 2 px ink border, dim Lilita One 16), 10 apart: Practice raid, which emits `practice_pressed`, Template base, which emits `template_pressed`, then Reset base, which emits `reset_pressed`. Demoted so a tester never takes them for the game's; the only text under 17 px. |
 
 The army panel is built after the build panel and before the root, outside it like the build
 panel. `add_screen(control)` adds a full screen (the sector
 map) under the root, so it sits on the safe area and takes the theme, and moves the toast after
-it, so a toast shows over it. The place bar and the info panel are anchored to the bottom edge and grow upward
+it, so a toast shows over it, and connects the map's `toast_zone_changed` to `place_toast`. The place bar and the info panel are anchored to the bottom edge and grow upward
 (`_anchor_bottom`).
 
 The game is landscape only (`window/handheld/orientation`). Under the `aspect` expand stretch the
@@ -795,36 +793,71 @@ ability's share the one slot).
 
 `SectorMap` (`sector_map.gd`), the expeditions' screen (`expeditions.md`, **The expedition flow**):
 a `PanelContainer` built in code, added by `main.gd` through `add_screen`, so it lies on the safe
-area, `MARGIN` in from its edges, styled by the theme's `ScreenPanel` (the panel's fill, opaque, as
-the info panel's shape). Hidden until the Expedition button opens it. It reads `BaseState` and
-`OutpostGenerator` and changes nothing: Scan, Attack and its close button are signals that
-`main.gd` applies through `PlacementController` (`battle-view.md`, **Expeditions**).
+area, `MARGIN` in from its edges, styled by the theme's `ScreenPanel`: the floating panel's fill,
+opaque, its 5 px ink border and its halftone in the top-right corner, no shadow, its content 20 px in
+(24 at the right and 18 at the bottom, room for the shadows). Hidden until the Expedition button opens
+it. It reads `BaseState` and `OutpostGenerator` and changes nothing: Scan, Attack and its close button
+are signals that `main.gd` applies through `PlacementController` (`battle-view.md`, **Expeditions**).
+It keeps the structure it had before the Ink and Action pass (a grid of field cards, then a field's
+detail), every part drawn in the HUD's style.
 
 | Part | Contents |
 | --- | --- |
-| Header | "SECTOR" (`InfoTitle`); **Scan** (`ConfirmButton`, 190×56): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), hidden while a field's detail shows; the close button, the cross (`CloseButton`, `Hud.add_cross`). |
-| Hint | "Scan to refresh: your Command Center has grown" (`InfoNote`) while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`). |
-| Fields | A card per field of `state.sector_fields()` in a grid (`GridContainer`, 16 apart) of three columns where the area the panel is laid out in leaves at least 1,180 px across (`WIDE_PANEL`), else two (a narrow safe area), set on `open` and on a resize; the grid sits in a `ScrollContainer` (vertical, its bar hidden) for the third row two columns need, and its rows are centred where they leave room. Each card (`CardButton`, `MOUSE_FILTER_PASS` so a drag on it scrolls) fills its column's width and is 200 tall (360×200 at least): a stripe along its top in the band's colour (easy `MaterialKit.ENERGY` cyan, even `ARMY` orange, hard `DEFENCE` red, any other the accent); on the left a 160×160 **scan plate** of its outpost (the `Minimap` at a card's size, below); beside it "Rival colony · CC N" (`InfoDetail`), the outpost's Command Center level, over a row per resource with a loot target above 0, its icon on a 24 px coin of its colour and the amount in `CardCost`, in the text colour ("No loot" when none has one). Pressed, a card is 15 % lighter and its content sinks 5 px with it onto its shadow (`Hud._sink`). A cleared field's card is disabled (the disabled fill), its stripe and content at 75 %, and stamped at its bottom right with a gold star (60×60, tilted, a lighter facet, ink outline and shadow, drawn as `HudIcon` draws). |
-| Detail | A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. On the left the **minimap**, 480×480, in its chunky drawing (below). On the right the outpost as the title, "Rival colony · CC N" (`InfoTitle`); the loot, a row per resource with a target, its icon on a 28 px coin and the amount at 22 (`SectorLoot`); what the field holds as a two-column table at 20 (`SectorRow`): "N defences" and "N storages" over "N walls" and "N of them outside the walls", the deposits under the storages they are among, singular at one (traps stay hidden); a legend of the five colours at 19 (`CardCount`), each swatch an 18 px coin of its colour with an ink ring; and at the bottom **Back** (`BarButton`, 140×72), back to the fields, and **ATTACK** (`CommitButton`, gold, 240×72), which emits `attack_pressed(index, field)`. |
+| Header | A row 76 tall (`HEADER_HEIGHT`): "SECTOR" in Bangers 44 (2 px spread) in yellow (`SectorTitle`) on a slanted ink caption box (`SectorTitleBox`: ink, -8 degrees, no border, the box turned -2 degrees, `TITLE_TURN`); then, at the right, **Scan** (`ScanButton`: `ConfirmButton`'s cyan with its band, 56 tall and at least 200 wide, its width fixed at the first open for its widest countdown, each digit tried at every digit, so the header never re-sorts as it counts down, `_fit_scan`; its text 72 px in from its left) with the `scan` mark in ink (34 px, 30 in from its left, sinking with the button): "SCAN" while a scan is allowed (the first always), else disabled and counting down, "SCAN  3h 00m" (`scan_seconds_left`, `Format.duration`), the mark at 55 % with the text; hidden while a field's detail shows; and the close button, the cross (`CloseButton`, `Hud.add_cross`). The room between the title and the first button showing is the toast's while the map is open (**Messages**). |
+| Hint | "Scan to refresh: your Command Center has grown" in Bangers 22 in ink (`SectorHintText`) on a yellow caption strip (`SectorHint`: a 4 px ink border, a 5 px shadow, slanted -8 degrees, the box turned -1 degree), under the title at the left, while the sector's snapshot is of a lower Command Center than the base's (`state.sector.cc < state.cc_level()`), on the fields' page only (Scan hides with the detail). |
+| Fields | A paper card per field of `state.sector_fields()` in a grid (`GridContainer`, 18 apart each way, `GAP`) of three columns where the area the panel is laid out in leaves at least 1,180 px across (`WIDE_PANEL`), else two (a narrow safe area), set on `open` and on a resize. The grid fills a `ScrollContainer` (vertical, its bar hidden) that takes the rest of the panel, with 8 px kept at its right and bottom for the shadows (`SHADOW_ROOM`); the cards fill their columns' width and are as tall as two rows fill it (`_fit_cards`, again whenever it resizes, as when the hint shows), so three columns by two rows fill the panel with no empty band; in two columns the cards are shorter by a gutter and 48 px (`PEEK`), so the third row's header shows under the two above it and says the fields scroll, never shorter than 196 (`CARD_MIN`). The cards are described below. |
+| Detail | A field's card opens it (`show_field(index)`; a cleared field, or one that is not a field, opens nothing and returns false), with the field already laid out (below), or laid out then if it has not come yet. Two columns 28 apart. **Left:** the **minimap** on its trough tile with a 7 px shadow (below), square, as tall as the page leaves above the legend, 300 to 540 px (`_fit_detail`), with the band on a strip over its top-left corner; under it, 12 apart, the **legend**, a row of five small swatch chips (a trough chip, slanted, a 2 px ink border, a 3 px shadow: a 14 px square swatch of the colour in a 2 px ink border and the word in Lilita One 17 in paper, `SectorLegend`): Command Center, Defences, Storages, Walls, Other; it is an `HFlowContainer`, so where the minimap is too narrow for it (a narrow safe area) it wraps to a second row, and the minimap shrinks for it. **Right**, top to bottom: the outpost's name, "RIVAL COLONY", in Bangers 52 in yellow (`SectorName`), with its Command Center on a paper chip, "CC 9" (Bangers 22 in ink, `SectorChip`; a 3 px ink border, a 4 px shadow, slanted -8); "LOOT" (`SectorHeading`, Bangers 22 in paper); the loot, the battle result's paper loot chips (`BattleLootChip`, **Battle HUD**), one per resource with a target above 0, its icon in full colour at 30 px and the amount in ink at 24 (`BattleLoot`), 16 apart, wrapping on a narrow safe area ("No loot" when none has one); what the field holds on four paper tiles in a 2×2 block, 18 apart (a 4 px ink border, a 5 px shadow, upright): each a figure in Bangers 56 in ink (`SectorFigure`) over its word in Lilita One 18 in the dim ink (`SectorTileText`), "24 / DEFENCES", "64 / WALLS", "5 / STORAGES", "2 / OUTSIDE THE WALLS" (the deposits, counted among the storages), singular at one (traps stay hidden); and, anchored to the panel's bottom right, **Back** (`BarButton`, paper, 170×72), back to the fields, and **ATTACK** (`CommitButton`, yellow, 300×72), 22 apart, which emits `attack_pressed(index, field)`. |
+
+**Field cards.** Each card is a button in its band's variation (`SectorMap.card_variation(band)`,
+`SectorCard_<band>`, made in `_make_theme` by the build cards' `_ink_card`, upright and with the
+locked look when disabled), `MOUSE_FILTER_PASS` so a drag on it scrolls: paper with a
+4 px ink border and a 7 px shadow, upright, its header block 52 tall (`CARD_HEADER`) in the band's
+colour (easy `MaterialKit.ENERGY` cyan, even `ARMY` orange, hard `DEFENCE` red, any other the accent)
+with its lighter band and halftone dots and a 4 px ink line under it, as a build card's block. On the
+block, the band on a slanted ink strip, its word in paper (`InkCardName`) and a skull (22 px, in the
+band's colour) per step of difficulty, the band's place in the catalog's order of bands (easy one, even
+two, hard three); and at its right the Command Center on a paper chip, "CC 9" (`SectorChip`; a 3 px
+border and shadow, slanted -8). Under it, laid out to the card's size (`_lay_out_card`): the outpost's
+**scan plate** on a trough tile (the `Minimap` at a card's size, below), square, as tall as the body
+leaves and at most half the width left, 16 px in, turned -1.1 or +0.9 degrees by the card's place
+(`Hud.CARD_TURNS`); beside it the outpost's name, "RIVAL COLONY", on an ink strip (`InkCardName`, as a
+build card's name), and under it a row per resource with a loot target above 0, the resource's icon
+bare in full colour at 24 px and the amount in ink (`InkCardCost`), as a build card's costs ("No loot"
+when none has one); and an ink `chevron` mark, 30 px, at the bottom right, saying the card opens.
+Pressed, a card is 15 % lighter and sinks onto its shadow, its content with it (`Hud._sink`, 7 px).
+A cleared field's card is disabled and takes the locked build card's look: the card `LOCKED_CARD`, its
+block `LOCKED_BLOCK` without its band, and its plate and its drawn parts greyed half way by the locked
+build cards' shader (`locked.gdshader`); on its plate's tile, centred, a yellow stamp turned -8
+degrees: a gold `star` (48 px) and "CLEARED" in Bangers 34 in ink (`SectorStamp`) on a yellow strip
+with a 4 px ink border and a 5 px shadow, scaled down until its turned box lies 6 px inside the tile
+(`STAMP_INSET`), so it covers neither the outpost's name nor its loot.
+
+**Drawn parts.** Everything a card lays under its words (the band's strip and its skulls, the chip,
+the name's strip, the loot's icons and the chevron), the stamp's strip and star, and the detail's
+chips, swatches and tiles are each one triangle array (`SectorMap.Art`: the HUD's `MarkArt`, its icons
+over slanted boxes drawn with `InkBox.slab`), drawn at the place the containers gave each part's room,
+a turn included. The drawing
+is kept while every room stays where it was and shows as it did, so opening the map draws it again as
+it is; a room that moves, resizes, shows or hides builds it again.
 
 **The minimap** (`SectorMap.Minimap`) draws a field from above with `HudIcon.Pen`, one triangle array,
-in one of two looks by its size. Under 6 px a cell (`BOLD_CELL`: a card's plate) it is a **scan
-plate**: the field's ground (`FIELD_DARK`) in a 4 px frame of the band's colour inside a 2 px ink
-edge, with a flat shadow; a stepped vignette, three discs darkening it towards the rim; a faint 6×6
-ink grid (10 %); the walled compound as one polygon, the convex hull of the wall cells, in the walls'
-grey (`HULL_MID`) at 40 % with a 2 px ink line; then every defence a 6 px red disc with no outline
-(on a hard field they cluster into a red ring inside the compound), every storage (a deposit is one)
-a 7 px gold square, and the Command Center a 16 px violet (`ANTIMATTER`) diamond in a 2 px ink ring,
-drawn over both; nothing else. At the detail's size it keeps the **chunky drawing**: the field (48×48
-cells and one cell of margin) as a field-dark rounded square with an ink outline and a shadow,
-every building but the traps a flat fill in its role's colour inset a little from its footprint,
-with an ink outline and a shadow: the Command Center violet, defences red, storages gold, other
-buildings cream (`HULL_LIGHT`), walls a plain grey fill. Over either, once the band is shown
-(`show_band`), the band's word in `SectorRibbon` on a ribbon of its colour across the top-left
-corner, reaching 6 px out past the left edge and folded round it, notched at its right end, with a
-skull (20 px, `HudIcon`'s mark in the text colour) per step of difficulty, the band's place in
-the catalog's order of bands (easy one, even two, hard three); and "CC N" in `CardChip` on a pill
-(`CARD_DISABLED`, a 2 px ink ring) over the top-right corner. Its drawing is
+on a trough tile (`TROUGH`, a 4 px ink border, a hard shadow: 5 px on a card, 7 on the detail),
+the field 10 px in from the tile's edge (`TILE_INSET`), in one of two looks by its size. Under 6 px a
+cell (`BOLD_CELL`: a card's plate) it is a **scan plate**: the field's ground (`FIELD_DARK`) in a 4 px
+frame of the band's colour inside a 2 px ink edge, square cornered; a stepped vignette, three discs
+darkening it towards the rim; a faint 6×6 ink grid (10 %); the walled compound as one polygon, the
+convex hull of the wall cells, in the walls' grey (`HULL_MID`) at 40 % with a 2 px ink line; then every
+defence a 6 px red disc with no outline (on a hard field they cluster into a red ring inside the
+compound), every storage (a deposit is one) a 7 px gold square, and the Command Center a 16 px violet
+(`ANTIMATTER`) diamond in a 2 px ink ring, drawn over both; nothing else. At the detail's size it keeps
+the **chunky drawing**: the field (48×48 cells and one cell of margin) as a field-dark rounded square
+with an ink outline and a shadow, every building but the traps a flat fill in its role's colour inset a
+little from its footprint, with an ink outline and a shadow: the Command Center violet, defences red,
+storages gold, other buildings cream (`HULL_LIGHT`), walls a plain grey fill. `show_band(word, color,
+skulls)` sets the band's colour (the plate's frame) and, given a word, the band's strip over the
+top-left corner (the detail's): a slanted box of the band's colour with a 3 px ink border and a 4 px
+shadow round the word in Bangers 26 in ink (`SectorRibbon`) and a skull (24 px, in paper) per step of
+difficulty; a card's plate takes the colour alone, its band being on the card's header. Its drawing is
 kept (**Known cost**).
 
 **Layouts.** The fields are laid out (`OutpostGenerator.generate_field`, up to 25 ms for a hard
@@ -843,16 +876,15 @@ nothing is laid out or drawn per frame.
 
 **Known cost.** Every drawing the map holds is kept: a plate or the minimap keeps its `HudIcon.Pen`
 and builds it again only when its field, its band or its size changes (showing the field
-already shown changes nothing); the stamps and the swatches when their size does, and the loot icons
-(`LootIcon`, a `HudIcon` that keeps its drawing) when their size, kind, colour, wing or coin does. Showing a control draws it again, so without this every
-open rebuilt them all, the 21 loot icons alone about 8 ms. The cards and the detail are built once in
-`setup`. The fields' summaries are kept for the snapshot they come from (the sector's seed, epoch,
-Command Center and capacity), each card's cleared flag read from the sector; the detail's header
-takes the same kept summary. On the development Mac,
-rendered, the frame the map opens in costs about 6.7 ms against an idle frame's 4.7 (it was 13.4
-against 5.5), `open()` itself 0.3 ms (2.7); the base is still drawn behind the panel. The open map
-draws about 78 more draw calls than the base alone (630 against 552). A field's detail, shown for
-another field than last time, builds its minimap's drawing: a frame of about 8 to 12 ms.
+already shown changes nothing), and each `Art` (**Drawn parts**) while its parts' rooms stay put, so
+opening the map builds none of them again, the cards' 18 loot icons and their skulls among them; the
+detail's three loot chips' icons are plain `HudIcon`s, drawn again when the detail shows. The cards
+and the detail are built once in `setup`. The fields' summaries are kept for the snapshot they come
+from (the sector's seed, epoch, Command Center and capacity), each card's cleared flag read from the
+sector; the detail's header takes the same kept summary. On the development Mac, rendered, the open
+map's grid draws 50 more draw calls than the base alone (594 against 544; 78 before the Ink and Action
+pass), and a field's detail 34 more (578; 31 before). A field's detail, shown for another field than
+last time, builds its minimap's drawing: a frame of about 8 to 12 ms.
 
 `open(state)` shows it on the fields; `refresh(state)` fills the cards and the hint (after
 `BaseState.changed` while it is open, once in the frame, `main._process`: a scan, a raid), and sends a detail whose field is no longer
@@ -866,12 +898,16 @@ the tree while the map is open and puts it back on `closed`, so no touch reaches
 included.
 
 **Queries for the harness** (on `main.sector_map`): `is_open()`, `is_detail_open()`,
-`detail_index()` (-1 for none) and `detail_field()` (the field laid out); `card(index)` and
-`card_cleared(index)`, whether the stamp shows; `card_lines(index)`, the band (its plate's ribbon,
-`Minimap.band_text()`), the outpost and each loot shown; `scan_button()`, `close_button()`, `attack_button()`; `hint_shown()`;
-`minimap()`, whose `drawn()` counts the buildings laid out for drawing (walls and traps apart; a
-plate shows only the Command Center, the defences and the storages of them) and `walls_drawn()` the
-walls; `card_thumbnail(index)`, a card's plate (`Minimap` too); `layouts_done()`, whether all six fields are laid out.
+`detail_index()` (-1 for none) and `detail_field()` (the field laid out); `card_count()`, `card(index)`
+and `card_cleared(index)`, whether the stamp shows; `card_lines(index)`, the band (its header's
+strip), the outpost ("Rival colony · CC N", its name and its chip) and each loot shown;
+`card_stamp(index)`, the stamp, and `card_words(index)`, the words it must not cover (the outpost's
+name, the loot amounts shown); `scan_button()`, `close_button()`, `attack_button()`, `back_button()`;
+`header_controls()` (the title's box, Scan and the close button); `fields_area()`, the scroll the
+cards fill, and `detail_page()`; `hint_shown()` and `hint_strip()`; `minimap()`, whose `drawn()` counts the buildings laid out for drawing (walls and traps
+apart; a plate shows only the Command Center, the defences and the storages of them) and
+`walls_drawn()` the walls; `card_thumbnail(index)`, a card's plate (`Minimap` too); `layouts_done()`,
+whether all six fields are laid out.
 
 ## Settings
 
@@ -1098,7 +1134,8 @@ card and its stock in words (or, locked, its reason);
 for an ability (`research_ability_card(ability)`, `research_ability_card_lines(ability)`) and
 `research_line()` the research running in words ("" while none runs) and `research_fill()` its
 meter's fill, the queue column's head's;
-`toast_text()` the toast's text while it shows and `toast_kind()` the kind of the last one.
+`toast_text()` the toast's text while it shows, `toast_rect()` its box on the screen (no rect while
+hidden) and `toast_kind()` the kind of the last one.
 `expedition_button()` is the Expedition button and `expedition_badge()` its badge's count ("" while
 the badge is hidden). The sector map's own queries are under **Sector map**.
 `MENU_OPEN_SECONDS` and `MENU_CLOSE_SECONDS` say how long to wait for a slide.
@@ -1114,7 +1151,15 @@ given), with its sound (**Sounds**). The toast is a yellow caption box (`ToastPa
 border, a 6 px shadow, slanted -8 degrees) turned -1.5 degrees (`TOAST_TURN`), its words in Bangers 25
 in ink (`ToastText`) after a 30 px mark for its kind (`TOAST_MARKS`, `TOAST_COLORS`): the alert red
 disc with a white "!" for a `REFUSAL`, an ink disc with a paper "i" for `INFO`, the yellow star for a
-`REWARD`. It sits 96 px down, clear of the top bar, and draws over the panels.
+`REWARD`. It sits 96 px down (`TOAST_TOP`), clear of the top bar, and draws over the panels. While the
+sector map is open it shows in the map's header instead, so it never covers the header's controls or
+a card: the map gives it the header's room between the title and its first button
+(`toast_zone_changed`, emitted when the header is laid out and again, with no area, when the map
+closes) and `place_toast(zone)` centres it there, its line wrapping to the room's width when it
+would run past it (`_wrap_toast`). There it never takes more than two lines: where its words would
+wrap to a third, its type steps down from 25 to 21, then 17 px (`TOAST_SIZES`, the floor), its mark
+with it, until they fit in two; only past 17 does it take a third. The header is 76 tall, room for a
+toast of two lines at 25 px. Back on the base the toast is at its own size again.
 `show_error(code)` shows `error_text(code)` as a refusal, the player-facing text for a `BaseState`
 error code from `ERROR_TEXT`, or the code itself when there is none:
 

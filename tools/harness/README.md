@@ -139,10 +139,10 @@ through the game layer as the player would, and read the state through `BaseStat
 | `main.placement` | `begin_place(type)`, `confirm_place()`, `cancel_place()`, `select(id)`, `upgrade_selected()`, `train(id, unit)`, `cancel_training(id, unit)`, `research(unit)`, `make(id, ability)`, `cancel_making(id, ability)`, `research_ability(ability)`, `scan()`, `raid_result(setup, result, expedition)`, `is_placing()`, `is_painting()`, `ghost_is_valid()`, `ghost_cell()`, `selected_id` |
 | `main.world_input` signals | `tapped`, `drag_started`, `dragged`, `drag_ended`, `pinched`, `panned`; emit them to simulate a gesture (`tap_cell` below does) |
 | `main.hud` signals | `build_pressed`, `confirm_pressed`, `cancel_pressed`, `upgrade_pressed`, `close_pressed`, `reset_pressed`, `template_pressed`, `practice_pressed`, `train_pressed`, `cancel_training_pressed`, `research_pressed`, `make_pressed`, `cancel_making_pressed`, `research_ability_pressed`, `expedition_pressed`; emit them to press a button |
-| `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_kind()`, `expedition_button()`, `expedition_badge()` (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset |
+| `main.hud` queries | `build_button()`, `is_menu_open()`, `build_panel()`, `close_button()`, `tab_button(category)`, `entry_button(type)`, `entry_status(type)`, `entry_preview(type)`, `previews_done()`, `entry_strip()`, `resource_panel(res)`, `resource_fill(res)`, `place_button()`, `drones_panel()` (the `DroneRing`: `free_count()`, `total_count()`), `reset_button()`, `template_button()`, `practice_button()`, `action_button()`, `army_panel()`, `is_training_open()`, `is_research_open()`, `army_close_button()`, `army_title()`, `housing_text()`, `housing_bar()`, `housing_fill()`, `train_card(unit)`, `train_card_info(unit)`, `train_card_chip(unit)`, `queue_shown()`, `queue_entry(index)`, `queue_head_status()`, `research_card(unit)`, `research_card_lines(unit)`, `research_line()`, `research_fill()`, `is_making_open()`, `make_card(ability)`, `make_card_info(ability)`, `research_ability_card(ability)`, `research_ability_card_lines(ability)`, `army_card_cost_row(card)`, `queue_card(index)`, `queue_scroll()`, `info_detail()`, `info_panel()`, `info_picture_key()`, `info_picture()`, `move_button()`, `upgrade_content()`, `upgrade_button()`, `upgrade_progress()`, `upgrade_fill()`, `info_maxed()`, `gear_button()`, `settings_open()`, `settings_values()`, `music_slider()`, `sound_slider()`, `mute_button()`, `settings_close_button()`, `is_panel_open()`, `toast_text()`, `toast_rect()`, `toast_kind()`, `expedition_button()`, `expedition_badge()` (`docs/reference/hud.md`); `apply_safe_area(inset)` to try a notch-like inset, `place_toast(zone)` to give the toast a place (the sector map does) |
 | `main.state` | the `BaseState`: `buildings`, `resources`, `capacity()`, `builders_free()`, `seconds_left(id)`, `check_*` |
 | `main.camera`, `main.base_view` | `IsoCamera` and `BaseView`, for cell and screen mapping |
-| `main.sector_map` | the `SectorMap`: `open(state)`, `close()`, `show_field(index)`, `is_open()`, `is_detail_open()`, `detail_index()`, `detail_field()`, `card(index)`, `card_cleared(index)`, `card_lines(index)`, `scan_button()`, `close_button()`, `attack_button()`, `hint_shown()`, `minimap()` (`drawn()`, `walls_drawn()`), `card_thumbnail(index)`, `layouts_done()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_sector_map()` (`docs/reference/hud.md`, **Sector map**) |
+| `main.sector_map` | the `SectorMap`: `open(state)`, `close()`, `show_field(index)`, `is_open()`, `is_detail_open()`, `detail_index()`, `detail_field()`, `card_count()`, `card(index)`, `card_cleared(index)`, `card_lines(index)`, `card_stamp(index)`, `card_words(index)`, `scan_button()`, `close_button()`, `attack_button()`, `back_button()`, `header_controls()`, `fields_area()`, `detail_page()`, `hint_shown()`, `hint_strip()`, `minimap()` (`drawn()`, `walls_drawn()`), `card_thumbnail(index)`, `layouts_done()`, its signals `scan_pressed`, `attack_pressed`, `closed`; `main.open_sector_map()` (`docs/reference/hud.md`, **Sector map**) |
 | `main.audio` | the `Audio` node: `play(key)`, `schedule(key, delay)`, `loop(key)`, `stop(id)`, `music(key)`, `sting(key)`, `set_volume(bus, linear, keep)`, `volume(bus)`, `set_muted(on)`, `is_muted()`, `set_loop_volume(id, db)`, `silence()`, `shut_down()`; its queries `recent_plays()`, `recent_times()`, `play_count(key)`, `playing_count()`, `scheduled_count()`, `keys()`, `stream(key)`, `loop_level(id)`, `current_music()`, `music_playing()`; `main.ambience()`, the base's ambience's loop id (0 off) (`docs/reference/audio.md`) |
 | `main.open_battle(setup, practice, expedition = {})`, `main.practice_setup()`, `main.battle`, `main.battle_hud` | a battle in the base's place and its `BattleView` while it runs: `sim` (read only), `script_commands(list)`, `deploy(unit, cell)`, `select_unit(unit)`, `surrender()`, `leave()`, `speed`, `deploy_unit`, `is_masked(cell)`, `input` (its own `WorldInput`), `field` (its `BaseView`, `deploy_strength()`), `units`, `step_ms()`, `slowest_tick()`, `clock()`, `finished` (`docs/reference/battle-view.md`); and its `BattleHud`'s queries (`docs/reference/hud.md`, **Battle HUD**) |
 
@@ -288,9 +288,14 @@ the sector map with the world's input out of the tree; the first scan is free an
 Scan then counts down and a scan pressed while it recharges is refused with "The scanner is still cooling down", and once the harness clock has
 moved through the cooldown (`advance`) Scan reads "SCAN" again;
 each card shows its field's band and outpost, and, once the six fields are laid out, its outpost's
-thumbnail. The easy field's card opens its detail, whose field
+thumbnail; the cards fill the panel's content area, three columns by two rows 18 apart, to within a
+gutter of every side (`_check_fill`). A card held by a real touch shows pressed, and dragged off and
+let go there it opens nothing. While the map is open every toast (the refused scan's, the refused
+Attack's, the field's end's) keeps clear of the header's controls, the hint and the page under them (`_check_toast`,
+`Hud.toast_rect()`). The easy field's card opens its detail, whose field
 is the generator's layout and whose minimap draws every building but the walls (drawn apart) and the
-traps; Attack with the Hangars empty is refused with "Train some units first". Then `main.state` is
+traps, and whose Back and ATTACK, 72 tall, lie side by side at the panel's content area's bottom right
+(`_check_actions`); Attack with the Hangars empty is refused with "Train some units first". Then `main.state` is
 given the battle scenario's army at its top levels, one of the first ability in stock and half of
 every storage (set directly, as the
 `expedition` scenario sets its copy's: training 167 units would take its real time), and Attack
@@ -305,19 +310,29 @@ Back on the base it checks the raid applied and logged
 with the field's inputs, the field cleared exactly when a star was taken (which it gets is the
 development balance's), the deployed units spent, the loot banked up to storage, the toast (the
 stars and what came home, a reward's when the field was cleared or anything came home), and the map open again with the card stamped and disabled; for a cleared
-field, that its detail does not open and that its result applied again is refused with "That
-expedition does not add up". Close gives the world its input back, the first real tap on the world after it is a
+field, that its detail does not open; with the sector's snapshot set a Command Center below the base
+(and set back after) the hint shows and the cards still fill the panel under it; and for a cleared
+field, that its stamp lies on its plate's tile over none of the card's words (`_check_stamp`) and
+that its result applied again is refused with "That expedition does not add up". Close gives the world its input back, the first real tap on the world after it is a
 tap (the finger held at Expedition forgotten), and the badge counts the fields still open. Then the
 green faction at Command Center 10: the even field's battle (Command Center 10, one EMP burst in
 stock) opened tinted, shot at its start paused and framed on its buildings' middle at camera size
 26; the EMP cast on a defence, every defender body checked still on a rival material while the
 disabled ones are grey (`disabled_rival`) and again once they wake; then ended; and the
-practice raid on the template opened with no tint anywhere and shot the same way. Rendered, the
+practice raid on the template opened with no tint anywhere and shot the same way. Last, under
+`hud_layout`'s notch-like safe area the map drops to two columns that fill its width, the third row's
+header showing under the two rows that fill its height, and a hard field's detail keeps its actions
+at the bottom right; there, with Scan counting down and the hint showing, the longest reward toast
+the data can bring (three stars, three amounts of six and seven figures) keeps to the header on the
+map and on the detail, clear of the header's controls, the hint and the page under them
+(`_check_toast`, as at every toast while the map is open); the safe area is set back. Rendered, the
 share of the shots' middles (800×400, clear of the HUD) in the green band (hue 0.17 to 0.47,
 saturation 0.35 and value 0.25 at least) must be at least twice the practice's and 0.03 above it;
-both are logged (about 0.24 against under 0.01). Screenshots: the map with its thumbnails, the
-detail with its minimap, the battle at tick 300 framed on the outpost's Command Center, the map
-after it, the even field tinted and the practice. About 100 s headless.
+both are logged (about 0.24 against under 0.01). Screenshots: the map with its thumbnails, a card
+held, Scan counting down with the refused scan's toast in the header, the detail with its minimap,
+the battle at tick 300 framed on the outpost's Command Center, the map after it (the cleared stamp,
+the field's end's toast), the hint, the even field tinted, the practice, and the two-column map, the
+same with the longest toast, and its detail with it. About 100 s headless.
 
 `scenarios/battle_view.gd` drives the battle view and its attack HUD
 (`docs/reference/battle-view.md`, `docs/reference/hud.md`, **Battle HUD**) on the debug build's

@@ -109,9 +109,6 @@ const DISABLED_FILL := Color("8b86a0")
 const LOCKED_CARD := Color("cfcbd8")
 const LOCKED_BLOCK := Color("8b86a0")
 const DARK_STRIP := Color("4a4560")
-## The info panel's note when an upgrade is refused, and a research card's lab level the lab
-## does not have yet.
-const WARNING := Color("ffb37a")
 ## The stripe along the top of a build card, by category: the category's MaterialKit role.
 const CATEGORY_STRIPE := {
 	"resources": MaterialKit.ENERGY,
@@ -238,9 +235,15 @@ const BADGE_AT := Vector2(-1, -1)
 const BADGE_TURN := 8.0
 ## The close buttons' cross, in paper.
 const CROSS_ICON := Vector2(28, 28)
-## The toast's mark at its left; it turns TOAST_TURN degrees.
+## The toast's mark at its left, and the room after it; it turns TOAST_TURN degrees, TOAST_TOP down
+## from the safe area's top unless a screen gives it a place (place_toast).
 const TOAST_MARK := Vector2(30, 30)
+const TOAST_GAP := 10
 const TOAST_TURN := -1.5
+const TOAST_TOP := 96.0
+## The toast's type (ToastText's first), and the steps it takes down in a screen's zone so its words
+## keep to two lines (_wrap_toast); 17 is the floor.
+const TOAST_SIZES: Array[int] = [25, 21, 17]
 ## Debug builds: the dev buttons, demoted to small grey chips under a "DEV" label.
 const DEBUG_SIZE := Vector2(132, 40)
 ## A meter: the resource's icon in full colour on a paper disc METER_DISC across at its left, over
@@ -513,6 +516,9 @@ var _toast_mark: HudIcon
 var _toast_label: Label
 var _toast_tween: Tween
 var _toast_kind: ToastKind = ToastKind.INFO
+## Where the toast shows while a screen gives it a place (place_toast), in the root's space; no area
+## while none does.
+var _toast_zone: Rect2 = Rect2()
 var _reset_button: Button
 var _template_button: Button
 var _practice_button: Button
@@ -1135,6 +1141,7 @@ func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringN
 		_toast_mark.queue_redraw()
 	_toast_mark.show_icon(TOAST_MARKS[kind], false)
 	_toast_label.text = text
+	_wrap_toast()
 	_toast.modulate.a = 1.0
 	_toast.show()
 	if _toast_tween != null:
@@ -1150,10 +1157,63 @@ func show_error(code: String) -> void:
 
 
 ## Adds a full screen over the base's parts (the sector map): under the root, so it sits on the
-## safe area and takes the theme, and under the toast, which shows over it.
+## safe area and takes the theme, and under the toast, which shows over it where the screen keeps a
+## place clear for it (the sector map's toast_zone_changed).
 func add_screen(screen: Control) -> void:
 	_root.add_child(screen)
 	_root.move_child(_toast, -1)
+	if screen is SectorMap:
+		(screen as SectorMap).toast_zone_changed.connect(place_toast)
+
+
+## Shows the toast centred in `zone` (a rect in the HUD's coordinates), its words wrapping to the
+## zone's width when they would run past it, while a screen keeps that place clear (the sector
+## map's header); a zone with no area puts it back at the top centre, TOAST_TOP down.
+func place_toast(zone: Rect2) -> void:
+	_toast_zone = Rect2(zone.position - _root.global_position, zone.size) if zone.has_area() else Rect2()
+	if _toast_zone.has_area():
+		var centre := _toast_zone.get_center()
+		_toast.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_toast.grow_vertical = Control.GROW_DIRECTION_BOTH
+		_toast.offset_left = centre.x
+		_toast.offset_right = centre.x
+		_toast.offset_top = centre.y
+		_toast.offset_bottom = centre.y
+	else:
+		_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_toast.grow_vertical = Control.GROW_DIRECTION_END
+		_toast.offset_left = 0
+		_toast.offset_right = 0
+		_toast.offset_top = TOAST_TOP
+		_toast.offset_bottom = TOAST_TOP
+	_wrap_toast()
+
+
+## The toast's words on one line or, in a zone too narrow for them (place_toast), wrapped to it: in
+## two lines at most, its type (and its mark with it) stepping down TOAST_SIZES until they fit, a
+## third line only past the last. Out of a zone, its own size on one line.
+func _wrap_toast() -> void:
+	var font := _toast_label.get_theme_font("font")
+	var font_size := TOAST_SIZES[0]
+	var room := 0.0
+	var wrap := false
+	if _toast_zone.has_area():
+		for step: int in TOAST_SIZES:
+			font_size = step
+			room = _toast_zone.size.x - _toast.get_theme_stylebox("panel").get_minimum_size().x \
+				- TOAST_MARK.x * step / TOAST_SIZES[0] - TOAST_GAP
+			wrap = font.get_multiline_string_size(_toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, step).x > room
+			var lines := roundi(font.get_multiline_string_size(_toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, room, step).y
+				/ font.get_height(step))
+			if lines <= 2:
+				break
+	if font_size == TOAST_SIZES[0]:
+		_toast_label.remove_theme_font_size_override("font_size")
+	else:
+		_toast_label.add_theme_font_size_override("font_size", font_size)
+	_toast_mark.custom_minimum_size = TOAST_MARK * font_size / TOAST_SIZES[0]
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	_toast_label.custom_minimum_size.x = room if wrap else 0.0
 
 
 static func error_text(code: String) -> String:
@@ -1466,6 +1526,11 @@ func queue_head_status() -> String:
 ## The toast's text while it shows; "" once it has faded.
 func toast_text() -> String:
 	return _toast_label.text if _toast.visible else ""
+
+
+## The toast's rect on the screen while it shows (its box, unturned), or no rect.
+func toast_rect() -> Rect2:
+	return _toast.get_global_rect() if _toast.visible else Rect2()
 
 
 ## The toast's kind, the last one shown.
@@ -3926,11 +3991,11 @@ func _build_toast() -> void:
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.offset_left = 0
 	_toast.offset_right = 0
-	_toast.offset_top = 96
-	_toast.offset_bottom = 96
+	_toast.offset_top = TOAST_TOP
+	_toast.offset_bottom = TOAST_TOP
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", TOAST_GAP)
 	_toast.add_child(row)
 	_toast_mark = HudIcon.new()
 	_toast_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4070,10 +4135,14 @@ func _make_theme() -> Theme:
 	toast.content_margin_right = 22
 	ui.set_type_variation(&"ToastPanel", &"PanelContainer")
 	ui.set_stylebox("panel", &"ToastPanel", toast)
-	# A full screen over the base (the sector map, add_screen): the panel's fill, opaque.
+	# A full screen over the base (the sector map, add_screen): the panel's fill, opaque, the ink
+	# border and the halftone, with room inside for the cards' and the big buttons' shadows.
+	var screen := _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, Vector2.ZERO, Vector2(20, 14))
+	screen.halftone = true
+	screen.content_margin_right = 20 + SHADOW_BIG.x / 2.0
+	screen.content_margin_bottom = 14 + SHADOW_BIG.y / 2.0
 	ui.set_type_variation(&"ScreenPanel", &"PanelContainer")
-	ui.set_stylebox("panel", &"ScreenPanel", _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, Vector2.ZERO,
-		Vector2(12, 12)))
+	ui.set_stylebox("panel", &"ScreenPanel", screen)
 
 	# The meters' troughs, slanted, and the ink border again over a progress fill (Fill).
 	ui.set_type_variation(&"MeterTrough", &"Panel")
@@ -4082,11 +4151,6 @@ func _make_theme() -> Theme:
 	ui.set_type_variation(&"MeterFrame", &"Panel")
 	ui.set_stylebox("panel", &"MeterFrame", _ink(Color.TRANSPARENT, Color.TRANSPARENT, SLANT_METER, BORDER,
 		Vector2.ZERO, Vector2.ZERO))
-	# White, tinted to the category by the stripe's self_modulate (the sector map's cards).
-	var card_stripe := StyleBoxFlat.new()
-	card_stripe.bg_color = Color.WHITE
-	ui.set_type_variation(&"CardStripe", &"Panel")
-	ui.set_stylebox("panel", &"CardStripe", card_stripe)
 
 	# Buttons: paper with ink text unless a variation says otherwise. None takes focus. Gold commits a
 	# spend, raid orange starts a raid, cyan is the selected or the safe choice; each carries its cel
@@ -4137,19 +4201,19 @@ func _make_theme() -> Theme:
 		ui.set_stylebox(item, &"TabSelected", selected)
 	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
-	# The dark cards (the sector map's): the dark card's fill, upright, white text.
-	_ink_button(ui, &"CardButton", _ink(CARD, Color.TRANSPARENT, 0.0, BORDER, SHADOW_SMALL,
-		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 20, 0, TEXT)
 	# The cards (InkCard...), the build panel's and the army panel's: paper with the category's header
 	# block (the abilities' in the Foundry's nanite green), turned one way or the other, locked ones
 	# grey; never dimmed when they cannot be used.
 	for category: String in _catalog.categories:
 		var tint: Color = CATEGORY_STRIPE.get(category, ACCENT)
 		for alternate: int in 2:
-			_ink_card(ui, card_variation(category, false, alternate), PAPER, tint, alternate)
+			_ink_card(ui, card_variation(category, false, alternate), PAPER, tint, CARD_TURNS[alternate],
+				CARD_DROP * alternate)
 	for alternate: int in 2:
-		_ink_card(ui, card_variation(ABILITIES, false, alternate), PAPER, MaterialKit.NANITE_GREEN, alternate)
-		_ink_card(ui, card_variation("", true, alternate), LOCKED_CARD, LOCKED_BLOCK, alternate)
+		_ink_card(ui, card_variation(ABILITIES, false, alternate), PAPER, MaterialKit.NANITE_GREEN,
+			CARD_TURNS[alternate], CARD_DROP * alternate)
+		_ink_card(ui, card_variation("", true, alternate), LOCKED_CARD, LOCKED_BLOCK, CARD_TURNS[alternate],
+			CARD_DROP * alternate)
 	# The picture tiles (tile_variation) of the info panel and the queue column, a category's block as
 	# a build card's header is, turned; the info panel's level's paper chip, and the "MAX LEVEL" chip in
 	# the upgrade's place.
@@ -4177,11 +4241,9 @@ func _make_theme() -> Theme:
 	ui.set_stylebox("panel", &"MaxLevelChip", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
 		Vector2(22, 4)))
 
-	_label_variation(ui, &"CardCost", 20, TEXT, 0)
 	_label_variation(ui, &"CardCount", 19, TEXT_DIM, 0)
 	_label_variation(ui, &"CardReason", 19, TEXT_DIM, 0)
 	_label_variation(ui, &"HousingText", 19, TEXT, 2.5)
-	_label_variation(ui, &"CardChip", 17, TEXT, 0)
 	# The build cards' text: the name in paper on its ink strip, the cost in ink, the time dim, a
 	# strip's words in paper, the lock's and the burst's in ink.
 	_label_variation(ui, &"InkCardName", 23, TEXT, 0, spaced)
@@ -4203,8 +4265,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"UpgradeCost", 24, INK, 0)
 	_label_variation(ui, &"UpgradeCostSmall", 20, INK, 0)
 	_label_variation(ui, &"InfoDetail", 19, TEXT, 0)
-	_label_variation(ui, &"InfoNote", 19, WARNING, 0)
-	_label_variation(ui, &"ToastText", 25, INK, 0, spaced)
+	_label_variation(ui, &"ToastText", TOAST_SIZES[0], INK, 0, spaced)
 	# Debug builds only, over the dev chips and the world (so outlined): below the floor, as they
 	# are not the game's.
 	_label_variation(ui, &"DevLabel", 14, TEXT_DIM, 2)
@@ -4251,11 +4312,39 @@ func _make_theme() -> Theme:
 	for item: String in ["pressed", "hover_pressed"]:
 		ui.set_stylebox(item, &"MutedButton", muted)
 
-	# Sector map: the band's word in ink on its ribbon (SectorMap.Minimap); the detail's loot
-	# amounts and its lines of what a field holds.
-	_label_variation(ui, &"SectorRibbon", 20, INK, 0, DISPLAY_FONT)
-	_label_variation(ui, &"SectorLoot", 22, TEXT, 0)
-	_label_variation(ui, &"SectorRow", 20, TEXT, 0)
+	# Sector map (SectorMap): the title in yellow on its slanted ink caption box; Scan, the cyan
+	# confirm button with room at its left for its mark; the hint, a yellow caption strip.
+	ui.set_type_variation(&"SectorTitleBox", &"PanelContainer")
+	var caption := _ink(INK, Color.TRANSPARENT, SLANT, 0.0, Vector2.ZERO, Vector2(20, 0))
+	caption.turn = SectorMap.TITLE_TURN
+	ui.set_stylebox("panel", &"SectorTitleBox", caption)
+	_label_variation(ui, &"SectorTitle", 44, GOLD, 0, wide)
+	var scan := _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big)
+	scan.content_margin_left = SectorMap.SCAN_MARK_LEFT + SectorMap.SCAN_MARK + SectorMap.SCAN_MARK_GAP
+	_ink_button(ui, &"ScanButton", scan, wide, BAR_TEXT, 0, INK)
+	ui.set_type_variation(&"SectorHint", &"PanelContainer")
+	var hint := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2(16, 3))
+	hint.turn = SectorMap.HINT_TURN
+	ui.set_stylebox("panel", &"SectorHint", hint)
+	_label_variation(ui, &"SectorHintText", 22, INK, 0, spaced)
+	# The field cards: paper with a header block in the band's colour, upright; a cleared one takes
+	# the locked build card's look, grey with a grey block. Their words: the band's in paper on its
+	# ink strip (InkCardName, as the outpost's name), the Command Center's in ink on its paper chip,
+	# the loot in ink (InkCardCost), the stamp's in ink on yellow.
+	for band: String in SectorMap.BAND_COLORS.keys() + [""]:
+		_ink_card(ui, SectorMap.card_variation(band), PAPER, SectorMap.BAND_COLORS.get(band, ACCENT), 0.0, 0.0,
+			SectorMap.CARD_HEADER, true)
+	_label_variation(ui, &"SectorChip", 22, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"SectorStamp", 34, INK, 0, wide)
+	# The detail: the band's word in ink on its strip over the minimap's corner; the outpost's name
+	# large in yellow; the headings; the stat tiles' figures in ink, their words dim; the legend's words
+	# in paper on its dark chips. Its loot chips are the battle result's (BattleLootChip).
+	_label_variation(ui, &"SectorRibbon", 26, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"SectorName", 52, GOLD, 0, wide)
+	_label_variation(ui, &"SectorHeading", 22, TEXT, 0, wide)
+	_label_variation(ui, &"SectorFigure", 56, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"SectorTileText", 18, INK_DIM, 0)
+	_label_variation(ui, &"SectorLegend", 17, TEXT, 0)
 
 	# Battle HUD: the attack HUD's own variations (battle_hud.gd). Top left the status, a slanted
 	# caption box in the panel's fill; top centre a paper chip per resource, as the result's loot;
@@ -4361,19 +4450,28 @@ static func _ink_states(ui: Theme, type: StringName, box: InkBox) -> void:
 	ui.set_stylebox("disabled", type, disabled)
 
 
-## A build card's variation (card_variation): `face` with a header block of `tint` and its band,
-## turned one way or, `alternate`, the other and a little lower; pressed it sinks onto its shadow,
-## disabled it looks as it does enabled (a card that cannot be built is not dimmed).
-static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color, alternate: int) -> void:
+## A card's variation: `face` with a header block `header` px tall of `tint` and its band, turned
+## `turn` degrees and `drop` px lower (a build card's, card_variation, one way or the other); pressed
+## it sinks onto its shadow. Disabled it looks as it does enabled (a card that cannot be built is not
+## dimmed), unless `locked`, when it takes the locked card's face and block, without the band (the
+## sector map's cleared fields).
+static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color, turn: float, drop: float,
+		header: float = CARD_HEADER, locked: bool = false) -> void:
 	var box := _ink(face, Color.TRANSPARENT, 0.0, BORDER, SHADOW_CARD, Vector2.ZERO)
-	box.turn = CARD_TURNS[alternate]
-	box.offset = Vector2(0, CARD_DROP * alternate)
-	box.header = CARD_HEADER
+	box.turn = turn
+	box.offset = Vector2(0, drop)
+	box.header = header
 	box.header_fill = tint
 	box.header_band = tint.lerp(Color.WHITE, HEADER_BAND_WHITE) if face == PAPER else Color.TRANSPARENT
 	ui.set_type_variation(variation, &"Button")
 	_ink_states(ui, variation, box)
-	ui.set_stylebox("disabled", variation, box)
+	var disabled := box
+	if locked:
+		disabled = box.copy()
+		disabled.fill = LOCKED_CARD
+		disabled.header_fill = LOCKED_BLOCK
+		disabled.header_band = Color.TRANSPARENT
+	ui.set_stylebox("disabled", variation, disabled)
 
 
 ## A picture's tile (tile_variation) for `key`, a building's category (any type's, the Command

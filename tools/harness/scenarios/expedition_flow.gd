@@ -56,6 +56,14 @@ const GREEN_VALUE := 0.25
 const MEASURED := Rect2(240, 120, 800, 400)
 const GREEN_RATIO := 2.0
 const GREEN_MARGIN := 0.03
+## A phone's safe area at 1280x720, as hud_layout's: its top, bottom and sides; and the hard band's
+## first field, opened on the narrow map.
+const NOTCH_TOP := 44
+const NOTCH_BOTTOM := 34
+const NOTCH_SIDE := 48
+const HARD_FIELD := 4
+## The longest toast a field's end can bring: three stars and three amounts of six and seven figures.
+const LONG_TOAST := "Field cleared: 3 stars\n+1,536,000 metal, +1,536,000 crystal, +268,800 antimatter"
 
 var _setup: Dictionary = {}
 var _result: Dictionary = {}
@@ -98,7 +106,24 @@ func run(main: MainScript) -> void:
 	for i: int in count:
 		thumbs = thumbs and map.card_thumbnail(i).drawn() > 0
 	check(thumbs, "every card shows its outpost's thumbnail")
+	_check_fill(map, 3, "the map")
 	await screenshot("map")
+	# A card held: lighter, sunk onto its shadow; let go off it, it opens nothing.
+	var held := map.card(1).get_global_rect()
+	_touch(main, 0, held.get_center(), true)
+	await frames(4)
+	check(map.card(1).is_pressed(), "a held card shows pressed")
+	await screenshot("card-held")
+	var off := Vector2(held.end.x + SectorMap.GAP / 2.0, held.get_center().y)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = main.get_viewport().get_final_transform() * off
+	drag.relative = drag.position - main.get_viewport().get_final_transform() * held.get_center()
+	Input.parse_input_event(drag)
+	await frames(1)
+	_touch(main, 0, off, false)
+	await frames(2)
+	check(not map.is_detail_open(), "a card let go off it opens nothing")
 	var epoch := state.sector.epoch
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN", "the first scan is free")
 	heard = heard_counts(main)
@@ -114,6 +139,9 @@ func run(main: MainScript) -> void:
 	check_heard(main, heard, &"scan", 0, "a scan refused")
 	check(state.sector.epoch == epoch + 1 and hud.toast_text() == "The scanner is still cooling down",
 		"a scan while it recharges is refused: '%s'" % hud.toast_text())
+	await frames(2)
+	_check_toast(hud, map, "a refused scan")
+	await screenshot("scan-refused")
 	advance(state.scan_seconds_left())
 	await main.get_tree().create_timer(1.2).timeout
 	check(not map.scan_button().disabled and map.scan_button().text == "SCAN",
@@ -153,11 +181,14 @@ func run(main: MainScript) -> void:
 	# The toast of the refused scan fades first, so the shot shows the detail's header.
 	while hud.toast_text() != "":
 		await frames(1)
+	_check_actions(map, "the detail")
 	await screenshot("detail")
 	map.attack_button().pressed.emit()
 	await frames(1)
 	check(main.battle == null and map.is_detail_open() and hud.toast_text() == "Train some units first",
 		"Attack with the Hangars empty is refused: '%s'" % hud.toast_text())
+	await frames(2)
+	_check_toast(hud, map, "a refused Attack")
 
 	for unit: String in ARMY:
 		state.army[unit] = int(ARMY[unit])
@@ -264,7 +295,23 @@ func run(main: MainScript) -> void:
 		and not main.world_input.is_inside_tree(), "the map opened again over the base")
 	check(map.card_cleared(FIELD) == starred and map.card(FIELD).disabled == starred,
 		"the easy card is stamped and dimmed exactly when cleared")
+	if starred:
+		_check_stamp(map, FIELD, "three columns")
+	_check_toast(hud, map, "the field's end")
 	await screenshot("back")
+	# The hint, while the sector's snapshot is of a lower Command Center than the base's: a strip
+	# under the header, the cards still filling the panel under it.
+	var snapshot := state.sector.cc
+	state.sector.cc = state.cc_level() - 1
+	state.changed.emit()
+	await frames(3)
+	check(map.hint_shown(), "the hint shows while the snapshot (CC %d) is below the base" % state.sector.cc)
+	_check_fill(map, 3, "the map under the hint")
+	await screenshot("hint")
+	state.sector.cc = snapshot
+	state.changed.emit()
+	await frames(3)
+	check(map.hint_shown() == (state.sector.cc < state.cc_level()), "the hint follows the snapshot back")
 
 	if starred:
 		check(not map.show_field(FIELD) and not map.is_detail_open(), "a cleared field's detail does not open")
@@ -355,6 +402,52 @@ func run(main: MainScript) -> void:
 		practice.surrender()
 		await _return(main)
 		await frames(2)
+
+	# Two columns, under a notch-like safe area that narrows the map (hud_layout's): the cards fill
+	# its width, the third row showing under the two that fill its height, and the detail's actions
+	# at its bottom right.
+	var full := main.get_viewport().get_visible_rect()
+	hud.apply_safe_area(full.grow_individual(-NOTCH_SIDE, -NOTCH_TOP, -NOTCH_SIDE, -NOTCH_BOTTOM))
+	await frames(2)
+	hud.expedition_button().pressed.emit()
+	await wait_seconds(main, 0.3)
+	while not map.layouts_done():
+		await frames(1)
+	await frames(2)
+	_check_fill(map, 2, "the narrow map")
+	if map.card_cleared(FIELD):
+		_check_stamp(map, FIELD, "two columns")
+	await screenshot("narrow")
+	# The worst case for the toast: Scan counting down (its widest), the hint showing, the longest
+	# reward the data can bring home; on the map and on the detail it keeps to the header.
+	if not map.scan_button().disabled:
+		map.scan_button().pressed.emit()
+		await frames(2)
+	var narrow_snapshot := state.sector.cc
+	state.sector.cc = state.cc_level() - 1
+	state.changed.emit()
+	await frames(3)
+	while not map.layouts_done():
+		await frames(1)
+	await frames(2)
+	check(map.scan_button().disabled and map.hint_shown(), "the narrow map counts Scan down under the hint")
+	hud.show_message(LONG_TOAST, Hud.ToastKind.REWARD)
+	await frames(3)
+	_check_toast(hud, map, "the longest reward, on the narrow map")
+	await screenshot("narrow-toast")
+	map.card(HARD_FIELD).pressed.emit()
+	await frames(3)
+	check(map.is_detail_open(), "a hard field's detail opens on the narrow map")
+	_check_actions(map, "the narrow detail")
+	hud.show_message(LONG_TOAST, Hud.ToastKind.REWARD)
+	await frames(3)
+	_check_toast(hud, map, "the longest reward, on the narrow detail")
+	await screenshot("narrow-detail")
+	map.close_button().pressed.emit()
+	await frames(2)
+	state.sector.cc = narrow_snapshot
+	state.changed.emit()
+	hud.apply_safe_area(full)
 
 
 ## Every defender building's toon bodies and the merged walls carry MaterialKit.rival (or, for the
@@ -465,6 +558,84 @@ func _return(main: MainScript) -> void:
 	main.battle_hud.return_button().pressed.emit()
 	while not _finished:
 		await frames(1)
+
+
+## The map's panel's content area: the panel inside its style's margins.
+func _content(map: SectorMap) -> Rect2:
+	var box := map.get_theme_stylebox("panel")
+	var panel := map.get_global_rect()
+	return Rect2(panel.position + Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)),
+		panel.size - box.get_minimum_size())
+
+
+## The cards fill the area they are laid out in, which spans the panel's content area across and
+## down to its bottom: `columns` to a row, GAP apart each way, the first row at the area's top and
+## the outer cards at its sides (to within a gutter, the shadows' room with it); in three columns
+## the second row at its bottom, in two the third row starting inside it, so it shows.
+func _check_fill(map: SectorMap, columns: int, what: String) -> void:
+	var content := _content(map)
+	var area := map.fields_area().get_global_rect()
+	var gutter := float(SectorMap.GAP + SectorMap.SHADOW_ROOM)
+	var cards: Array[Rect2] = []
+	for i: int in map.card_count():
+		cards.append(map.card(i).get_global_rect())
+	var spans := absf(area.position.x - content.position.x) <= 1.0 and absf(area.end.x - content.end.x) <= 1.0 \
+		and absf(area.end.y - content.end.y) <= 1.0
+	var sides := cards[0].position.x - area.position.x <= gutter and cards[0].position.y - area.position.y <= gutter \
+		and area.end.x - cards[columns - 1].end.x <= gutter and absf(cards[columns].position.x - cards[0].position.x) < 1.0
+	var gaps := absf(cards[1].position.x - cards[0].end.x - SectorMap.GAP) <= 1.0 \
+		and absf(cards[columns].position.y - cards[0].end.y - SectorMap.GAP) <= 1.0
+	var bottom := false
+	var last := cards[cards.size() - 1]
+	if columns == 3:
+		bottom = area.end.y - last.end.y <= gutter and last.end.y <= area.end.y
+	else:
+		var third := cards[2 * columns]
+		bottom = third.position.y < area.end.y - SectorMap.PEEK / 2.0 and third.end.y > area.end.y
+	check(spans and sides and gaps and bottom,
+		"%s: %d columns of cards fill the panel (area %s in %s; cards from %s to %s)" % [what, columns, area, content,
+		cards[0], last])
+
+
+## While the map is open the toast keeps clear of the header's controls and of everything shown
+## under the header: the hint, and the fields or the detail.
+func _check_toast(hud: Hud, map: SectorMap, what: String) -> void:
+	var toast := hud.toast_rect()
+	var clear := toast.has_area()
+	var below: Array[Control] = [map.hint_strip(), map.fields_area(), map.detail_page()]
+	for control: Control in map.header_controls() + below:
+		if control.is_visible_in_tree() and control.get_global_rect().intersects(toast):
+			clear = false
+	check(clear, "the toast of %s (%s, %s) clears the header's controls, the hint and the page under them"
+		% [what, toast, hud.toast_text().replace("\n", " / ")])
+
+
+## A cleared card's stamp lies on its plate's tile, its turned box inside the tile and over none of
+## the card's words (the outpost's name, the loot amounts).
+func _check_stamp(map: SectorMap, index: int, what: String) -> void:
+	var stamp := map.card_stamp(index)
+	var place := stamp.get_global_transform()
+	var box := Rect2(place * Vector2.ZERO, Vector2.ZERO)
+	for corner: Vector2 in [Vector2(stamp.size.x, 0), stamp.size, Vector2(0, stamp.size.y)]:
+		box = box.expand(place * corner)
+	var tile := map.card_thumbnail(index).get_global_rect()
+	var covers := false
+	for word: Control in map.card_words(index):
+		covers = covers or word.get_global_rect().intersects(box)
+	check(stamp.visible and tile.encloses(box) and not covers,
+		"%s: the cleared stamp %s lies on its tile %s, over none of the card's words" % [what, box, tile])
+
+
+## The detail's Back and ATTACK, 72 tall, side by side at the panel's content area's bottom right.
+func _check_actions(map: SectorMap, what: String) -> void:
+	var content := _content(map)
+	var attack := map.attack_button().get_global_rect()
+	var back := map.back_button().get_global_rect()
+	var margin := Hud.SHADOW_BIG.x + 2.0
+	check(content.encloses(attack) and content.end.x - attack.end.x <= margin and content.end.y - attack.end.y <= margin
+		and back.end.x < attack.position.x and absf(back.get_center().y - attack.get_center().y) < 1.0
+		and attack.size.y >= 72.0 and back.size.y >= 72.0,
+		"%s: Back %s and ATTACK %s at the bottom right of %s" % [what, back, attack, content])
 
 
 ## Whether `node` is part of a defender building's view.
