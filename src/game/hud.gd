@@ -217,6 +217,15 @@ const STRIPE_HEIGHT := 6
 const CARD_LINES_TOP := 151.0
 ## A build card's cost row's icons, bare in full colour; and the clock before a card's time.
 const COST_ICON := Vector2(24, 24)
+## A build card's cost row always fits inside the card's border: the first of these that fits, each
+## its numbers' variation, its icons' side, the room between an icon and its number and the extra room
+## between two costs, and whether its numbers take the compact form (Format.compact). The last is
+## used whatever it measures.
+const COST_FITS: Array[Array] = [
+	[&"InkCardCost", 24.0, 4, 4, false],
+	[&"InkCardCostSmall", 20.0, 3, 2, false],
+	[&"InkCardCostSmall", 20.0, 3, 2, true],
+]
 const CLOCK_SIZE := 16.0
 ## A card's chips (its count, a locked card's Command Center level): an ink ring this wide round
 ## the text with this much room either side.
@@ -543,7 +552,8 @@ class BuildCard:
 	var clock: Control
 	var line: Label
 	var time: String = ""
-	## Each resource's amount in the cost row, its level 1 cost, and whether it is shown short.
+	## The cost row; each resource's amount in it, its level 1 cost, and whether it is shown short.
+	var cost_row: Control
 	var costs: Dictionary[String, Label] = {}
 	var amounts: Dictionary[String, int] = {}
 	var short: Dictionary[String, bool] = {}
@@ -1075,6 +1085,11 @@ func entry_status(type: String) -> String:
 ## A card's picture of its building; null until it is rendered.
 func entry_preview(type: String) -> Texture2D:
 	return _entry_preview[type].texture
+
+
+## A build card's cost row, inside its turned content (its parent's parent is that content).
+func entry_cost_row(type: String) -> Control:
+	return _cards[type].cost_row
 
 
 ## Whether every card's picture has been rendered (in a headless run, attempted: nothing draws).
@@ -2450,13 +2465,15 @@ func _build_entry(type: String, alternate: int) -> Button:
 	lines.offset_top = CARD_LINES_TOP
 	lines.offset_right = -BORDER
 	lines.offset_bottom = -BORDER - 2
+	var stats := _catalog.level_stats(type, 1)
+	var cost: Dictionary = stats.get("cost", {})
+	var fit := _cost_fit(cost, CARD_SIZE.x - 2 * BORDER)
 	var cost_row := HBoxContainer.new()
 	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cost_row.add_theme_constant_override("separation", 4)
+	cost_row.add_theme_constant_override("separation", int(fit[2]))
 	lines.add_child(cost_row)
-	var stats := _catalog.level_stats(type, 1)
-	var cost: Dictionary = stats.get("cost", {})
+	card.cost_row = cost_row
 	if cost.is_empty():
 		_card_label(cost_row, "Free", &"InkCardCost")
 	for res: String in _catalog.resources:
@@ -2464,9 +2481,9 @@ func _build_entry(type: String, alternate: int) -> Button:
 		if amount <= 0:
 			continue
 		if cost_row.get_child_count() > 0:
-			_spacer(cost_row, Vector2(4, 0))
-		card.art.add_icon(_spacer(cost_row, COST_ICON), res, _resource_color(res), Color.TRANSPARENT)
-		card.costs[res] = _card_label(cost_row, Format.amount(amount), &"InkCardCost")
+			_spacer(cost_row, Vector2(int(fit[3]), 0))
+		card.art.add_icon(_spacer(cost_row, Vector2.ONE * float(fit[1])), res, _resource_color(res), Color.TRANSPARENT)
+		card.costs[res] = _card_label(cost_row, Format.compact(amount) if fit[4] else Format.amount(amount), fit[0])
 		card.amounts[res] = amount
 		card.short[res] = false
 	cost_row.sort_children.connect(card.art.queue_redraw)
@@ -2484,6 +2501,29 @@ func _build_entry(type: String, alternate: int) -> Button:
 	_cards[type] = card
 	_entries[type] = button
 	return button
+
+
+## The first of COST_FITS in which a cost row of `cost` (level 1's, by resource) is no wider than
+## `room`, measured with the theme's fonts: each cost its icon, the room after it and its number, the
+## room and the spacer between two costs. The last when none is.
+func _cost_fit(cost: Dictionary, room: float) -> Array:
+	for fit: Array in COST_FITS:
+		var variation: StringName = fit[0]
+		var font := _theme.get_font("font", variation)
+		var font_size := _theme.get_font_size("font_size", variation)
+		var width := 0.0
+		var count := 0
+		for res: String in _catalog.resources:
+			var amount := int(cost.get(res, 0))
+			if amount <= 0:
+				continue
+			var text := Format.compact(amount) if fit[4] else Format.amount(amount)
+			width += float(fit[1]) + int(fit[2]) + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			count += 1
+		width += maxi(count - 1, 0) * (2 * int(fit[2]) + int(fit[3]))
+		if width <= room:
+			return fit
+	return COST_FITS[COST_FITS.size() - 1]
 
 
 ## A chip's text at the card's top right (`right`) or top left, under the stripe, its pill drawn by
@@ -3512,6 +3552,7 @@ func _make_theme() -> Theme:
 	# strip's words in paper, the lock's and the burst's in ink.
 	_label_variation(ui, &"InkCardName", 23, TEXT, 0, spaced)
 	_label_variation(ui, &"InkCardCost", 22, INK, 0)
+	_label_variation(ui, &"InkCardCostSmall", 19, INK, 0)
 	_label_variation(ui, &"InkCardTime", 17, INK_DIM, 0)
 	_label_variation(ui, &"InkCardStrip", 17, TEXT, 0)
 	_label_variation(ui, &"InkLockText", 21, INK, 0, DISPLAY_FONT)

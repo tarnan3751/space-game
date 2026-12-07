@@ -4,7 +4,8 @@ extends HarnessScenario
 ## made; the Cadet Academy's training page with two Rangers queued; then, on a fresh base (Reset
 ## base), the Hangar's card held down on the Army tab (on the template every card is maxed), and the
 ## Resources tab with its locked cards. Checks: the meters' full state on the template, the held
-## card's content sunk onto its shadow in a rendered run, the locked cards. Rendered, for its five shots; headless it
+## card's content sunk onto its shadow in a rendered run, the locked cards, and every build card's
+## cost row inside its card on both bases. Rendered, for its five shots; headless it
 ## checks the wiring. The sounds: Template base's soft tap and its toast, the base swapped with no
 ## completion heard (its army, research and stock are counted quietly); the held card pressed when
 ## let go; the locked card's buzz.
@@ -32,6 +33,7 @@ func run(main: MainScript) -> void:
 	await screenshot("top")
 
 	await open_build_menu(main)
+	await _check_cost_rows(main, "the template base")
 	hud.tab_button("army").pressed.emit()
 	await _pictures(main)
 	await screenshot("build-army")
@@ -80,6 +82,7 @@ func run(main: MainScript) -> void:
 	if main.placement.is_placing():
 		main.placement.cancel_place()
 	await open_build_menu(main)
+	await _check_cost_rows(main, "a fresh base")
 	hud.tab_button("resources").pressed.emit()
 	await _pictures(main)
 	var locked := PackedStringArray()
@@ -94,6 +97,27 @@ func run(main: MainScript) -> void:
 	await screenshot("locked")
 	hud.close_button().pressed.emit()
 	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
+
+
+## Every build card's cost row lies inside its card's ink border, tab by tab on the open panel (a
+## row that does not fit would grow past it).
+func _check_cost_rows(main: MainScript, base: String) -> void:
+	var hud: Hud = main.hud
+	var catalog: Catalog = main.state.catalog
+	var outside := PackedStringArray()
+	for category: String in catalog.categories:
+		hud.tab_button(category).pressed.emit()
+		await frames(3)
+		for type: String in catalog.menu_order:
+			if catalog.category_of(type) != category:
+				continue
+			var row := hud.entry_cost_row(type)
+			var left := (row.get_parent() as Control).position.x + row.position.x
+			var right := left + maxf(row.size.x, row.get_combined_minimum_size().x)
+			if left < Hud.BORDER - 0.5 or right > Hud.CARD_SIZE.x - Hud.BORDER + 0.5:
+				outside.append("%s %.0f..%.0f" % [type, left, right])
+	check(outside.is_empty(), "on %s every build card's cost row fits inside its card (outside: %s)"
+		% [base, ", ".join(outside)])
 
 
 ## Waits for the open panel's pictures (a headless run draws none).

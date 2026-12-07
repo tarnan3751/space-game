@@ -684,7 +684,9 @@ pictures made (`build-army`); the Cadet Academy's training page with two Rangers
 (`training`); then, on a fresh base (Reset base, as every card on the template is maxed and
 disabled), the Hangar's card held down by a real touch (`pressed`: its content sunk 7 px onto its shadow, checked
 in a rendered run, as a headless one never draws the press) and the Resources tab with its locked
-cards (`locked`, checked disabled with their "Needs Command Center" state). Five shots; headless
+cards (`locked`, checked disabled with their "Needs Command Center" state). On the template and again on the
+fresh base it walks every build card, tab by tab, and checks that its cost row lies inside the
+card's ink border (`Hud.entry_cost_row`). Five shots; headless
 it checks the wiring and the full states.
 
 `scenarios/hud_layout.gd` checks the HUD's layout on a fresh base. The top bar's row holds the

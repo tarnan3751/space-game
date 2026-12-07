@@ -435,7 +435,12 @@ halftone dots (a 2.35 px dot every 10 px at 30 %), a 4 px ink line under it. On 
   `catalog.max_count(type, state.cc_level())`;
 - under the strip, the level 1 cost: each amount (Lilita One 22 in ink, `InkCardCost`) after its
   resource's icon, bare in full colour at 24 px, or "Free"; a cost the base cannot pay has its number
-  in the shortfall red (`SHORT`);
+  in the shortfall red (`SHORT`). The row always fits inside the card's border, on one row, the card
+  never resized: measured with the theme's fonts when the card is built (`_cost_fit`), it takes the
+  first of `COST_FITS` that fits, full numbers at 22 with 24 px icons, then numbers at 19
+  (`InkCardCostSmall`) with 20 px icons and less room between, then those with the compact numbers
+  (`Format.compact`: "250", "2.5K", "10K", "1.2M"), never under 17 px; the three-cost Defence and
+  Army cards take the last;
 - then the build time, level 1's `build_seconds` through `Format.duration` (the dev cheats' times
   show as they do everywhere else) after the `clock` mark (`InkCardTime`, 17 px, `INK_DIM`), or in its
   place, while the card cannot be built, the reason on a strip (`InkCardStrip`, 17 px in paper, 3 px
@@ -887,7 +892,8 @@ Read-only, so a scenario never reads a private member (`tools/harness/README.md`
 `build_button()` is the Build button; `is_menu_open()` whether the build panel is open or opening;
 `build_panel()` the panel itself; `close_button()` the panel's close button;
 `tab_button(category)` and `entry_button(type)` return the tab's and the card's `Button`;
-`entry_status(type)` is a card's state in words (**Cards**); `entry_preview(type)` its picture (null until
+`entry_status(type)` is a card's state in words (**Cards**); `entry_cost_row(type)` its cost row, inside
+its turned content; `entry_preview(type)` its picture (null until
 rendered); `previews_done()` whether every type's picture has been made (in a headless run,
 gone through); `entry_strip()` the `ScrollContainer` the cards scroll in; `resource_panel(res)`
 is the top bar's meter for a resource and `resource_fill(res)` its fill, whose parent is the track it grows across
