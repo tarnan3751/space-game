@@ -1,7 +1,8 @@
 extends HarnessScenario
 ## The HUD icons' sheet (docs/reference/hud.md, **Icons**): every HudIcon kind at 24, 36, 48 and
-## 64 px, bare and on its coin, on a page per background, the panel's, the card's and the accent's
-## (a selected card), with each kind's name in InfoTitle; then a block of the three ability emblems
+## 64 px, bare and on its coin, on a page per background, the panel's, the card's, the accent's (a
+## selected card) and the paper's (a build card, where the resource icons stand bare), with each
+## kind's name in InfoTitle; then a block of the three ability emblems
 ## and the three unit glyphs on their coins at twice the largest size.
 ##
 ## In both modes it paints every kind into a Pen of its own and checks that it adds triangles, that
@@ -19,11 +20,12 @@ const KINDS := [
 	["strike", "e63946", "e63946", "strike"], ["lock", "9aa3b8", "17162a", "lock"],
 	["clock", "e8e4da", "17162a", "clock"], ["chevron", "ffc13b", "17162a", "chevron"],
 	["star", "ffc13b", "17162a", "star"], ["star", "4a5168", "17162a", "star off"],
-	["skull", "e8e4da", "17162a", "skull"],
+	["skull", "e8e4da", "17162a", "skull"], ["alert", "ff3b5c", "17162a", "alert"],
+	["info", "0d0a1a", "17162a", "info"], ["starburst", "ffe135", "17162a", "starburst"],
 ]
 const SIZES := [24, 36, 48, 64]
-const ROWS_PER_COLUMN := 9
-const ROW_HEIGHT := 72
+const ROWS_PER_COLUMN := 10
+const ROW_HEIGHT := 70
 const NAME_WIDTH := 120
 const GAP := 8
 const BLOCK := ["swarm", "emp", "strike", "human", "piloted", "autonomous"]
@@ -44,10 +46,10 @@ func run(main: MainScript) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	main.add_child(layer)
-	var backgrounds := {"panel": Hud.PANEL, "card": Hud.CARD, "accent": Hud.ACCENT}
+	var backgrounds := {"panel": Hud.PANEL, "card": Hud.CARD, "accent": Hud.ACCENT, "paper": Hud.PAPER}
 	for name: String in backgrounds:
 		var page := _page(main, layer, backgrounds[name])
-		_sheet(page, name == "accent")
+		_sheet(page, name == "accent" or name == "paper")
 		await frames(4)
 		await screenshot("sheet-%s" % name)
 		page.queue_free()
@@ -99,15 +101,15 @@ func _page(main: MainScript, layer: CanvasLayer, color: Color) -> Control:
 
 
 ## The kinds in two columns, each row its name, the four sizes bare, then the four on coins; the
-## accent page's names in ink.
-func _sheet(page: Control, accent: bool) -> void:
+## names in ink on a bright page (`bright`: the accent's, the paper's).
+func _sheet(page: Control, bright: bool) -> void:
 	for k: int in KINDS.size():
 		var entry: Array = KINDS[k]
 		var at := Vector2(24 + (k / ROWS_PER_COLUMN) * 620, 12 + (k % ROWS_PER_COLUMN) * ROW_HEIGHT)
 		var label := Label.new()
 		label.theme_type_variation = &"InfoTitle"
 		label.text = entry[3]
-		if accent:
+		if bright:
 			label.add_theme_color_override("font_color", Hud.INK)
 		label.position = at + Vector2(0, 18)
 		page.add_child(label)
