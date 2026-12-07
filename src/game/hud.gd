@@ -540,6 +540,8 @@ var _mute_mark: HudIcon
 ## A build card's parts that a refresh sets, and what it last showed.
 class BuildCard:
 	var button: Button
+	## Its content, turned as the card is.
+	var face: Control
 	var art: BuildArt
 	var picture: TextureRect
 	var title: Label
@@ -553,11 +555,18 @@ class BuildCard:
 	var clock: Control
 	var line: Label
 	var time: String = ""
-	## The cost row; each resource's amount in it, its level 1 cost, and whether it is shown short.
+	## The cost row: "Free", and each resource's room before it, its icon's room and its amount; the
+	## cost shown (cost_shown once one is) and whether each amount is shown short.
 	var cost_row: Control
+	var free: Label
+	var cost_gaps: Dictionary[String, Control] = {}
+	var cost_icons: Dictionary[String, Control] = {}
 	var costs: Dictionary[String, Label] = {}
 	var amounts: Dictionary[String, int] = {}
+	var cost_shown: bool = false
 	var short: Dictionary[String, bool] = {}
+	## What a locked card's strip says it needs.
+	var lock_text: Label
 	## The state in words (entry_status), whether the card is locked, and its last line's strip
 	## (transparent while it shows the build time).
 	var status: String = ""
@@ -1834,26 +1843,40 @@ func _refresh_entries(state: BaseState) -> void:
 			strip = ALERT
 		card.count.text = "%d/%d" % [count, _catalog.max_count(type, state.cc_level())]
 		card.line.text = card.status if strip.a > 0.0 else card.time
-		for res: String in card.costs:
-			var short: bool = not locked and state.resources[res] < card.amounts[res]
-			if short != card.short[res]:
-				card.short[res] = short
-				if short:
-					card.costs[res].add_theme_color_override("font_color", SHORT)
-				else:
-					card.costs[res].remove_theme_color_override("font_color")
-		if locked != card.locked or strip != card.strip:
-			card.locked = locked
-			card.strip = strip
-			card.button.theme_type_variation = card_variation(card.category, locked, card.alternate)
-			card.count.visible = not locked
-			card.art.lock_row.visible = locked
-			card.clock.visible = strip.a == 0.0
-			card.line.theme_type_variation = &"InkCardStrip" if strip.a > 0.0 else &"InkCardTime"
-			card.picture.material = _locked_material if locked else null
-			card.art.name_strip = DARK_STRIP if locked else INK
-			card.art.line_strip = strip
-			card.art.queue_redraw()
+		_show_short(card, state, locked)
+		_show_card_state(card, locked, strip, not locked)
+
+
+## Each of `card`'s cost amounts the base cannot pay in the shortfall's red, none while it is
+## `locked`; set only where that changed.
+func _show_short(card: BuildCard, state: BaseState, locked: bool) -> void:
+	for res: String in card.costs:
+		var short: bool = not locked and state.resources[res] < card.amounts[res]
+		if short != card.short[res]:
+			card.short[res] = short
+			if short:
+				card.costs[res].add_theme_color_override("font_color", SHORT)
+			else:
+				card.costs[res].remove_theme_color_override("font_color")
+
+
+## `card` locked (greyed, its picture too, under its yellow lock strip) or not, its last line on a
+## `strip` of that colour (transparent for none: the time after its clock), its count's burst shown
+## while `counted`. Set only when one changed.
+func _show_card_state(card: BuildCard, locked: bool, strip: Color, counted: bool) -> void:
+	card.count.visible = counted
+	if locked == card.locked and strip == card.strip:
+		return
+	card.locked = locked
+	card.strip = strip
+	card.button.theme_type_variation = card_variation(card.category, locked, card.alternate)
+	card.art.lock_row.visible = locked
+	card.clock.visible = strip.a == 0.0
+	card.line.theme_type_variation = &"InkCardStrip" if strip.a > 0.0 else &"InkCardTime"
+	card.picture.material = _locked_material if locked else null
+	card.art.name_strip = DARK_STRIP if locked else INK
+	card.art.line_strip = strip
+	card.art.queue_redraw()
 
 
 ## `count`: the buildings of `type` the base has.
@@ -2330,35 +2353,9 @@ func _build_menu() -> void:
 	_close_button.pressed.connect(func() -> void: _slide_menu(false))
 	tabs.add_child(_close_button)
 
-	# The strip and its fade, one over the other.
-	var strip := MarginContainer.new()
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(strip)
-	_entry_scroll = ScrollContainer.new()
-	_entry_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_entry_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_entry_scroll.custom_minimum_size = Vector2(0, STRIP_ROOM[1] + CARD_SIZE.y + STRIP_ROOM[3])
-	strip.add_child(_entry_scroll)
-	var room := MarginContainer.new()
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_theme_constant_override("margin_left", STRIP_ROOM[0])
-	room.add_theme_constant_override("margin_top", STRIP_ROOM[1])
-	room.add_theme_constant_override("margin_right", STRIP_ROOM[2])
-	room.add_theme_constant_override("margin_bottom", STRIP_ROOM[3])
-	_entry_scroll.add_child(room)
-	var cards := HBoxContainer.new()
-	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cards.add_theme_constant_override("separation", CARD_GAP)
-	room.add_child(cards)
-	_strip_fade = StripFade.new()
-	_strip_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip_fade.scroll = _entry_scroll
-	_strip_fade.panel = _menu
-	strip.add_child(_strip_fade)
-	var bar := _entry_scroll.get_h_scroll_bar()
-	bar.value_changed.connect(func(_value: float) -> void: _strip_fade.check())
-	bar.changed.connect(_strip_fade.check)
+	var cards := _card_strip(column, _menu)
+	_entry_scroll = cards.get_parent().get_parent() as ScrollContainer
+	_strip_fade = _entry_scroll.get_parent().get_child(1) as StripFade
 	_locked_material = ShaderMaterial.new()
 	_locked_material.shader = LOCKED_SHADER
 	for category: String in _catalog.categories:
@@ -2372,24 +2369,78 @@ func _build_menu() -> void:
 	_select_tab(_catalog.categories[0])
 
 
-## A card, its variation turned one way or, `alternate`, the other (card_variation): on its header
-## block the building's picture (ModelPreview's, empty until it is rendered); the name on its ink
-## strip across the block's foot; its count in a starburst on the top right corner; the level 1
-## cost (each amount after its resource's icon) and the build time after a small clock, or on a
-## strip why it cannot be built. A locked card adds a yellow strip of the Command Center level it
-## needs over the block. `_refresh_entries` fills them. What the card draws over its picture is one
-## BuildArt; its content is turned as the card is, and sinks with it when pressed.
+## A strip of cards across `parent`, filling it: a horizontal ScrollContainer scrolled by a drag,
+## with no scroll bar, the cards CARD_GAP apart in the row it returns, with room round them
+## (STRIP_ROOM); and over it its fade (StripFade), which carries on the halftone of `panel`, the
+## docked panel it lies on. The scroll is the row's parent's parent, the fade the scroll's next
+## sibling.
+func _card_strip(parent: Control, panel: Control) -> HBoxContainer:
+	var strip := MarginContainer.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(strip)
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.custom_minimum_size = Vector2(0, STRIP_ROOM[1] + CARD_SIZE.y + STRIP_ROOM[3])
+	strip.add_child(scroll)
+	var room := MarginContainer.new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room.add_theme_constant_override("margin_left", STRIP_ROOM[0])
+	room.add_theme_constant_override("margin_top", STRIP_ROOM[1])
+	room.add_theme_constant_override("margin_right", STRIP_ROOM[2])
+	room.add_theme_constant_override("margin_bottom", STRIP_ROOM[3])
+	scroll.add_child(room)
+	var cards := HBoxContainer.new()
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.add_theme_constant_override("separation", CARD_GAP)
+	room.add_child(cards)
+	var fade := StripFade.new()
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.scroll = scroll
+	fade.panel = panel
+	strip.add_child(fade)
+	var bar := scroll.get_h_scroll_bar()
+	bar.value_changed.connect(func(_value: float) -> void: fade.check())
+	bar.changed.connect(fade.check)
+	return cards
+
+
+## A build card for `type`, turned one way or, `alternate`, the other (_build_card): its building's
+## picture, its name, its count, the level 1 cost and build time, and the Command Center level a
+## locked card needs. Pressing it closes the panel and starts placing.
 func _build_entry(type: String, alternate: int) -> Button:
-	var category := _catalog.category_of(type)
-	var button := _button("", CARD_SIZE, card_variation(category, false, alternate), &"card_press")
-	# PASS, so a drag that starts on a card reaches the ScrollContainer and scrolls the
-	# strip; the panel behind still stops the touch from reaching the world.
+	var stats := _catalog.level_stats(type, 1)
+	var card := _build_card(_catalog.category_of(type), alternate, _catalog.display_name(type))
+	card.button.pressed.connect(_on_card_pressed.bind(type))
+	card.lock_text.text = "CC %d" % int(stats.get("requires_cc", 1))
+	_show_cost(card, stats.get("cost", _NO_COST))
+	card.time = Format.duration(int(stats.get("build_seconds", 0)))
+	card.line.text = card.time
+	_entry_preview[type] = card.picture
+	_cards[type] = card
+	_entries[type] = card.button
+	return card.button
+
+
+## A card (docs/reference/hud.md, **Cards**) in the variation of `tint` (a category, card_variation),
+## turned one way or, `alternate`, the other: on its header block a picture (empty until it is set);
+## `title` on its ink strip across the block's foot; a count in a starburst on the top right corner;
+## a cost row (_show_cost: each amount after its resource's icon) and a last line, a time after a
+## small clock, or on a strip why the card cannot be used now. A locked card adds a yellow strip with
+## the padlock and what it needs over the block (its words lock_text's). The build panel's cards and
+## the army panel's are made here; what they show is their refresh's. What the card draws over its
+## picture is one BuildArt; its content is turned as the card is, and sinks with it when pressed.
+## PASS, so a drag that starts on it reaches its ScrollContainer and scrolls the strip; the panel
+## behind still stops the touch from reaching the world. A disabled card buzzes when let go.
+func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
+	var button := _button("", CARD_SIZE, card_variation(tint, false, alternate), &"card_press")
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
-	button.pressed.connect(_on_card_pressed.bind(type))
 	button.gui_input.connect(_on_card_input.bind(button))
 	var card := BuildCard.new()
 	card.button = button
-	card.category = category
+	card.category = tint
 	card.alternate = alternate
 	var face := Control.new()
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2399,6 +2450,7 @@ func _build_entry(type: String, alternate: int) -> Button:
 	face.offset_bottom = CARD_DROP * alternate
 	face.rotation_degrees = CARD_TURNS[alternate]
 	face.pivot_offset_ratio = Vector2(0.5, 0.5)
+	card.face = face
 	card.picture = TextureRect.new()
 	card.picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -2406,7 +2458,6 @@ func _build_entry(type: String, alternate: int) -> Button:
 	card.picture.position = Vector2(BORDER, BORDER)
 	card.picture.size = Vector2(CARD_SIZE.x - 2 * BORDER, CARD_HEADER)
 	face.add_child(card.picture)
-	_entry_preview[type] = card.picture
 	card.art = BuildArt.new()
 	card.art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.add_child(card.art)
@@ -2414,7 +2465,7 @@ func _build_entry(type: String, alternate: int) -> Button:
 
 	card.title = Label.new()
 	card.title.theme_type_variation = &"InkCardName"
-	card.title.text = _catalog.display_name(type)
+	card.title.text = title
 	card.title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var width := _theme.get_font("font", &"InkCardName").get_string_size(card.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_theme.get_font_size("font_size", &"InkCardName")).x
@@ -2454,10 +2505,9 @@ func _build_entry(type: String, alternate: int) -> Button:
 	lock.rotation_degrees = LOCK_TURN
 	lock.pivot_offset_ratio = Vector2(0.5, 0.5)
 	card.art.add_icon(_spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER, Color.TRANSPARENT)
-	var level := Label.new()
-	level.theme_type_variation = &"InkLockText"
-	level.text = "CC %d" % int(_catalog.level_stats(type, 1).get("requires_cc", 1))
-	lock.add_child(level)
+	card.lock_text = Label.new()
+	card.lock_text.theme_type_variation = &"InkLockText"
+	lock.add_child(card.lock_text)
 	lock.sort_children.connect(card.art.queue_redraw)
 	card.art.lock_row = lock
 
@@ -2470,26 +2520,20 @@ func _build_entry(type: String, alternate: int) -> Button:
 	lines.offset_top = CARD_LINES_TOP
 	lines.offset_right = -BORDER
 	lines.offset_bottom = -BORDER - 2
-	var stats := _catalog.level_stats(type, 1)
-	var cost: Dictionary = stats.get("cost", {})
-	var fit := _cost_fit(cost, CARD_SIZE.x - 2 * BORDER)
 	var cost_row := HBoxContainer.new()
 	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cost_row.add_theme_constant_override("separation", int(fit[2]))
 	lines.add_child(cost_row)
 	card.cost_row = cost_row
-	if cost.is_empty():
-		_card_label(cost_row, "Free", &"InkCardCost")
+	card.free = _card_label(cost_row, "Free", &"InkCardCost")
+	# A slot per resource, in catalog order: the room before it (but the first shown), its icon's
+	# room and its amount; _show_cost shows a cost's.
 	for res: String in _catalog.resources:
-		var amount := int(cost.get(res, 0))
-		if amount <= 0:
-			continue
-		if cost_row.get_child_count() > 0:
-			_spacer(cost_row, Vector2(int(fit[3]), 0))
-		card.art.add_icon(_spacer(cost_row, Vector2.ONE * float(fit[1])), res, _resource_color(res), Color.TRANSPARENT)
-		card.costs[res] = _card_label(cost_row, Format.compact(amount) if fit[4] else Format.amount(amount), fit[0])
-		card.amounts[res] = amount
+		card.cost_gaps[res] = _spacer(cost_row, Vector2.ZERO)
+		card.cost_icons[res] = _spacer(cost_row, COST_ICON)
+		card.art.add_icon(card.cost_icons[res], res, _resource_color(res), Color.TRANSPARENT)
+		card.costs[res] = _card_label(cost_row, "", &"InkCardCost")
+		card.amounts[res] = 0
 		card.short[res] = false
 	cost_row.sort_children.connect(card.art.queue_redraw)
 	var last_row := HBoxContainer.new()
@@ -2499,13 +2543,39 @@ func _build_entry(type: String, alternate: int) -> Button:
 	lines.add_child(last_row)
 	card.clock = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
 	card.art.add_icon(card.clock, "clock", PAPER, Color.TRANSPARENT)
-	card.time = Format.duration(int(stats.get("build_seconds", 0)))
-	card.line = _card_label(last_row, card.time, &"InkCardTime")
+	card.line = _card_label(last_row, "", &"InkCardTime")
 	card.art.line = card.line
 	last_row.sort_children.connect(card.art.queue_redraw)
-	_cards[type] = card
-	_entries[type] = button
-	return button
+	return card
+
+
+## Shows `cost` (by resource; none is "Free") on `card`'s cost row, laid out by the first of COST_FITS
+## that fits inside the card's border; untouched when it is the cost shown.
+func _show_cost(card: BuildCard, cost: Dictionary) -> void:
+	var same := true
+	for res: String in _catalog.resources:
+		if int(cost.get(res, 0)) != card.amounts[res]:
+			same = false
+	if same and card.cost_shown:
+		return
+	card.cost_shown = true
+	var fit := _cost_fit(cost, CARD_SIZE.x - 2 * BORDER)
+	card.cost_row.add_theme_constant_override("separation", int(fit[2]))
+	var first := true
+	for res: String in _catalog.resources:
+		var amount := int(cost.get(res, 0))
+		card.amounts[res] = amount
+		var shown := amount > 0
+		card.cost_gaps[res].visible = shown and not first
+		card.cost_gaps[res].custom_minimum_size = Vector2(int(fit[3]), 0)
+		card.cost_icons[res].visible = shown
+		card.cost_icons[res].custom_minimum_size = Vector2.ONE * float(fit[1])
+		card.costs[res].visible = shown
+		if shown:
+			card.costs[res].text = Format.compact(amount) if fit[4] else Format.amount(amount)
+			card.costs[res].theme_type_variation = fit[0]
+			first = false
+	card.free.visible = first
 
 
 ## The first of COST_FITS in which a cost row of `cost` (level 1's, by resource) is no wider than
