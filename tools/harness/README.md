@@ -544,6 +544,19 @@ the pad body's vertices). Rendered, it frames the row and the pad at the
 closest zoom (camera size 10) and screenshots them, then again 0.3 and 1.0 seconds later, so FLOW,
 PULSE, the flickers and the orbits show.
 
+`scenarios/model_preview.gd` checks that every card picture is its own model's, framed, however the
+requests interleave and however the frames are drawn (`docs/reference/hud.md`, **Pictures**).
+Rendered only (a headless run draws no picture). Right after boot it starts the base's prerender,
+asks at once for every unit's picture and three buildings at a level (the battle's deploy cards' and
+the info panel's requests), turns the prerender off and on as a battle opening and closing does, and
+waits for them all, while the engine's own drawing is off (`RenderingServer.render_loop_enabled`)
+and a node draws every other frame from inside the frame (`force_draw`), as a rendered run's window
+that cannot draw is drawn by the driver's `Drawer`. Then a second `ModelPreview` renders each key
+alone, in the reverse order, with the engine drawing again, as the reference, and every picture's
+silhouette (alpha over a half) must overlap its reference's, laid over it by their bounds' centres
+(a hovering unit bobs), by 0.85 of their union. On the base commit before the fix it fails: the
+pictures were the model before, blank, or misframed with their moved parts astray.
+
 `scenarios/icon_sheet.gd` is the HUD icons' sheet (`docs/reference/hud.md`, **Icons**, **Marks**,
 **Coins**): over the game, a page per background, the panel's, the card's, the accent's (a
 selected card) and the paper's (a build card, where the resource icons stand bare), each with every

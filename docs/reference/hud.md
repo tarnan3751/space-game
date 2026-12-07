@@ -505,8 +505,18 @@ the texture as it is on a 720p screen. A moving part stands where `Motion.transf
 it; a part folded into the body moves on the clock (`art-style.md`, **Folded parts**), and the
 picture shows it where the clock had it when drawn. It renders one model at a time, only while the panel is open or the base is idle (below):
 the frame that finds a build finished puts the model in front of the camera and has the viewport
-draw once (`UPDATE_ONCE`), the next reads the image back into an `ImageTexture`, caches it by
-type, hands it to the card and starts the next build. A build still running when the preview
+draw once (`UPDATE_ONCE`), and the first frame after a draw has happened since
+(`RenderingServer.frame_post_draw`) reads the image back into an `ImageTexture`, caches it by key,
+hands it to the card, takes the model out of the viewport and starts the next build. A picture is
+its own model's however the requests interleave and however the frames come: a frame can pass
+undrawn (a window hidden or covered), so the read waits for a draw rather than for the next frame; a
+draw can come within a frame before the frame's own (`RenderingServer.force_draw`, as the harness's
+rendered runs make while their window cannot draw), before Godot hands the frame's moved transforms
+to the renderer, so the camera's and the model's are handed over as the model is staged
+(`force_update_transform`); and the model read leaves the viewport at once (`remove_child`), not at
+the frame's end, so such a draw never shows it beside the next. (Before, a read the frame after
+staging could take the model before it, a blank, or the model misframed, its moved parts astray: the
+battle's deploy cards showing part of a building.) The `model_preview` scenario checks it. A build still running when the preview
 stops is staged when it runs again; leaving the tree waits for it. Opening the panel, and selecting a
 tab while it is open, moves that tab's types to the front of the queue, so the visible cards fill
 first. A card shows no picture, only its stripe, until its own is ready. Once every type is

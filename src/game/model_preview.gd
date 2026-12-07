@@ -12,8 +12,15 @@ extends Node
 ## one WorkerThreadPool task at a time (PictureJob: BuildingModels.parts_of or UnitModels.build,
 ## then BuildingModels.mesh_data, which read no cache, write none and make no resource or node);
 ## the frame that finds the task finished makes the meshes from the arrays (meshes_from), puts the
-## model in front of the camera and has it drawn at the end of that frame, and the next reads it
-## back into an ImageTexture, which emits `rendered`, and starts the next task. A model is built
+## model in front of the camera and has the viewport drawn once (UPDATE_ONCE), and the first frame
+## after a draw has happened since (RenderingServer.frame_post_draw) reads it back into an
+## ImageTexture, which emits `rendered`, takes the model out and starts the next task. A frame can pass
+## undrawn (the window hidden or covered), and a draw can come within a frame, before the frame's own
+## (RenderingServer.force_draw, as the harness's rendered runs make): so the read waits for a draw, the
+## camera's and the model's transforms reach the renderer at once rather than with the frame's
+## (force_update_transform), and the model read leaves the viewport at once rather than at the frame's
+## end. Each picture is its own model's,
+## framed, however the requests interleave and however the frames are drawn. A model is built
 ## for its picture alone, outside UnitModels' and BuildingModels' caches, and freed after the
 ## readback: the texture is all the picture keeps. A task still running when the HUD stops the
 ## preview finishes and is staged when it runs again; leaving the tree waits for it.
@@ -51,6 +58,8 @@ var _ink: ShaderMaterial
 ## The model drawn this frame, read back next; null between models.
 var _model: Node3D
 var _model_type: String = ""
+## Whether a frame has been drawn since the model was staged, so the viewport holds it.
+var _model_drawn: bool = false
 ## The build running off the main thread, null for none.
 var _job: PictureJob
 
@@ -102,6 +111,13 @@ func setup(catalog: Catalog, types: PackedStringArray) -> void:
 func _ready() -> void:
 	# A script with _process is set processing when it enters the tree; it waits for run().
 	set_process(false)
+	RenderingServer.frame_post_draw.connect(_on_frame_drawn)
+
+
+## A frame was drawn: the staged model, if any, is in the viewport now.
+func _on_frame_drawn() -> void:
+	if _model != null:
+		_model_drawn = true
 
 
 ## The key of `unit`'s picture at `tier` (Parts.Tier).
@@ -161,10 +177,14 @@ func prioritize(types: PackedStringArray) -> void:
 	_queue = front + rest
 
 
-## The last frame's model read back; a finished build staged, to be drawn this frame; and the
-## next build started. With nothing left, the viewport is freed and processing stops.
+## The staged model read back once a frame has been drawn since it was staged; a finished build
+## staged, to be drawn; and the next build started. With nothing left, the viewport is freed and
+## processing stops.
 func _process(_delta: float) -> void:
 	if _model != null:
+		# Not drawn yet: the viewport still holds the model before it, or nothing.
+		if not _model_drawn:
+			return
 		_read_back()
 	if _job != null and WorkerThreadPool.is_task_completed(_job.task):
 		var job := _job
@@ -266,6 +286,8 @@ func _stage(job: PictureJob) -> void:
 		bounds = box if first else bounds.merge(box)
 		first = false
 	_viewport.add_child(_model)
+	# A headless run draws nothing, and reads nothing back.
+	_model_drawn = DisplayServer.get_name() == "headless"
 	# The bounds' corners in the camera's plane: the camera frames their extent. A unit, slender
 	# and round where a building is a block, would sit small in its bounds' corners, so it is
 	# framed on its body's own vertices instead (the task's extent) and fills the picture as a
@@ -283,12 +305,22 @@ func _stage(job: PictureJob) -> void:
 	_camera.size = maxf(extent.x, extent.y) * (1.0 + 2.0 * MARGIN)
 	var centre := (low + high) / 2.0
 	_camera.position = view.x * centre.x + view.y * centre.y + view.z * CAMERA_DISTANCE
+	# A node's transform reaches the renderer with the frame's transforms, after every _process: a draw
+	# made within this frame would frame the model as the last one was and leave its moved parts where
+	# they were made. The camera's and the model's are handed over now.
+	_camera.force_update_transform()
+	_model.force_update_transform()
+	for node: Node in _model.find_children("*", "Node3D", true, false):
+		(node as Node3D).force_update_transform()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## The staged model's frame, drawn at the end of the last one, into the cache.
+## The staged model's frame, drawn since it was staged, into the cache.
 ## A headless run draws nothing, so it has no image to read: the type is done, unpictured.
 func _read_back() -> void:
+	# Out of the viewport's world now, not at the frame's end: a draw made within this frame would
+	# draw it beside the next model staged.
+	_viewport.remove_child(_model)
 	_model.queue_free()
 	_model = null
 	var key := _model_type
