@@ -440,7 +440,8 @@ halftone dots (a 2.35 px dot every 10 px at 30 %), a 4 px ink line under it. On 
   never resized: measured with the theme's fonts when the card is built (`_cost_fit`), it takes the
   first of `COST_FITS` that fits, full numbers at 22 with 24 px icons, then numbers at 19
   (`InkCardCostSmall`) with 20 px icons and less room between, then those with the compact numbers
-  (`Format.compact`: "250", "2.5K", "10K", "1.2M"), never under 17 px; the three-cost Defence and
+  (`Format.compact`: "250", "2.5K", "10K", "1.2M", rounded up to the next tenth, so 1,050 reads "1.1K"
+and a cost never reads cheaper than it is), never under 17 px; the three-cost Defence and
   Army cards take the last;
 - then the build time, level 1's `build_seconds` through `Format.duration` (the dev cheats' times
   show as they do everywhere else) after the `clock` mark (`InkCardTime`, 17 px, `INK_DIM`), or in its

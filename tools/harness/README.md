@@ -235,8 +235,9 @@ checks that nothing was spent and that one `advance(1)` later the building is fi
 1. It takes no screenshots, so it is meant to run headless.
 
 `scenarios/format.gd` checks `Format` (`docs/reference/input-camera.md`, **Format**): durations
-from seconds to days ("45s", "1m 15s", "18h 30m", "2d 18h", and the edges between them), amounts
-and the meters' short form, each against its text. Headless; it acts on nothing in the game.
+from seconds to days ("45s", "1m 15s", "18h 30m", "2d 18h", and the edges between them), amounts,
+the meters' short form and the cost rows' compact form, rounded up ("1.1K" for 1,050, "1M" for
+999,999), each against its text. Headless; it acts on nothing in the game.
 
 `scenarios/battle.gd` runs the battle sim on the real data (`docs/reference/battle.md`): the
 five of the eleven unit types (100 Rangers, 40 Brawlers, 20 Jet Troopers, 5 Hover Tanks and 2

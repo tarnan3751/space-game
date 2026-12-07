@@ -27,16 +27,27 @@ static func short(value: int) -> String:
 
 
 ## Compact, where a row has little room (a build card's cost row that would not fit in full): as
-## amount() below a thousand, then thousands with one decimal, cut (never rounded up) and its ".0"
-## dropped, then as short(). 250 -> "250", 2500 -> "2.5K", 10000 -> "10K", 250000 -> "250K",
-## 1250000 -> "1.2M".
+## amount() below a thousand, then thousands, millions and thousand millions with one decimal,
+## rounded up to the next tenth (a cost never reads cheaper than it is) and its ".0" dropped.
+## 250 -> "250", 1050 -> "1.1K", 2500 -> "2.5K", 10000 -> "10K", 999999 -> "1M", 1250000 -> "1.3M".
 static func compact(value: int) -> String:
 	var size := absi(value)
-	if size < 1000 or size >= 1000000:
-		return short(value)
-	var tenths := size / 100
+	if size < 1000:
+		return amount(value)
+	var units: Array[String] = ["K", "M", "B"]
+	var scale := 1000
+	var tenths := 0
+	var unit := 0
+	while true:
+		# Tenths of the unit, rounded up; at a thousand units or more (999,999 is "1M", not
+		# "1,000K"), the next unit up.
+		tenths = (size + scale / 10 - 1) / (scale / 10)
+		if tenths < 10000 or unit == units.size() - 1:
+			break
+		scale *= 1000
+		unit += 1
 	var text := str(tenths / 10) + ("" if tenths % 10 == 0 else ".%d" % (tenths % 10))
-	return ("-" if value < 0 else "") + text + "K"
+	return ("-" if value < 0 else "") + text + units[unit]
 
 
 ## 75 -> "1m 15s", 4000 -> "1h 06m", 66600 -> "18h 30m", 237600 -> "2d 18h"
