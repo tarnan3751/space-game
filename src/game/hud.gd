@@ -174,9 +174,10 @@ const MENU_BOTTOM := 10
 const TAB_SIZE := Vector2(110, 56)
 const CLOSE_SIZE := Vector2(56, 56)
 ## A build card (docs/reference/hud.md, **Cards**), its header block CARD_HEADER tall (InkBox), the
-## building's picture (ModelPreview) PREVIEW_SIZE centred on the block.
+## building's picture (ModelPreview) filling the block: PICTURE_CROP of the picture's texture (the
+## model and a little of the margin round it), shown as large as the block's height allows.
 const CARD_SIZE := Vector2(204, 224)
-const PREVIEW_SIZE := Vector2(112, 112)
+const PICTURE_CROP := Rect2(0, 10, ModelPreview.SIZE, 133)
 ## The name on its ink strip, NAME_TOP down, at most NAME_MAX wide, the strip NAME_PAD round it
 ## (left, top, right, bottom), slanted and turned NAME_TURN.
 const NAME_TOP := 114.0
@@ -1917,7 +1918,7 @@ func _tab_types(category: String) -> PackedStringArray:
 ## it is open.
 func _on_preview_rendered(key: String, texture: Texture2D) -> void:
 	if _entry_preview.has(key):
-		_entry_preview[key].texture = texture
+		_entry_preview[key].texture = framed(texture, PICTURE_CROP)
 	elif _army_page != ArmyPage.NONE and _state != null:
 		_set_pictures(_state)
 	if key == _info_type:
@@ -2402,8 +2403,8 @@ func _build_entry(type: String, alternate: int) -> Button:
 	card.picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	card.picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	card.picture.position = Vector2((CARD_SIZE.x - PREVIEW_SIZE.x) / 2.0, BORDER + (CARD_HEADER - PREVIEW_SIZE.y) / 2.0)
-	card.picture.size = PREVIEW_SIZE
+	card.picture.position = Vector2(BORDER, BORDER)
+	card.picture.size = Vector2(CARD_SIZE.x - 2 * BORDER, CARD_HEADER)
 	face.add_child(card.picture)
 	_entry_preview[type] = card.picture
 	card.art = BuildArt.new()
@@ -2618,6 +2619,15 @@ static func _sink(button: Button, body: Control, sink: float = PRESSED_SINK) -> 
 	var mode := button.get_draw_mode()
 	var pressed := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
 	body.position = Vector2.ONE * sink if pressed else Vector2.ZERO
+
+
+## `crop` of a picture's `texture` (ModelPreview's), to show the model larger than its margins allow:
+## the build cards' header blocks, the info panel's tile.
+static func framed(texture: Texture2D, crop: Rect2) -> AtlasTexture:
+	var part := AtlasTexture.new()
+	part.atlas = texture
+	part.region = crop
+	return part
 
 
 ## An empty control `size` big in `parent`: room in a row for something the card draws there.

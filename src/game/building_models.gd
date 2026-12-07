@@ -253,6 +253,13 @@ static func scale_of(type: String, size: int) -> float:
 	return 1.0 if built_for == size else float(size) / built_for
 
 
+## The level of `type`'s model shown at `level`: a level above its models shows its top one; a type
+## with no model, its block, 1. Two levels that show one model at one tier show the same model
+## (ModelPreview keys its pictures by it).
+static func shown_level(type: String, level: int) -> int:
+	return _shown(type, level) if MODELS.has(type) else 1
+
+
 ## The level of `type`'s models shown for `level`: a level above its models shows its top one.
 static func _shown(type: String, level: int) -> int:
 	var top: int = (MODELS[type] as Array)[1]

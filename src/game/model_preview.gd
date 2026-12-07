@@ -1,8 +1,9 @@
 class_name ModelPreview
 extends Node
-## The cards' pictures: each building type's level 1 model, and each unit type's model at a tier
-## asked for (unit_key), rendered once into a texture and kept for the session
-## (docs/reference/hud.md, **Cards**). A picture is named by its key: a building's type, or
+## The cards' pictures: each building type's level 1 model, a building at another level asked for
+## (building_key: the info panel's), and each unit type's model at a tier asked for (unit_key),
+## rendered once into a texture and kept for the session (docs/reference/hud.md, **Cards**). A
+## picture is named by its key: a building's type (its level 1), building_key(catalog, type, level), or
 ## unit_key(type, tier) for a unit's (the training, research and deploy cards).
 ##
 ## One SubViewport, with a world of its own, renders the models one at a time while the HUD lets
@@ -34,8 +35,11 @@ const SUN_ROTATION := Vector3(-55.0, -30.0, 0.0)
 ## the preview's ink draws at its own height instead.
 const INK_PX := 2.2
 const CAMERA_DISTANCE := 50.0
-## A unit picture's key starts with this, then the type and the tier (unit_key).
+## A unit picture's key starts with this, then the type and the tier (unit_key); a building's model
+## other than its level 1's is its type, then the model's level and its tier, each after this mark
+## (building_key).
 const UNIT_PREFIX := "unit:"
+const LEVEL_MARK := ":"
 
 var _catalog: Catalog
 var _cache: Dictionary[String, Texture2D] = {}
@@ -57,9 +61,10 @@ var _job: PictureJob
 ## thread reads them after wait_for_task_completion.
 class PictureJob:
 	var key: String
-	## A unit's type and tier, or a building's type, tier and size ("" unit for a building).
+	## A unit's type and tier, or a building's type, level, tier and size ("" unit for a building).
 	var unit: String = ""
 	var type: String = ""
+	var level: int = 1
 	var tier: int = 0
 	var size: int = 1
 	## The camera's basis: its x and y span the plane a unit is framed in.
@@ -70,7 +75,7 @@ class PictureJob:
 	var high := Vector2(-INF, -INF)
 
 	func run() -> void:
-		var p := UnitModels.build(unit, tier) if unit != "" else BuildingModels.parts_of(type, 1, size, tier)
+		var p := UnitModels.build(unit, tier) if unit != "" else BuildingModels.parts_of(type, level, size, tier)
 		data = BuildingModels.mesh_data(p)
 		if unit == "":
 			return
@@ -104,7 +109,20 @@ static func unit_key(unit: String, tier: int) -> String:
 	return "%s%s:%d" % [UNIT_PREFIX, unit, tier]
 
 
-## The picture of `key` (a building type or a unit_key), or null until it is rendered.
+## The key of `type`'s picture at `level` (0, under construction, shows level 1's): keyed by the model
+## the building shows there, its model's level (BuildingModels.shown_level) and its tier, so levels
+## that show one model share one picture; its type alone when that is its level 1's model, which the
+## build cards show.
+static func building_key(catalog: Catalog, type: String, level: int) -> String:
+	var at := maxi(level, 1)
+	var shown := BuildingModels.shown_level(type, at)
+	var tier := BuildingModels.tier_of(catalog, type, at)
+	if shown == 1 and tier == BuildingModels.tier_of(catalog, type, 1):
+		return type
+	return "%s%s%d%s%d" % [type, LEVEL_MARK, shown, LEVEL_MARK, tier]
+
+
+## The picture of `key` (a building type, a building_key or a unit_key), or null until it is rendered.
 func texture_of(key: String) -> Texture2D:
 	return _cache.get(key)
 
@@ -173,7 +191,8 @@ func _exit_tree() -> void:
 		_job = null
 
 
-## Starts the build of `key`'s model (a building type or a unit_key) on a worker thread.
+## Starts the build of `key`'s model (a building type, a building_key or a unit_key) on a worker
+## thread.
 func _start(key: String) -> void:
 	var job := PictureJob.new()
 	job.key = key
@@ -183,9 +202,11 @@ func _start(key: String) -> void:
 		job.unit = parts[0]
 		job.tier = int(parts[1])
 	else:
-		job.type = key
-		job.tier = BuildingModels.tier_of(_catalog, key, 1)
-		job.size = _catalog.size_of(key)
+		var parts := key.split(LEVEL_MARK)
+		job.type = parts[0]
+		job.level = int(parts[1]) if parts.size() > 2 else 1
+		job.tier = int(parts[2]) if parts.size() > 2 else BuildingModels.tier_of(_catalog, job.type, 1)
+		job.size = _catalog.size_of(job.type)
 	job.task = WorkerThreadPool.add_task(job.run, false, "Build a card's picture")
 	_job = job
 

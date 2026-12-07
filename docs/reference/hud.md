@@ -429,7 +429,10 @@ turn) draws its header block, 120 tall across its top (`CARD_HEADER`): the categ
 lighter band (the colour 45 % towards white over 44 % of the block, on a 118-degree cut) and ink
 halftone dots (a 2.35 px dot every 10 px at 30 %), a 4 px ink line under it. On it:
 
-- the building's picture (112×112, `PREVIEW_SIZE`; **Pictures**), centred on the block;
+- the building's picture (**Pictures**) filling the block: the part of its 160 px texture from 10 px
+  down to 143 (`PICTURE_CROP`, the model and a little of its margin, through an `AtlasTexture`,
+  `Hud.framed`), as large as the block's 120 px height allows, about 144×120, so the model reads as
+  large as the mock-up's; until the picture comes, the block alone;
 - the display name on an ink strip (Bangers 23 in paper, `InkCardName`; the strip 14 px wider either
   side, slanted -8 degrees, turned -2) across the block's foot, overlapping it by 16 px; a name wider
   than 172 px (`NAME_MAX`) is cut with an ellipsis;
@@ -481,7 +484,12 @@ Wall, the Defence tab's last card, is a card like any other, and placement paint
 (`input-camera.md`).
 
 **Pictures.** `ModelPreview` renders each type's level 1 model into a 160×160 texture once and
-keeps it for the session. The model is built for its picture alone, outside `BuildingModels`'
+keeps it for the session, and a building at another level when it is asked for one
+(`ModelPreview.building_key(catalog, type, level)`, the info panel's, **Info panel**), built from
+`BuildingModels.parts_of` at that level and its tier. Such a picture is keyed by the model the
+building shows: "type:model level:tier", the model's level being what `BuildingModels.shown_level`
+clamps the level to and the tier `tier_of`'s, so levels that show one model share one picture; a
+level showing level 1's model is keyed by the type alone, the build card's picture. The model is built for its picture alone, outside `BuildingModels`'
 cache, and freed after the readback, and it is built off the main thread: one `WorkerThreadPool`
 task at a time (`ModelPreview.PictureJob`) builds its parts (`BuildingModels.parts_of`) and every
 array of its meshes (`BuildingModels.mesh_data`, the idle moving parts folded in), which read no
