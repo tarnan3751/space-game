@@ -246,11 +246,16 @@ const TOAST_TOP := 96.0
 const TOAST_SIZES: Array[int] = [25, 21, 17]
 ## Debug builds: the dev buttons, demoted to small grey chips under a "DEV" label.
 const DEBUG_SIZE := Vector2(132, 40)
-## A meter: the resource's icon in full colour on a paper disc METER_DISC across at its left, over
+## A meter: the resource's icon at its left, the room METER_DISC across that it keeps clear, over
 ## the left end of a slanted trough from METER_TROUGH_LEFT to the meter's right end, METER_TROUGH_INSET
 ## in from its top and bottom; the meters METER_GAP apart.
 const METER_SIZE := Vector2(236, 48)
 const METER_DISC := 48.0
+## The meter's icon, a sticker a little larger than the room, METER_ICON_LEFT from the meter's left
+## (reaching past its top, bottom and left), so its edge and shadow end before the drone meter's first
+## slot (DroneRing.SLOTS_LEFT, its slant allowed for) and the amount's digits.
+const METER_ICON := 52.0
+const METER_ICON_LEFT := -3.0
 const METER_TROUGH_LEFT := 22.0
 const METER_TROUGH_INSET := 5.0
 const METER_GAP := 18
@@ -283,14 +288,12 @@ const MENU_OPEN_SECONDS := 0.18
 const MENU_CLOSE_SECONDS := 0.14
 ## Pressing the selected tab again scrolls its strip back to the start over this long.
 const STRIP_RETURN_SECONDS := 0.2
-## Each toast kind's mark (a HudIcon kind) and its colour, in ToastKind's order.
+## Each toast kind's mark (a HudIcon kind, in its own colours), in ToastKind's order.
 const TOAST_MARKS: Array[String] = ["info", "alert", "star"]
-## Information's mark is an ink disc: cyan stays for the selected and the safe.
-const TOAST_COLORS: Array[Color] = [INK, ALERT, GOLD]
 ## Each toast kind's sound, in ToastKind's order; a refusal's plays through _deny, once a frame.
 const TOAST_SOUNDS: Array[StringName] = [&"toast_info", &"ui_denied", &"toast_reward"]
-## Each ability effect's colour (HudIcon kinds "swarm", "emp", "strike"): its glyph's, and its
-## coin's, which HudIcon holds to its coin value.
+## Each ability effect's colour: its deploy card's header block (BattleHud); its emblem (HudIcon kinds
+## "swarm", "emp", "strike") has its own colours.
 const ABILITY_COLORS := {
 	"swarm": MaterialKit.NANITE_GREEN,
 	"emp": MaterialKit.HAZARD,
@@ -374,10 +377,11 @@ const SCROLL_BAR := 12.0
 ## The head entry's progress fill's key among the meters' shaders (Fill); the research's, which is
 ## the same meter on the research page, is the queue's.
 const QUEUE_KEY := "queue"
-## The training header's housing meter, a top bar meter in small: the army's figure on its coin,
-## HOUSING_COIN across, over the trough's left end.
+## The training header's housing meter, a top bar meter in small: the army's housing icon over the
+## trough's left end, keeping HOUSING_COIN clear there, a sticker HOUSING_ICON across.
 const HOUSING_SIZE := Vector2(220, 32)
 const HOUSING_COIN := 36.0
+const HOUSING_ICON := 40.0
 ## The housing meter's key among the meters' shaders and labels, so its full state shows as theirs
 ## does.
 const HOUSING_KEY := "housing"
@@ -485,6 +489,8 @@ var _info_picture_key: String = ""
 var _info_rows: VBoxContainer
 var _stat_rows: Array[StatRow] = []
 var _stat_art: StatArt
+## What the stat art last drew, row by row (_refresh_stats): it is drawn again only when this changes.
+var _stat_drawn: PackedFloat32Array = PackedFloat32Array()
 var _info_lines: PackedStringArray = PackedStringArray()
 ## The action row: Upgrade (its word, its costs, its time and its reason, drawn over by its MarkArt),
 ## the busy building's meter in its place, or the "MAX LEVEL" chip at the top level; and Move.
@@ -653,23 +659,24 @@ class MarkArt:
 
 	var icons: Array[Control] = []
 	var kinds: PackedStringArray = PackedStringArray()
-	var colors: PackedColorArray = PackedColorArray()
+	## Each icon's one colour for its role (HudIcon.tint); transparent, its own colours.
+	var tints: PackedColorArray = PackedColorArray()
 	## The labels drawn on a strip, each its strip's colour.
 	var strips: Array[Label] = []
 	var strip_colors: PackedColorArray = PackedColorArray()
 
-	## Adds an icon `kind` in `color`, drawn in `room`; returns its index, for set_icon.
-	func add_icon(room: Control, kind: String, color: Color) -> int:
+	## Adds an icon `kind`, in its own colours or all in `tint`, drawn in `room`; returns its index, for
+	## set_icon.
+	func add_icon(room: Control, kind: String, tint: Color = Color.TRANSPARENT) -> int:
 		icons.append(room)
 		kinds.append(kind)
-		colors.append(color)
+		tints.append(tint)
 		return icons.size() - 1
 
-	## Icon `index` becomes `kind` in `color`; redrawn when that changed.
-	func set_icon(index: int, kind: String, color: Color) -> void:
-		if kinds[index] != kind or colors[index] != color:
+	## Icon `index` becomes `kind`; redrawn when that changed.
+	func set_icon(index: int, kind: String) -> void:
+		if kinds[index] != kind:
 			kinds[index] = kind
-			colors[index] = color
 			queue_redraw()
 
 	func _draw() -> void:
@@ -684,7 +691,7 @@ class MarkArt:
 					Hud.STRIP_PAD.x, Hud.STRIP_PAD.y), Hud.SLANT, strip_colors[i], Hud.STRIP_BORDER, Vector2.ZERO)
 		for i: int in icons.size():
 			if icons[i].is_visible_in_tree():
-				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), colors[i])
+				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), tints[i])
 
 	## Where `control` lies in this one's space.
 	func _rect_of(control: Control) -> Rect2:
@@ -711,7 +718,7 @@ class BuildArt:
 
 	func _paint(pen: HudIcon.Pen) -> void:
 		if count.visible:
-			HudIcon.paint(pen, "starburst", Rect2(count.position, count.size), Hud.GOLD)
+			HudIcon.paint(pen, "starburst", Rect2(count.position, count.size))
 		var pad := Hud.NAME_PAD
 		InkBox.slab(pen, _place_of(name_label), Rect2(Vector2.ZERO, name_label.size).grow_individual(pad[0], pad[1],
 			pad[2], pad[3]), Hud.SLANT, name_strip, 0.0, Vector2.ZERO)
@@ -1136,10 +1143,7 @@ func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringN
 	else:
 		audio.play(TOAST_SOUNDS[kind], Audio.TAP_JITTER)
 	_toast_kind = kind
-	if _toast_mark.color != TOAST_COLORS[kind]:
-		_toast_mark.color = TOAST_COLORS[kind]
-		_toast_mark.queue_redraw()
-	_toast_mark.show_icon(TOAST_MARKS[kind], false)
+	_toast_mark.show_icon(TOAST_MARKS[kind])
 	_toast_label.text = text
 	_wrap_toast()
 	_toast.modulate.a = 1.0
@@ -2361,70 +2365,77 @@ func _refresh_stats(state: BaseState, building: BuildingState) -> void:
 	_info_lines = PackedStringArray()
 	var count := 0
 	if stats.has("hp"):
-		count = _scaled_stat(count, "hull", STAT_FILL, "Hull", stats, next, top, "hp", "", "")
+		count = _scaled_stat(count, "hull", "Hull", stats, next, top, "hp", "", "")
 	for res: String in _catalog.resources:
-		var color := _resource_color(res)
 		if int((stats.get("produces", _NO_COST) as Dictionary).get(res, 0)) > 0:
-			count = _scaled_stat(count, res, color, "Produces", stats.get("produces", _NO_COST),
+			count = _scaled_stat(count, res, "Produces", stats.get("produces", _NO_COST),
 				next.get("produces", _NO_COST), top.get("produces", _NO_COST), res, "/h", " %s/h" % _catalog.resource_name(res))
 	for res: String in _catalog.resources:
 		if int((stats.get("storage", _NO_COST) as Dictionary).get(res, 0)) > 0:
-			count = _scaled_stat(count, res, _resource_color(res), "Stores", stats.get("storage", _NO_COST),
+			count = _scaled_stat(count, res, "Stores", stats.get("storage", _NO_COST),
 				next.get("storage", _NO_COST), top.get("storage", _NO_COST), res, "", " %s" % _catalog.resource_name(res))
 	if int(stats.get("builders", 0)) > 0:
 		var drones := _with_next(stats, next, "builders")
-		count = _plain_stat(count, "drones", ACCENT, "Drones", drones[0], drones[1], "",
+		count = _plain_stat(count, "drones", "Drones", drones[0], drones[1], "",
 			"Houses %s drone" % _words(drones))
 	if stats.has("capacity"):
 		# The Foundry's capacity is its stock's; the others' the army's.
 		var foundry := type == _catalog.foundry_type
-		count = _scaled_stat(count, "swarm" if foundry else "army", MaterialKit.NANITE_GREEN if foundry else MaterialKit.ARMY,
-			"Capacity", stats, next, top, "capacity", "", "")
+		count = _scaled_stat(count, "swarm" if foundry else "army", "Capacity", stats, next, top, "capacity", "", "")
 	var housing := "%s / %s" % [Format.amount(state.housing_used()), Format.amount(state.housing_capacity())]
 	if type == _catalog.housing_type:
-		count = _plain_stat(count, "army", MaterialKit.ARMY, "Housed", housing, "", "", "Army housed " + housing)
+		count = _plain_stat(count, "army", "Housed", housing, "", "", "Army housed " + housing)
 	if _producers.has(type):
 		# With no Hangar, what the training header says.
 		if state.housing_capacity() == 0:
-			count = _plain_stat(count, "army", MaterialKit.ARMY, NO_HANGAR, "", "", "", NO_HANGAR)
+			count = _plain_stat(count, "army", NO_HANGAR, "", "", "", NO_HANGAR)
 		else:
-			count = _plain_stat(count, "army", MaterialKit.ARMY, "Housing", housing, "", "", "Housing " + housing)
+			count = _plain_stat(count, "army", "Housing", housing, "", "", "Housing " + housing)
 	if type == _catalog.foundry_type:
 		var stock := "%d / %d" % [state.stock_total(), state.foundry_capacity()]
-		count = _plain_stat(count, "swarm", MaterialKit.NANITE_GREEN, "Stock", stock, "", "", "Stock " + stock)
+		count = _plain_stat(count, "swarm", "Stock", stock, "", "", "Stock " + stock)
 	if stats.has("damage"):
-		count = _scaled_stat(count, "damage", RAID, "Damage", stats, next, top, "damage", "", "")
+		count = _scaled_stat(count, "damage", "Damage", stats, next, top, "damage", "", "")
 	if stats.has("range_cells"):
-		count = _scaled_stat(count, "range", ACCENT, "Range", stats, next, top, "range_cells", "", "")
+		count = _scaled_stat(count, "range", "Range", stats, next, top, "range_cells", "", "")
 	if stats.has("fire_ms"):
 		var fire_ms := int(stats["fire_ms"])
 		var now := _seconds(fire_ms)
 		var then := _seconds(int(next.get("fire_ms", fire_ms)))
 		then = "" if then == now else then
-		count = _plain_stat(count, "clock", PAPER, "Fires every", now, then, "s",
+		count = _plain_stat(count, "rate", "Fires every", now, then, "s",
 			"Fires every %s s" % _words(PackedStringArray([now, then])))
 	var targets := _catalog.targets_of(type)
 	if targets != "":
 		var against := "air and ground" if targets == "both" else targets
-		count = _plain_stat(count, "targets", PAPER, "Targets", against.left(1).to_upper() + against.substr(1), "", "",
+		count = _plain_stat(count, "targets", "Targets", against.left(1).to_upper() + against.substr(1), "", "",
 			"Targets " + against)
 	if _catalog.is_hidden(type):
-		count = _plain_stat(count, "hidden", PAPER, "Hidden from attackers", "", "", "", "Hidden from attackers")
+		count = _plain_stat(count, "hidden", "Hidden from attackers", "", "", "", "Hidden from attackers")
 	for i: int in _stat_rows.size():
 		_stat_rows[i].root.visible = i < count
-	_stat_art.queue_redraw()
+	# Drawn again only when what the art draws changed: the rows shown, a bar's fill or gain, a chevron
+	# (a mark's kind redraws through set_icon, a row laid out again through its sort_children).
+	var drawn := PackedFloat32Array([count])
+	for i: int in count:
+		var row := _stat_rows[i]
+		drawn.append_array(PackedFloat32Array([1.0 if row.shows_bar else 0.0, row.fill, row.gain,
+			1.0 if row.chevron.visible else 0.0]))
+	if drawn != _stat_drawn:
+		_stat_drawn = drawn
+		_stat_art.queue_redraw()
 
 
 ## A stat a level scales, `field` of `stats` (and of `next` and `top`, the next and the top level's):
 ## row `index` with its bar, its value after `suffix` and its words after `words`. Returns the next
 ## row's index.
-func _scaled_stat(index: int, mark: String, color: Color, label: String, stats: Dictionary, next: Dictionary,
+func _scaled_stat(index: int, mark: String, label: String, stats: Dictionary, next: Dictionary,
 		top: Dictionary, field: String, suffix: String, words: String) -> int:
 	var value := int(stats.get(field, 0))
 	var then := int(next.get(field, value))
 	var most := maxi(int(top.get(field, value)), maxi(value, then))
 	var values := _with_next(stats, next, field)
-	var row := _stat_row(index, mark, color, label, values[0], values[1], suffix)
+	var row := _stat_row(index, mark, label, values[0], values[1], suffix)
 	row.shows_bar = true
 	row.fill = float(value) / most if most > 0 else 0.0
 	row.gain = float(maxi(then - value, 0)) / most if most > 0 else 0.0
@@ -2434,21 +2445,21 @@ func _scaled_stat(index: int, mark: String, color: Color, label: String, stats: 
 
 ## A stat shown as a value alone: row `index`, `value` (and the next level's `next`, "" when it does
 ## not change) before `suffix`, and its words `words`. Returns the next row's index.
-func _plain_stat(index: int, mark: String, color: Color, label: String, value: String, next: String, suffix: String,
+func _plain_stat(index: int, mark: String, label: String, value: String, next: String, suffix: String,
 		words: String) -> int:
-	var row := _stat_row(index, mark, color, label, value, next, suffix)
+	var row := _stat_row(index, mark, label, value, next, suffix)
 	row.shows_bar = false
 	_info_lines.append(words)
 	return index + 1
 
 
 ## Row `index`, made if it is not yet, showing its mark, its label and its value.
-func _stat_row(index: int, mark: String, color: Color, label: String, value: String, next: String,
+func _stat_row(index: int, mark: String, label: String, value: String, next: String,
 		suffix: String) -> StatRow:
 	while _stat_rows.size() <= index:
 		_build_stat_row()
 	var row := _stat_rows[index]
-	_stat_art.set_icon(row.mark_index, mark, color)
+	_stat_art.set_icon(row.mark_index, mark)
 	row.label.text = label
 	row.value.text = value
 	row.chevron.visible = next != ""
@@ -2616,7 +2627,7 @@ func _build_stat_row() -> void:
 	row.root.add_theme_constant_override("separation", 10)
 	_info_rows.add_child(row.root)
 	row.mark = _spacer(row.root, Vector2.ONE * STAT_MARK)
-	row.mark_index = _stat_art.add_icon(row.mark, "", PAPER)
+	row.mark_index = _stat_art.add_icon(row.mark, "")
 	row.label = Label.new()
 	row.label.theme_type_variation = &"InfoDetail"
 	row.label.custom_minimum_size = Vector2(STAT_LABEL, 0)
@@ -2636,7 +2647,7 @@ func _build_stat_row() -> void:
 	row.value.theme_type_variation = &"InfoDetail"
 	value.add_child(row.value)
 	row.chevron = _spacer(value, Vector2.ONE * CHEVRON_SIZE)
-	_stat_art.add_icon(row.chevron, "chevron", GOLD)
+	_stat_art.add_icon(row.chevron, "chevron")
 	row.next = Label.new()
 	row.next.theme_type_variation = &"InfoNext"
 	value.add_child(row.next)
@@ -2644,6 +2655,7 @@ func _build_stat_row() -> void:
 	row.suffix.theme_type_variation = &"InfoDetail"
 	value.add_child(row.suffix)
 	row.root.sort_children.connect(_stat_art.queue_redraw)
+	value.sort_children.connect(_stat_art.queue_redraw)
 	_stat_rows.append(row)
 	_stat_art.rows.append(row)
 
@@ -2705,7 +2717,7 @@ func _build_meter(parent: Control, key: String, color: Color, phase: float) -> v
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	label.offset_left = METER_DISC
 	label.offset_right = -METER_TEXT_RIGHT
-	meter_icon(meter, key, color)
+	meter_icon(meter, key)
 	_meters[key] = meter
 	_meter_fills[key] = fill
 	_meter_labels[key] = label
@@ -2725,16 +2737,14 @@ static func meter_trough(meter: Control) -> Panel:
 	return trough
 
 
-## A meter's icon `kind` in `color` on its paper disc, METER_DISC across at the meter's left, over
-## its trough's end: the drone meter's too.
-static func meter_icon(meter: Control, kind: String, color: Color) -> HudIcon:
+## A meter's icon `kind`, a sticker METER_ICON across standing alone at the meter's left, over its
+## trough's end: the drone meter's too.
+static func meter_icon(meter: Control, kind: String) -> HudIcon:
 	var icon := HudIcon.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.kind = kind
-	icon.color = color
-	icon.disc = PAPER
-	icon.position = Vector2(0, (METER_SIZE.y - METER_DISC) / 2.0)
-	icon.size = Vector2.ONE * METER_DISC
+	icon.position = Vector2(METER_ICON_LEFT, (METER_SIZE.y - METER_ICON) / 2.0)
+	icon.size = Vector2.ONE * METER_ICON
 	meter.add_child(icon)
 	return icon
 
@@ -3043,7 +3053,7 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	for res: String in _catalog.resources:
 		card.cost_gaps[res] = _spacer(cost_row, Vector2.ZERO)
 		card.cost_icons[res] = _spacer(cost_row, COST_ICON)
-		card.art.add_icon(card.cost_icons[res], res, _resource_color(res))
+		card.art.add_icon(card.cost_icons[res], res)
 		card.costs[res] = _card_label(cost_row, "", &"InkCardCost")
 		card.amounts[res] = 0
 		card.short[res] = false
@@ -3054,12 +3064,12 @@ func _build_card(tint: String, alternate: int, title: String) -> BuildCard:
 	last_row.add_theme_constant_override("separation", 4)
 	lines.add_child(last_row)
 	card.clock = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
-	card.art.add_icon(card.clock, "clock", PAPER)
+	card.art.add_icon(card.clock, "clock")
 	card.line = _card_label(last_row, "", &"InkCardTime")
 	card.art.line = card.line
 	card.extra_icon = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
 	card.extra_icon.visible = false
-	card.art.add_icon(card.extra_icon, "army", MaterialKit.ARMY)
+	card.art.add_icon(card.extra_icon, "army")
 	card.extra = _card_label(last_row, "", &"InkCardTime")
 	card.extra.visible = false
 	last_row.sort_children.connect(card.art.queue_redraw)
@@ -3136,7 +3146,7 @@ static func add_cross(button: Button) -> void:
 	button.draw.connect(_sink.bind(button, body))
 	var cross := HudIcon.new()
 	cross.kind = "cross"
-	cross.color = PAPER
+	cross.tint = PAPER
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(cross)
 	cross.set_anchors_preset(Control.PRESET_CENTER)
@@ -3201,7 +3211,7 @@ func _build_settings() -> void:
 	_gear_button.offset_bottom = MARGIN + CLOSE_SIZE.y
 	var gear := HudIcon.new()
 	gear.kind = "gear"
-	gear.color = INK
+	gear.tint = INK
 	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gear.position = (CLOSE_SIZE - GEAR_ICON) / 2.0
 	gear.size = GEAR_ICON
@@ -3263,10 +3273,10 @@ func _build_settings() -> void:
 func _show_mute(muted: bool) -> void:
 	_mute_button.text = "Muted" if muted else "Sound on"
 	_mute_button.theme_type_variation = &"MutedButton" if muted else &"MuteButton"
-	if _mute_mark.color != (PAPER if muted else INK):
-		_mute_mark.color = PAPER if muted else INK
+	if _mute_mark.tint != (PAPER if muted else INK):
+		_mute_mark.tint = PAPER if muted else INK
 		_mute_mark.queue_redraw()
-	_mute_mark.show_icon("muted" if muted else "speaker", false)
+	_mute_mark.show_icon("muted" if muted else "speaker")
 
 
 ## A row of `parent`: the bus's name over SETTINGS_LABEL and its slider, 0 to 100, filling the rest,
@@ -3334,7 +3344,6 @@ func _build_expedition_button() -> void:
 	_expedition_button.offset_bottom = -MARGIN
 	var burst := HudIcon.new()
 	burst.kind = "starburst"
-	burst.color = GOLD
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_expedition_button.add_child(burst)
 	burst.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -3638,7 +3647,7 @@ func _build_queue_entry(index: int) -> QueueEntry:
 	box.offset_bottom = CANCEL_BOX / 2.0
 	var cross := HudIcon.new()
 	cross.kind = "cross"
-	cross.color = PAPER
+	cross.tint = PAPER
 	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(cross)
 	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3650,7 +3659,7 @@ func _build_queue_entry(index: int) -> QueueEntry:
 
 
 ## The training header's housing line in `parent`: a meter like the top bar's, smaller (HOUSING_SIZE):
-## the army's figure on its coin over the left end of a pill-shaped trough, the army's fill growing
+## the army's housing icon over the left end of a pill-shaped trough, the army's fill growing
 ## across it (a Fill), the ink border again over it and the count on it; and the line that stands in
 ## for it while the base has no Hangar.
 func _build_housing_line(parent: Control) -> void:
@@ -3693,10 +3702,8 @@ func _build_housing_line(parent: Control) -> void:
 	var coin := HudIcon.new()
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin.kind = "army"
-	coin.color = MaterialKit.ARMY
-	coin.coin = TROUGH
-	coin.position = Vector2(0, (HOUSING_SIZE.y - HOUSING_COIN) / 2.0)
-	coin.size = Vector2.ONE * HOUSING_COIN
+	coin.position = Vector2((HOUSING_COIN - HOUSING_ICON) / 2.0, (HOUSING_SIZE.y - HOUSING_ICON) / 2.0)
+	coin.size = Vector2.ONE * HOUSING_ICON
 	meter.add_child(coin)
 	_no_hangar = Label.new()
 	_no_hangar.theme_type_variation = &"CardCount"
@@ -3738,14 +3745,10 @@ func _build_fill(track: Control, key: String, size: Vector2, color: Color, phase
 	return fill
 
 
-## Shows `ability`'s glyph on `glyph` (HudIcon): its effect's emblem in its effect's colour
-## (ABILITY_COLORS) on a coin of it. Shared with the battle's deploy tray and result (BattleHud).
+## Shows `ability`'s glyph on `glyph` (HudIcon): its effect's emblem. Shared with the battle's deploy
+## tray and result (BattleHud).
 static func show_ability_glyph(glyph: HudIcon, catalog: Catalog, ability: String) -> void:
-	var effect := catalog.ability_effect(ability)
-	glyph.color = ABILITY_COLORS.get(effect, MaterialKit.ARMY)
-	glyph.coin = glyph.color
-	glyph.show_icon(effect, false)
-	glyph.queue_redraw()
+	glyph.show_icon(catalog.ability_effect(ability))
 
 
 ## Cancel and Place on a panel at the bottom centre.
@@ -3922,11 +3925,11 @@ func _build_upgrade_button(parent: Control) -> void:
 	for res: String in _catalog.resources:
 		_upgrade_gaps[res] = _spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
 		_upgrade_icons[res] = _spacer(_upgrade_details, COST_ICON)
-		_upgrade_art.add_icon(_upgrade_icons[res], res, _resource_color(res))
+		_upgrade_art.add_icon(_upgrade_icons[res], res)
 		_upgrade_costs[res] = _card_label(_upgrade_details, "", &"UpgradeCost")
 	_spacer(_upgrade_details, Vector2(UPGRADE_GAP, 0))
 	_upgrade_clock = _spacer(_upgrade_details, Vector2.ONE * CLOCK_SIZE)
-	_upgrade_art.add_icon(_upgrade_clock, "clock", PAPER)
+	_upgrade_art.add_icon(_upgrade_clock, "clock")
 	_upgrade_time = _card_label(_upgrade_details, "", &"UpgradeCost")
 	_upgrade_reason = _card_label(_upgrade_details, "", &"InkCardStrip")
 	_upgrade_reason.visible = false
@@ -4000,7 +4003,6 @@ func _build_toast() -> void:
 	_toast_mark = HudIcon.new()
 	_toast_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_mark.kind = TOAST_MARKS[ToastKind.INFO]
-	_toast_mark.color = TOAST_COLORS[ToastKind.INFO]
 	_toast_mark.custom_minimum_size = TOAST_MARK
 	_toast_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_toast_mark)

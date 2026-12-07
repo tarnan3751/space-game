@@ -668,7 +668,7 @@ func _show_fields() -> void:
 	_show_hint()
 
 
-## Scan's mark, the `scan` in ink SCAN_MARK_LEFT in from the button's left, in the room its
+## Scan's mark, the `scan` sticker SCAN_MARK_LEFT in from the button's left, in the room its
 ## variation (ScanButton) leaves there, sinking with it while it is pressed.
 func _scan_mark_on(button: Button) -> HudIcon:
 	var body := Control.new()
@@ -679,7 +679,6 @@ func _scan_mark_on(button: Button) -> HudIcon:
 	var mark := HudIcon.new()
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.kind = "scan"
-	mark.color = Hud.INK
 	body.add_child(mark)
 	mark.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	mark.offset_left = SCAN_MARK_LEFT
@@ -727,7 +726,7 @@ func _build_card(index: int, band: String) -> FieldCard:
 	field_card.band = _label(strip, band.to_upper(), &"InkCardName")
 	field_card.art.add_slab(strip, Hud.INK, 0.0, Vector2.ZERO, STRIP_PAD)
 	for k: int in int(_band_skulls.get(band, 0)):
-		field_card.art.add_icon(Hud._spacer(strip, Vector2.ONE * SKULL), "skull", color)
+		field_card.art.add_icon(Hud._spacer(strip, Vector2.ONE * SKULL), "skull")
 	var chip := _chip(header, 10.0)
 	chip.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	chip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -755,7 +754,7 @@ func _build_card(index: int, band: String) -> FieldCard:
 	Hud._spacer(lines, Vector2(0, 4))
 	for res: String in _catalog.resources:
 		var row := _row(lines, 8)
-		field_card.art.add_icon(Hud._spacer(row, Hud.COST_ICON), res, _resource_color(res))
+		field_card.art.add_icon(Hud._spacer(row, Hud.COST_ICON), res)
 		field_card.loot_rows[res] = row
 		field_card.loot[res] = _label(row, "", &"InkCardCost")
 	field_card.no_loot = _label(lines, "No loot", &"InkCardCost")
@@ -767,7 +766,7 @@ func _build_card(index: int, band: String) -> FieldCard:
 	chevron.offset_top = -CARD_PAD - CHEVRON
 	chevron.offset_right = -CARD_PAD
 	chevron.offset_bottom = -CARD_PAD
-	field_card.art.add_icon(chevron, "chevron", Hud.INK)
+	field_card.art.add_icon(chevron, "chevron")
 	field_card.stamp = _stamp(body)
 	field_card.stamp_room = field_card.stamp.get_parent()
 	field_card.button.resized.connect(_lay_out_card.bind(field_card))
@@ -821,7 +820,7 @@ func _stamp(body: Control) -> Control:
 	stamp.add_child(art)
 	var row := _row(stamp, 6)
 	art.add_slab(row, Hud.GOLD, Hud.BORDER, Hud.SHADOW_SMALL, Vector2(16, -2))
-	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star", Hud.GOLD)
+	art.add_icon(Hud._spacer(row, Vector2.ONE * STAMP_STAR), "star")
 	_label(row, "CLEARED", &"SectorStamp")
 	Hud._spacer(row, Vector2(4, 0))
 	return stamp
@@ -904,7 +903,6 @@ func _build_detail(parent: Control) -> void:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.custom_minimum_size = CHIP_ICON
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		icon.color = _resource_color(res)
 		icon.kind = res
 		row.add_child(icon)
 		_detail_chips[res] = loot_chip
@@ -1039,10 +1037,6 @@ func _chip(parent: Control, across: float) -> MarginContainer:
 	return chip
 
 
-func _resource_color(res: String) -> Color:
-	return Color.from_string(_catalog.resource_color(res), Hud.TEXT)
-
-
 ## What a card, the stamp or the detail lays under its words, as one triangle array: the HUD's
 ## MarkArt (its icons, each in its room) with slanted boxes under them (InkBox.slab: strips, chips,
 ## tiles, swatches), each at the place of the control it was given (its room, laid out by the
@@ -1079,16 +1073,16 @@ class Art:
 		_slants.append(slant)
 		_watch(room)
 
-	## HudIcon's `kind` in `color`, bare, filling `room`, over the boxes.
-	func add_icon(room: Control, kind: String, color: Color) -> int:
+	## HudIcon's `kind`, in its own colours or all in `tint`, filling `room`, over the boxes.
+	func add_icon(room: Control, kind: String, tint: Color = Color.TRANSPARENT) -> int:
 		_watch(room)
-		return super.add_icon(room, kind, color)
+		return super.add_icon(room, kind, tint)
 
-	## An icon's kind or colour is not in the kept drawing's key, so a change drops the drawing.
-	func set_icon(index: int, kind: String, color: Color) -> void:
-		if kinds[index] != kind or colors[index] != color:
+	## An icon's kind is not in the kept drawing's key, so a change drops the drawing.
+	func set_icon(index: int, kind: String) -> void:
+		if kinds[index] != kind:
 			_pen = null
-		super.set_icon(index, kind, color)
+		super.set_icon(index, kind)
 
 	## Redraws when `room`, or a container that moves it, moves, resizes, shows or hides.
 	func _watch(room: Control) -> void:
@@ -1361,7 +1355,7 @@ class Minimap:
 		var middle := word.get_center().y
 		for k: int in _skulls:
 			var x := word.end.x + 4.0 + k * SKULL_STEP
-			HudIcon.paint(pen, "skull", Rect2(Vector2(x, middle - SKULL / 2.0), Vector2.ONE * SKULL), Hud.TEXT)
+			HudIcon.paint(pen, "skull", Rect2(Vector2(x, middle - SKULL / 2.0), Vector2.ONE * SKULL))
 
 	static func _role_color(role: int) -> Color:
 		match role:

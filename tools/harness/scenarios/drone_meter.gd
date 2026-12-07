@@ -5,8 +5,9 @@ extends HarnessScenario
 ## top bar's row and its count clear of its slots; then the most drones the data allows
 ## (DroneRing.most_drones), all free and all busy, shot the same when COUNTS does not hold them; then
 ## every count again at 2x on the panel colour, in two columns (2x). Before the shots every count up
-## to the most is checked clear, unshot. Clear: the count's rectangle meets no slot's and both lie
-## inside the trough (_check_clear).
+## to the most is checked clear, unshot. Clear: the count's rectangle meets no slot's, both lie
+## inside the trough, and what the drone icon draws (its sticker's edge and shadow included) meets
+## neither (_check_clear).
 ## The game's tick is held while the meter shows counts the base does not have, so the HUD's
 ## refresh does not put the real ones back; the animation clock is fixed so the resource meters'
 ## glint stands still.
@@ -75,19 +76,23 @@ func run(main: MainScript) -> void:
 	release_clock()
 
 
-## Whether the count's rectangle meets no slot's and it and every slot lie inside the trough; checked
+## Whether the count's rectangle meets no slot's, it and every slot lie inside the trough, and the
+## icon's drawing meets neither; checked
 ## when `record`, else only a failure is.
 func _check_clear(meter: DroneRing, record: bool) -> bool:
 	var count := meter.count_rect()
 	var trough := meter.trough_rect()
 	var slots := meter.slot_rects()
-	var clear := trough.encloses(count)
+	var icon := meter.icon_rect()
+	var clear := trough.encloses(count) and not icon.intersects(count)
 	for slot: Rect2 in slots:
-		clear = clear and trough.encloses(slot) and not slot.intersects(count)
+		clear = clear and trough.encloses(slot) and not slot.intersects(count) and not slot.intersects(icon)
 	var last := slots[slots.size() - 1] if not slots.is_empty() else Rect2()
+	var first := slots[0] if not slots.is_empty() else Rect2()
 	if record or not clear:
-		check(clear, "at %d / %d the count (%.1f to %.1f) is clear of the slots (the last ends at %.1f), inside the trough (%.1f to %.1f)"
-			% [meter.free_count(), meter.total_count(), count.position.x, count.end.x, last.end.x, trough.position.x, trough.end.x])
+		check(clear, "at %d / %d the count (%.1f to %.1f) is clear of the slots (%.1f to %.1f) and of the icon (to %.1f), inside the trough (%.1f to %.1f)"
+			% [meter.free_count(), meter.total_count(), count.position.x, count.end.x, first.position.x, last.end.x,
+			icon.end.x, trough.position.x, trough.end.x])
 	return clear
 
 

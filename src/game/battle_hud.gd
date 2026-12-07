@@ -73,8 +73,8 @@ const STAR_SIZE := Vector2(34, 34)
 const LOOT_ICON := Vector2(28, 28)
 const RESULT_LOOT_ICON := Vector2(34, 34)
 ## The result: the panel's width at most, the banner (its turn, and how far the slab behind it
-## lies), the stars (each, the gap between, the middle one's rise and scale, their hard shadow),
-## the unwon stars' dim violet, the tiles (their picture or emblem, their turns, the gap between
+## lies), the stars (each, the gap between, the middle one's rise and scale), the unwon stars' dim
+## violet, the tiles (their picture or emblem, their turns, the gap between
 ## and before the abilities), the chip's reach past a tile's corner, Return.
 const RESULT_WIDTH := 780.0
 const BANNER_SIZE := Vector2(560, 84)
@@ -84,7 +84,6 @@ const RESULT_STAR := 80.0
 const STAR_GAP_PX := 16.0
 const STAR_RISE := 10.0
 const STAR_SCALE := 1.14
-const STAR_SHADOW := Vector2(5, 5)
 const UNWON := Color("3b3480")
 const TILE_SIZE := Vector2(72, 72)
 const TILE_PICTURE := Vector2(60, 60)
@@ -229,8 +228,8 @@ class Banner:
 		pen.draw(self)
 
 
-## The result's three stars as one triangle array: each with a hard ink shadow, yellow once won and
-## the dim violet until, the middle one raised and larger.
+## The result's three stars as one triangle array: stickers, each with its hard shadow, in the star's
+## own yellow once won and the dim violet until, the middle one raised and larger.
 class ResultStars:
 	extends Control
 
@@ -246,9 +245,7 @@ class ResultStars:
 			var centre := Vector2(left + side / 2.0 + k * (side + BattleHud.STAR_GAP_PX),
 				size.y / 2.0 + BattleHud.STAR_RISE / 2.0 - lift)
 			var rect := Rect2(centre - Vector2.ONE * across / 2.0, Vector2.ONE * across)
-			pen.add_fill(BattleHud.star_points(Rect2(rect.position + BattleHud.STAR_SHADOW, rect.size)), Hud.INK,
-				true)
-			HudIcon.paint(pen, "star", rect, Hud.GOLD if k < won else BattleHud.UNWON)
+			HudIcon.paint(pen, "star", rect, Color.TRANSPARENT if k < won else BattleHud.UNWON)
 		pen.draw(self)
 
 
@@ -351,11 +348,11 @@ func destruction_text() -> String:
 	return _destruction.text
 
 
-## Stars won in the top panel.
+## Stars won in the top panel: those in their own colours, as a star not won is tinted.
 func stars_lit() -> int:
 	var lit := 0
 	for star: HudIcon in _stars:
-		lit += 1 if star.color == Hud.GOLD else 0
+		lit += 1 if star.tint.a == 0.0 else 0
 	return lit
 
 
@@ -470,8 +467,8 @@ func _build_top() -> void:
 		var star := HudIcon.new()
 		star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		star.custom_minimum_size = STAR_SIZE
-		star.color = Hud.TROUGH
-		star.show_icon("star", false)
+		star.tint = Hud.TROUGH
+		star.show_icon("star")
 		stars.add_child(star)
 		_stars.append(star)
 
@@ -781,9 +778,9 @@ func _refresh() -> void:
 			_view.audio.schedule(&"star_earned", STAR_GAP * (k - maxi(_shown_stars, 0)), 0.0)
 		_shown_stars = stars
 		for k: int in _stars.size():
-			var color := Hud.GOLD if k < stars else Hud.TROUGH
-			if _stars[k].color != color:
-				_stars[k].color = color
+			var tint := Color.TRANSPARENT if k < stars else Hud.TROUGH
+			if _stars[k].tint != tint:
+				_stars[k].tint = tint
 				_stars[k].queue_redraw()
 	# The loot moves only when a building falls, and BattleSim.loot() builds a dictionary, so it
 	# is read only then.
@@ -1039,9 +1036,7 @@ func _on_cast_failed(error: String) -> void:
 func _show_toast(text: String, kind: ToastKind = ToastKind.INFO) -> void:
 	if kind == ToastKind.REFUSAL:
 		_view.audio.play(&"ui_denied", 0.0)
-	_toast_mark.color = Hud.TOAST_COLORS[kind]
-	_toast_mark.show_icon(Hud.TOAST_MARKS[kind], false)
-	_toast_mark.queue_redraw()
+	_toast_mark.show_icon(Hud.TOAST_MARKS[kind])
 	_toast_label.text = text
 	_toast.modulate.a = 1.0
 	_toast.show()
@@ -1129,22 +1124,8 @@ func _loot_chip(parent: Control, res: String, text: String, icon_size: Vector2, 
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.custom_minimum_size = icon_size
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	icon.color = Color.from_string(_catalog.resource_color(res), Hud.TEXT)
-	icon.show_icon(res, false)
+	icon.show_icon(res)
 	row.add_child(icon)
 	var label := _label(row, text, variation)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return label
-
-
-## A five-point star's outline filling `rect` as HudIcon's star does (its 40-unit box at the scale of
-## the rect's shorter side): the result's stars' hard shadow.
-static func star_points(rect: Rect2) -> PackedVector2Array:
-	var unit := minf(rect.size.x, rect.size.y) / HudIcon.BOX
-	var origin := rect.get_center() - Vector2.ONE * HudIcon.BOX * unit / 2.0
-	var points := PackedVector2Array()
-	for k: int in 10:
-		var radius := 19.0 if k % 2 == 0 else 8.0
-		var angle := -PI / 2.0 + PI * k / 5.0
-		points.append(origin + (Vector2(20, 21.5) + Vector2(cos(angle), sin(angle)) * radius) * unit)
-	return points

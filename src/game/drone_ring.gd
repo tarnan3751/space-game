@@ -3,7 +3,7 @@ extends Control
 ## The top bar's drones (docs/reference/hud.md, **Drone meter**): how many of the base's drones
 ## are free, as a resource meter's twin at the row's right end, built from the same parts as
 ## Hud._build_meter so the theme styles it as it styles them: the slanted trough (`MeterTrough`,
-## Hud.meter_trough), the drone icon on its paper disc over the trough's left end (Hud.meter_icon),
+## Hud.meter_trough), the drone icon standing over the trough's left end (Hud.meter_icon),
 ## and "free / all" right-aligned in `MeterText`. The trough is divided: in its left part a slanted
 ## slot per drone with an ink border, free ones in the select cyan, busy ones in the panel's colour;
 ## in its right part the count, in a room of its own that no slot reaches. The meter is as wide as the
@@ -28,6 +28,7 @@ var _free: int = 0
 var _total: int = 0
 var _slots: Control
 var _text: Label
+var _icon: HudIcon
 
 
 ## A meter with room for `most` drones (most_drones of the catalog): their slots, and the count's room
@@ -56,7 +57,7 @@ func _init(most: int) -> void:
 	# a change before it can read the theme's font.
 	_text.theme_changed.connect(_refit, CONNECT_DEFERRED)
 	_fit_count(0.0)
-	Hud.meter_icon(self, "drones", Hud.ACCENT)
+	_icon = Hud.meter_icon(self, "drones")
 
 
 func _refit() -> void:
@@ -135,6 +136,12 @@ static func _slot(index: int) -> Rect2:
 static func _slot_bounds(index: int) -> Rect2:
 	var slot := _slot(index)
 	return slot.grow_individual(_lean(slot.size.y), 0.0, _lean(slot.size.y), 0.0)
+
+
+## What the drone icon draws covers, its sticker's edge and shadow included, in the meter's
+## coordinates: for the harness.
+func icon_rect() -> Rect2:
+	return _icon.drawn_rect()
 
 
 ## The bounds of every slot shown, in the meter's coordinates: for the harness.

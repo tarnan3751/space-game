@@ -4,13 +4,16 @@ extends HarnessScenario
 ## button and the open build panel's content keep inside the inset while the panel reaches the
 ## screen's edges, and the settings gear inside it at the top right; a drag across the card strip
 ## scrolls it and presses nothing, silently (no card's press, no refusal's buzz); and a window
-## resized while the panel slides open leaves it open on the new bottom edge.
+## resized while the panel slides open leaves it open on the new bottom edge. Each resource meter's
+## icon, its sticker's edge and shadow included, ends before its amount's digits.
 
 ## A phone's safe area at 1280x720: its top, bottom and sides, in the HUD's coordinates.
 const NOTCH_TOP := 44
 const NOTCH_BOTTOM := 34
 const NOTCH_SIDE := 48
 const RESIZED := Vector2i(1280, 900)
+## The widest amount under ten million, past any the shipped data reaches (a maxed base reads "3.8M / 3.8M").
+const WIDE_AMOUNT := "9.9M / 9.9M"
 
 
 func run(main: MainScript) -> void:
@@ -24,6 +27,16 @@ func run(main: MainScript) -> void:
 	check(meters == catalog.resources.size() and row.get_child_count() == meters + 1
 		and hud.drones_panel().get_index() == meters,
 		"the top bar's row holds the %d resource meters, then the drone meter (%d parts)" % [meters, row.get_child_count()])
+	# Each meter's icon, its sticker's edge and shadow included, ends before its amount's digits, at
+	# the amount shown and at the widest the meter shows (WIDE_AMOUNT).
+	for res: String in catalog.resources:
+		var meter := hud.resource_panel(res)
+		var icon: HudIcon = meter.find_children("*", "HudIcon", false, false)[0]
+		var label: Label = meter.find_children("*", "Label", false, false)[0]
+		for text: String in [label.text, WIDE_AMOUNT]:
+			var digits := _digits(label, text)
+			check(not icon.drawn_rect().intersects(digits), "the %s meter's icon (to %.1f) is clear of \"%s\" (from %.1f)"
+				% [res, icon.drawn_rect().end.x, text, digits.position.x])
 	await open_build_menu(main)
 	hud.tab_button(catalog.category_of("laser_turret")).pressed.emit()
 	var full := main.get_viewport().get_visible_rect()
@@ -89,3 +102,13 @@ func _touch(at: Vector2, pressed: bool) -> void:
 	touch.position = at
 	touch.pressed = pressed
 	Input.parse_input_event(touch)
+
+
+## `text` as `label` (a meter's amount, right-aligned) draws it, its outline included, in the meter's
+## coordinates.
+func _digits(label: Label, text: String) -> Rect2:
+	var font := label.get_theme_font(&"font")
+	var reach := label.get_theme_constant(&"outline_size") / float(Hud.OUTLINE_PER_PX)
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size(&"font_size")).x \
+		+ 2.0 * reach
+	return Rect2(label.get_rect().end.x + reach - width, 0.0, width, label.get_rect().size.y)

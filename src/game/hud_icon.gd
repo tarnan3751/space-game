@@ -1,36 +1,49 @@
 class_name HudIcon
 extends Control
-## A HUD badge drawn in code, vector, from no asset file: the icon at the left end of each
-## meter, the drone on the drone meter's coin (`DroneRing`), the unit glyphs of the queue
-## strip and the abilities' glyphs (docs/reference/hud.md, **Top bar**, **Unit glyphs**, **Ability
-## glyphs**). Each part of a silhouette is a flat fill in the
-## icon's colour, with a lighter highlight facet and a 2.5 px ink outline, over a 2 px ink
-## offset shadow under the whole icon. The shapes are laid out in a 40-unit box, scaled to
-## the rect they are painted into. A control draws only when it is built or resized, and the
-## whole icon is one triangle array, so one draw call (`Pen`). Any icon can wear a coin under it
-## (`coin`): a disc in the coin's colour with its light band and ink ring, the silhouette inset on it;
-## or stand in full colour on a flat disc (`disc`), as a meter's icon stands on paper.
+## A HUD icon drawn in code, vector, from no asset file, in the set the owner chose, "Sticker"
+## (docs/reference/hud.md, **Icons**): chunky objects in full colour, each part a flat fill with its
+## cel shading and an ink outline with round joins, cut out like a sticker, the whole silhouette
+## under a paper keyline, an ink edge past it and the HUD's hard shadow. Each icon has its own
+## colours; a caller that prints a mark in one colour for its role (the paper cross on a red close
+## button) gives that colour (`tint`). Every icon is drawn twice over: the large drawing above
+## SMALL_SIZE px, the small one at it and under (no keyline, no shadow, a heavier outline, the fine
+## details dropped, the strokes widened), picked by the size it is drawn at. The shapes are laid out
+## on a 64-unit box (ICON_BOX), scaled to the rect they are painted into; the sticker's edge reaches
+## a little past it. A control draws only when it is built or resized, and the whole icon is one
+## triangle array, so one draw call (`Pen`).
 
-## The box the silhouettes are laid out in, in units.
+## The box the Pen's own shapes are laid out in (fit(): the sector map's minimap), its outline, the
+## edge between two facets and the offset of a shape's shadow, in units.
 const BOX := 40.0
 const OUTLINE := 2.5
-## Inner edges between the facets of one part.
 const EDGE := 2.0
 const SHADOW_OFFSET := Vector2(2, 2)
-## The coin: its disc's radius, its ink ring, the most HSV value its fill keeps, how much lighter its
-## band is, the share of its height the band covers from the top, and the share of the rect the
-## silhouette is inset to.
-const COIN_RADIUS := 18.5
-const COIN_RING := 3.0
-const COIN_VALUE := 0.55
-const COIN_BAND_LIGHT := 0.15
-const COIN_BAND := 0.4
-const COIN_INSET := 0.7
-## The disc a meter's icon stands on (`disc`): a 4 px ink ring and a 3 px hard shadow round the
-## disc, the icon inset on it to DISC_INSET of its rect.
-const DISC_RING := 4.0
-const DISC_SHADOW := Vector2(3, 3)
-const DISC_INSET := 0.72
+## The icons' box, in units: the set's grid.
+const ICON_BOX := 64.0
+## At this size and under (the rect's shorter side, px) an icon takes its small drawing.
+const SMALL_SIZE := 32.0
+## The large drawing, in units: a part's ink outline, the paper keyline round the whole silhouette,
+## the ink past the keyline, and the hard shadow's offset.
+const STICKER_OUTLINE := 3.0
+const KEYLINE := 2.6
+const KEY_INK := 1.6
+const STICKER_SHADOW := Vector2(3, 3.6)
+## The small drawing's outline, in units, and how much wider its strokes are.
+const SMALL_OUTLINE := 4.6
+const SMALL_STROKE := 1.25
+## A detail's outline (a mark inside a part, not on the silhouette) as a share of a part's.
+const DETAIL_OUTLINE := 0.7
+## The most a sampled curve strays from the true one, in units: under a tenth of a pixel at 128 px.
+const CURVE_TOLERANCE := 0.04
+## The most bytes the tessellated icons kept hold (_drawings), counted from their arrays (a point eight
+## bytes, a colour sixteen): past it the oldest are dropped.
+const DRAWINGS_BYTES := 4 * 1024 * 1024
+## How far a placed curve may stray from its sampled points when they are thinned (px).
+const THIN := 0.12
+## How many numbers each path command takes (_path).
+const PATH_ARGS := {"M": 2, "L": 2, "H": 1, "V": 1, "A": 7, "C": 6, "Q": 4, "Z": 0}
+## A hole in a filled shape narrower than this (px) is filled over (_fill).
+const HOLE_MIN := 1.5
 ## The starburst ("starburst"): its points, its inner radius as a share of its outer, its turn, its
 ## ink outline and its hard shadow, in pixels.
 const BURST_POINTS := 12
@@ -38,547 +51,301 @@ const BURST_INNER := 0.74
 const BURST_TURN := 10.0
 const BURST_OUTLINE := 2.5
 const BURST_SHADOW := Vector2(3, 3)
-## The metal ingot's own colour, whatever the icon's: deeper than the metal's text colour, so the
-## ingot does not match the crystal's shards in value.
-const STEEL := Color("7fa6cc")
 
-## "metal", "crystal", "antimatter", "drones", "army" (the army's figure, on the training panel's
-## housing line), or a unit's crew, "human", "piloted" or "autonomous", or an ability's effect,
-## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear",
-## "alert", "info", "starburst", "speaker", "muted" or "scan", or one of the info panel's stat marks,
-## "hull", "damage", "range", "targets" or "hidden"; anything else draws a plain gem.
+## The resources, "metal", "crystal" and "antimatter", and "drones"; "army" (the army's housing);
+## a unit's crew, "human", "piloted" or "autonomous"; an ability's effect, "swarm", "emp" or
+## "strike"; a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear", "alert", "info",
+## "speaker", "muted" or "scan"; the info panel's stat marks, "hull", "damage", "range", "rate",
+## "targets" or "hidden"; or "starburst", a count's badge. Anything else draws a plain gem.
 var kind: String = ""
-var color: Color = Color.WHITE
-## A wing mark at the lower right: an air unit.
-var winged: bool = false
-## The coin under the icon, in this colour (at most COIN_VALUE in value); transparent for none.
-var coin: Color = Color.TRANSPARENT
-## A flat disc under the icon in this colour, a meter's paper disc; transparent for none.
-var disc: Color = Color.TRANSPARENT
+## The whole mark in one colour, its inner marks in ink or paper against it (a role's: the paper
+## cross on a red close button); transparent, the icon's own colours.
+var tint: Color = Color.TRANSPARENT
+
+## Each kind's drawing, parsed once from the table (_table).
+static var _icons: Dictionary[String, IconDef] = {}
+## The icons tessellated, each kind at each side in each tint ("kind:side:tint"), oldest first, and
+## the bytes their arrays hold; DRAWINGS_BYTES at most, the oldest dropped first past it (a walk
+## through the base's panels keeps about twenty, under a megabyte; every kind at ten sides, about four).
+static var _drawings: Dictionary[String, Drawing] = {}
+static var _drawings_bytes: int = 0
 
 
 func _draw() -> void:
 	var pen := Pen.new()
-	if disc.a > 0.0:
-		paint_on_disc(pen, kind, Rect2(Vector2.ZERO, size), color, disc)
-	else:
-		paint(pen, kind, Rect2(Vector2.ZERO, size), color, winged, coin)
+	paint(pen, kind, Rect2(Vector2.ZERO, size), tint)
 	pen.draw(self)
 
 
-## Adds the `icon` in full colour on a flat disc of `disc_color` filling `rect`, the disc in a
-## DISC_RING ink ring over a DISC_SHADOW hard shadow, the icon inset to DISC_INSET.
-static func paint_on_disc(pen: Pen, icon: String, rect: Rect2, tint: Color, disc_color: Color) -> void:
-	var radius := minf(rect.size.x, rect.size.y) / 2.0
-	var centre := rect.get_center()
-	var face := _ellipse(centre, Vector2(radius, radius), 0.0, TAU, 32)
-	pen.add_fill(_ellipse(centre + DISC_SHADOW, Vector2(radius, radius), 0.0, TAU, 32), Hud.INK, true)
-	pen.add_fill(face, disc_color, false)
-	pen.add_stroke(_ellipse(centre, Vector2.ONE * (radius - DISC_RING / 2.0), 0.0, TAU, 32), DISC_RING, Hud.INK, true)
-	var side := radius * 2.0 * DISC_INSET
-	paint(pen, icon, Rect2(centre - Vector2(side, side) / 2.0, Vector2(side, side)), tint)
+## What the icon draws covers, in its parent's coordinates: its rect, and past it, when the large
+## drawing, the sticker's keyline, ink edge and hard shadow (extent_of).
+func drawn_rect() -> Rect2:
+	return extent_of(get_rect())
 
 
-## Shows another icon; it redraws only when something changed.
-func show_icon(new_kind: String, new_winged: bool) -> void:
-	if new_kind == kind and new_winged == winged:
+## What an icon painted into `rect` covers: the box it is fitted to, grown by the sticker's keyline,
+## ink edge and antialiasing when the large drawing, its hard shadow further down and right.
+static func extent_of(rect: Rect2) -> Rect2:
+	var side := float(roundi(minf(rect.size.x, rect.size.y)))
+	var box := Rect2(rect.position + (rect.size - Vector2.ONE * side) * 0.5, Vector2.ONE * side)
+	if side <= SMALL_SIZE:
+		return box.grow(SMALL_OUTLINE / 2.0 * side / ICON_BOX + Pen.FEATHER / 2.0)
+	var scale := side / ICON_BOX
+	var grow := (STICKER_OUTLINE / 2.0 + KEYLINE + KEY_INK) * scale + Pen.FEATHER / 2.0
+	return box.grow_individual(grow, grow, grow + STICKER_SHADOW.x * scale, grow + STICKER_SHADOW.y * scale)
+
+
+## Shows another icon; it redraws only when it changed.
+func show_icon(new_kind: String) -> void:
+	if new_kind == kind:
 		return
 	kind = new_kind
-	winged = new_winged
 	queue_redraw()
 
 
-## Adds the `icon`, fitted to `rect`, to `pen`: every part's shadow, then the parts, the wing
-## mark last when `wing`; on a coin of `coin_color` filling `rect`, the icon inset on it, unless
-## `coin_color` is transparent.
-static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color, wing: bool = false,
-		coin_color: Color = Color.TRANSPARENT) -> void:
-	if coin_color.a > 0.0:
+## Adds the `icon`, fitted to `rect`, to `pen`: the large drawing, or the small one at SMALL_SIZE and
+## under; in its own colours, or all in `tint` unless it is transparent. The icon is a square of the
+## rect's shorter side rounded to a whole pixel, centred in the rect (a rect that is not square
+## leaves room either side of it), at the rect's own position, fractions of a pixel included. Each
+## kind at each side in each tint is tessellated once and kept (_drawings): painting it again only
+## copies its triangles into the pen at the square's corner.
+static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color = Color.TRANSPARENT) -> void:
+	if icon == "starburst":
 		pen.fit(rect)
-		_coin(pen, coin_color)
-		var side := minf(rect.size.x, rect.size.y) * COIN_INSET
-		rect = Rect2(rect.get_center() - Vector2(side, side) * 0.5, Vector2(side, side))
-	pen.fit(rect)
-	for shadow: bool in [true, false]:
-		pen.shadow = shadow
-		match icon:
-			"metal":
-				_ingot(pen, STEEL)
-			"crystal":
-				_shards(pen, tint)
-			"antimatter":
-				_orb(pen, tint)
-			"drones":
-				_drone(pen, tint)
-			"army":
-				_figure(pen, tint)
-			"human":
-				_helmet(pen, tint)
-			"piloted":
-				_tracked(pen, tint)
-			"autonomous":
-				_sensor_head(pen, tint)
-			"swarm":
-				_swarm(pen, tint)
-			"emp":
-				_burst(pen, tint)
-			"strike":
-				_strike(pen, tint)
-			"lock":
-				_padlock(pen, tint)
-			"clock":
-				_clock(pen, tint)
-			"chevron":
-				_chevron(pen, tint)
-			"star":
-				_star(pen, tint)
-			"skull":
-				_skull(pen, tint)
-			"cross":
-				_cross(pen, tint)
-			"gear":
-				_gear(pen, tint)
-			"alert":
-				_alert(pen, tint)
-			"info":
-				_info(pen, tint)
-			"starburst":
-				_starburst(pen, tint)
-			"speaker":
-				_speaker(pen, tint, false)
-			"muted":
-				_speaker(pen, tint, true)
-			"hull":
-				_shield(pen, tint)
-			"damage":
-				_blast(pen, tint)
-			"range":
-				_rings(pen, tint)
-			"targets":
-				_reticle(pen, tint)
-			"hidden":
-				_shut_eye(pen, tint)
-			"scan":
-				_scan(pen, tint)
-			_:
-				_gem(pen, tint)
-		if wing:
-			_wing(pen)
-	pen.shadow = false
+		for shadow: bool in [true, false]:
+			pen.shadow = shadow
+			_starburst(pen, Hud.GOLD if tint.a == 0.0 else tint)
+		pen.shadow = false
+		return
+	var side := roundi(minf(rect.size.x, rect.size.y))
+	if side <= 0:
+		return
+	var key := "%s:%d:%s" % [icon, side, tint.to_html()]
+	var drawing: Drawing = _drawings.get(key)
+	if drawing == null:
+		var fresh := Pen.new()
+		_tessellate(fresh, icon, side, tint)
+		drawing = fresh.flattened()
+		_keep(key, drawing)
+	pen.add_triangles(drawing.points, drawing.colors, rect.position + (rect.size - Vector2.ONE * side) * 0.5)
 
 
-## The coin: its shadow, a disc of `coin_color` at most COIN_VALUE in value, a lighter cel band
-## across its upper COIN_BAND, and its ink ring.
-static func _coin(pen: Pen, coin_color: Color) -> void:
-	var centre := Vector2(BOX, BOX) * 0.5
-	var disc := _ellipse(centre, Vector2(COIN_RADIUS, COIN_RADIUS), 0.0, TAU, 32)
-	var fill := Color.from_hsv(coin_color.h, coin_color.s, minf(coin_color.v, COIN_VALUE))
-	pen.shadow = true
-	pen.shape(disc, fill)
-	pen.shadow = false
-	pen.shape(disc, fill)
-	pen.facet(_cap(centre, COIN_RADIUS, COIN_RADIUS * (1.0 - 2.0 * COIN_BAND), true, 16),
-		fill.lightened(COIN_BAND_LIGHT))
-	pen.outline(disc, COIN_RING)
+## Keeps `drawing` under `key`, dropping the oldest drawings kept while they hold more than
+## DRAWINGS_BYTES.
+static func _keep(key: String, drawing: Drawing) -> void:
+	_drawings[key] = drawing
+	_drawings_bytes += drawing.bytes()
+	while _drawings_bytes > DRAWINGS_BYTES and _drawings.size() > 1:
+		var oldest: String = _drawings.keys()[0]
+		_drawings_bytes -= _drawings[oldest].bytes()
+		_drawings.erase(oldest)
 
 
-## A bar seen from the front and a little above: a trapezoid front, a lighter top face and a
-## darker end.
-static func _ingot(pen: Pen, tint: Color) -> void:
-	var front_left := Vector2(4, 32)
-	var front_right := Vector2(27, 32)
-	var top_left := Vector2(8, 20)
-	var top_right := Vector2(23, 20)
-	var depth := Vector2(8, -8)
-	var outline := PackedVector2Array([front_left, front_right, front_right + depth,
-		top_right + depth, top_left + depth, top_left])
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([top_left, top_right, top_right + depth, top_left + depth]), tint.lightened(0.45))
-	pen.facet(PackedVector2Array([front_right, top_right, top_right + depth, front_right + depth]), tint.darkened(0.25))
-	pen.edge(PackedVector2Array([top_left, top_right, front_right]))
-	pen.edge(PackedVector2Array([top_right, top_right + depth]))
-	pen.outline(outline)
+## Draws `icon`, `side` px square at the origin, into `pen`, as paint() describes.
+static func _tessellate(pen: Pen, icon: String, side: int, tint: Color) -> void:
+	var def := _def(icon)
+	var scale := side / ICON_BOX
+	var place := Transform2D(0.0, Vector2(scale, scale), 0.0, Vector2.ZERO)
+	var small := side <= SMALL_SIZE
+	var outline := (SMALL_OUTLINE if small else STICKER_OUTLINE) * scale
+	if not small:
+		# Under the whole icon, its silhouette three times: the hard shadow, the ink edge and the
+		# paper keyline.
+		var grow := (STICKER_OUTLINE / 2.0 + KEYLINE + KEY_INK) * scale
+		var cast := Transform2D(0.0, Vector2(scale, scale), 0.0, place.origin + STICKER_SHADOW * scale)
+		for layer: int in 3:
+			for part: Part in def.parts:
+				if part.silhouette:
+					_grown(pen, part, cast if layer == 0 else place, scale,
+						(STICKER_OUTLINE / 2.0 + KEYLINE) * scale if layer == 2 else grow,
+						Hud.PAPER if layer == 2 else Hud.INK)
+	for part: Part in def.parts:
+		if small and not part.small:
+			continue
+		_part(pen, def, part, place, scale, outline, small, tint)
 
 
-## A tall kite with a smaller one leaning on it, each with a lighter left face; broad enough that
-## the colour shows between the ink at 24 px, on a build card's cost row.
-static func _shards(pen: Pen, tint: Color) -> void:
-	_kite(pen, tint, Vector2(10, 9), Vector2(19, 20), Vector2(13, 37), Vector2(2, 23))
-	_kite(pen, tint, Vector2(25, 2), Vector2(38, 17), Vector2(24, 38), Vector2(13, 17))
+## The drawing of `icon`, parsed from the table once; a plain gem for an unknown kind.
+static func _def(icon: String) -> IconDef:
+	if _icons.is_empty():
+		_icons = _table()
+	return _icons.get(icon, _icons["gem"])
 
 
-static func _kite(pen: Pen, tint: Color, top: Vector2, right: Vector2, bottom: Vector2, left: Vector2) -> void:
-	var outline := PackedVector2Array([top, right, bottom, left])
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([top, bottom, left]), tint.lightened(0.45))
-	pen.edge(PackedVector2Array([top, bottom]))
-	pen.outline(outline)
+## `part`'s silhouette grown `grow` px past its edge, in `color`: a fill, or a stroke widened.
+static func _grown(pen: Pen, part: Part, place: Transform2D, scale: float, grow: float, color: Color) -> void:
+	if part.width > 0.0:
+		_fill(pen, _stroke(part, place, part.width * scale / 2.0 + grow), color)
+	else:
+		_fill(pen, Geometry2D.offset_polygon(_thin(place * part.lines[0]), grow, Geometry2D.JOIN_ROUND), color)
 
 
-## An orb with an orbit ring tilted across it: the ring's far half behind the orb, its near
-## half in front; a lighter cel band over the orb's upper half and a white highlight, so it is no
-## dark blob when small.
-static func _orb(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var ring_radii := Vector2(18, 6.5)
-	var tilt := -0.38
-	var ring_color := tint.lightened(0.35)
-	pen.band(_ellipse(centre, ring_radii, PI, TAU, 12, tilt), ring_color)
-	var orb := _ellipse(centre, Vector2(11, 11), 0.0, TAU, 24)
-	pen.shape(orb, tint)
-	pen.facet(_cap(centre, 11.0, 1.0, true, 12), tint.lightened(0.3))
-	pen.facet(_ellipse(Vector2(15.5, 14.5), Vector2(4.5, 3), 0.0, TAU, 12, -0.6), Color.WHITE)
-	pen.outline(orb)
-	pen.band(_ellipse(centre, ring_radii, 0.0, PI, 12, tilt), ring_color)
+## One part: a stroke over its ink one, or a fill, its shading and its ink outline. The outline is
+## drawn under the fill grown half its width, and the fill and its shading shrunk half its width over
+## it: the same pixels as an outline stroked over them.
+static func _part(pen: Pen, def: IconDef, part: Part, place: Transform2D, scale: float, outline: float,
+		small: bool, tint: Color) -> void:
+	var color := _colour(def, part, tint)
+	var width := outline * (DETAIL_OUTLINE if part.detail() else 1.0)
+	if part.width > 0.0:
+		var half := part.width * scale * (SMALL_STROKE if small else 1.0) / 2.0
+		if color != Hud.INK:
+			_fill(pen, _stroke(part, place, half + width), Hud.INK)
+		_fill(pen, _stroke(part, place, half), color)
+		return
+	var shape := _thin(place * part.lines[0])
+	var inner: Array[PackedVector2Array] = []
+	if color == Hud.INK:
+		inner.append(shape)
+	else:
+		_fill(pen, Geometry2D.offset_polygon(shape, width / 2.0, Geometry2D.JOIN_ROUND), Hud.INK)
+		inner = Geometry2D.offset_polygon(shape, -width / 2.0, Geometry2D.JOIN_ROUND)
+	_fill(pen, inner, color)
+	for shade: Part in part.shades:
+		if small and not shade.small:
+			continue
+		var shade_color := _colour(def, shade, tint)
+		var cut: Array[PackedVector2Array] = []
+		if shade.width > 0.0:
+			cut = _stroke(shade, place, shade.width * scale / 2.0)
+		else:
+			cut.append(_thin(place * shade.lines[0]))
+		if shade.role == "accent" or shade.role == "paper":
+			var ring := width * DETAIL_OUTLINE / 2.0
+			var edge: Array[PackedVector2Array] = []
+			var face: Array[PackedVector2Array] = []
+			for piece: PackedVector2Array in cut:
+				edge.append_array(Geometry2D.offset_polygon(piece, ring, Geometry2D.JOIN_ROUND))
+				face.append_array(Geometry2D.offset_polygon(piece, -ring, Geometry2D.JOIN_ROUND))
+			_fill(pen, _within(edge, inner), Hud.INK)
+			cut = face
+		_fill(pen, _within(cut, inner), shade_color)
 
 
-## The construction drone from the front and a little above, as it flies over a site: a domed
-## hull in the icon's colour, a light rim inside its ink round the dome and its belly a little
-## darker, with a highlight lobe at the top left and a dark visor band across its front holding a
-## white eye; a rotor arm out from each of its upper flanks, over the hull, to a light rotor disc
-## seen at an angle; the tool's nozzle under its belly, a light lens at its end.
-static func _drone(pen: Pen, tint: Color) -> void:
-	var nozzle := PackedVector2Array([Vector2(15.5, 25), Vector2(24.5, 25), Vector2(22.5, 33), Vector2(17.5, 33)])
-	pen.shape(nozzle, tint.darkened(0.15))
-	pen.facet(_ellipse(Vector2(20, 31.2), Vector2(2.2, 1.1), 0.0, TAU, 10), tint.lightened(0.7))
-	pen.outline(nozzle)
-	var centre := Vector2(20, 23)
-	var hull := _ellipse(centre, Vector2(12, 11), PI, TAU, 16)
-	hull.append_array(_ellipse(centre, Vector2(12, 5), 0.0, PI, 12).slice(1, 12))
-	pen.shape(hull, tint)
-	pen.facet(_ellipse(centre, Vector2(12, 5), 0.0, PI, 12), tint.darkened(0.18))
-	if not pen.shadow:
-		pen.add_stroke(pen.place(_ellipse(centre, Vector2(10.3, 9.3), PI * 1.06, PI * 1.94, 12)), 1.5,
-			tint.lightened(0.55), false)
-	pen.facet(_ellipse(Vector2(15, 14.8), Vector2(3.2, 1.6), 0.0, TAU, 12, -0.5), tint.lightened(0.7))
-	# A visor band round the dome's middle, dipping towards the eye at its front.
-	var visor := _ellipse(Vector2(20, 11), Vector2(11, 7.5), PI * 0.2, PI * 0.8, 8)
-	visor.append_array(_ellipse(Vector2(20, 12), Vector2(11.5, 10.5), PI * 0.8, PI * 0.2, 8))
-	pen.facet(visor, Hud.INK)
-	pen.facet(_ellipse(Vector2(20, 20.5), Vector2(3.8, 1.6), 0.0, TAU, 12), Color.WHITE)
-	pen.outline(hull)
-	for side: float in [-1.0, 1.0]:
-		pen.band(PackedVector2Array([Vector2(20 + side * 8.0, 17.5), Vector2(20 + side * 14.0, 13)]), tint.darkened(0.25))
-	for side: float in [-1.0, 1.0]:
-		var hub := Vector2(20 + side * 14.0, 11.5)
-		var disc := _ellipse(hub, Vector2(6.0, 2.6), 0.0, TAU, 16)
-		pen.shape(disc, tint.lightened(0.55))
-		pen.facet(_ellipse(hub + Vector2(-1.8, -0.8), Vector2(2.6, 0.9), 0.0, TAU, 10), Color(1, 1, 1, 0.85))
-		pen.outline(disc)
+## A part's colour: its role's in the icon's three colours (the body's, its light's, its dark's), ink,
+## paper or its accent's own; or, under a `tint`, the tint, its ink and paper marks in ink against a
+## light tint and in paper against a dark one.
+static func _colour(def: IconDef, part: Part, tint: Color) -> Color:
+	if tint.a > 0.0:
+		if part.role == "ink" or part.role == "paper":
+			return Hud.INK if tint.get_luminance() > 0.5 else Hud.PAPER
+		return tint
+	match part.role:
+		"body":
+			return def.base
+		"light":
+			return def.light
+		"dark":
+			return def.dark
+		"ink":
+			return Hud.INK
+		"paper":
+			return Hud.PAPER
+	return part.color
 
 
-## The army's figure: a head over a pair of rounded shoulders, each with a lighter facet.
-static func _figure(pen: Pen, tint: Color) -> void:
-	var shoulders := _ellipse(Vector2(20, 30), Vector2(13, 9), PI, TAU, 12)
-	shoulders.append_array(PackedVector2Array([Vector2(33, 37), Vector2(7, 37)]))
-	pen.shape(shoulders, tint)
-	pen.facet(_ellipse(Vector2(13, 27), Vector2(3.5, 2), 0.0, TAU, 10, -0.7), tint.lightened(0.5))
-	pen.outline(shoulders)
-	var head := _ellipse(Vector2(20, 12), Vector2(7, 7), 0.0, TAU, 16)
-	pen.shape(head, tint)
-	pen.facet(_ellipse(Vector2(17, 9), Vector2(2.6, 1.8), 0.0, TAU, 10, -0.6), tint.lightened(0.55))
-	pen.outline(head)
+## `part`'s stroke `half` px either side of its lines, round joined, its ends round or square cut.
+static func _stroke(part: Part, place: Transform2D, half: float) -> Array[PackedVector2Array]:
+	var end := Geometry2D.END_JOINED if part.closed else (Geometry2D.END_ROUND if part.round_cap else Geometry2D.END_BUTT)
+	var out: Array[PackedVector2Array] = []
+	for line: PackedVector2Array in part.lines:
+		out.append_array(Geometry2D.offset_polyline(_thin(place * line), half, Geometry2D.JOIN_ROUND, end))
+	return out
 
 
-## A human unit: a space helmet from the front, a dome over two cheek guards, with a cyan visor
-## across it and a glint on the dome and the visor.
-static func _helmet(pen: Pen, tint: Color) -> void:
-	var helmet := _ellipse(Vector2(20, 21), Vector2(14, 14), PI, TAU, 16)
-	helmet.append_array(PackedVector2Array([Vector2(33, 30), Vector2(28, 34), Vector2(12, 34), Vector2(7, 30)]))
-	pen.shape(helmet, tint)
-	pen.facet(_ellipse(Vector2(14, 12), Vector2(4, 2.4), 0.0, TAU, 10, -0.6), tint.lightened(0.55))
-	pen.outline(helmet)
-	var visor := PackedVector2Array([Vector2(9, 18), Vector2(31, 18), Vector2(29, 27), Vector2(11, 27)])
-	pen.facet(visor, Hud.ACCENT)
-	pen.facet(PackedVector2Array([Vector2(12, 19.5), Vector2(17, 19.5), Vector2(15, 25), Vector2(13, 25)]),
-		Color(1, 1, 1, 0.7))
-	pen.outline(visor)
+## `points` (px) with the points dropped that the line from the last point kept to a later one
+## passes within THIN of: the curves are sampled for the largest icon, finer than a smaller one needs.
+static func _thin(points: PackedVector2Array) -> PackedVector2Array:
+	var kept := PackedVector2Array([points[0]])
+	var from := 0
+	var to := 2
+	while to < points.size():
+		var start := points[from]
+		var end := points[to]
+		var straight := true
+		for k: int in range(from + 1, to):
+			if Geometry2D.get_closest_point_to_segment(points[k], start, end).distance_squared_to(points[k]) > THIN * THIN:
+				straight = false
+				break
+		if not straight:
+			from = to - 1
+			kept.append(points[from])
+		to += 1
+	kept.append(points[points.size() - 1])
+	return kept
 
 
-## A piloted unit: a cyan cockpit canopy on a hull over a track with three wheels.
-static func _tracked(pen: Pen, tint: Color) -> void:
-	var track := _ellipse(Vector2(9, 32), Vector2(5, 5), PI / 2.0, PI * 1.5, 6)
-	track.append_array(_ellipse(Vector2(31, 32), Vector2(5, 5), -PI / 2.0, PI / 2.0, 6))
-	pen.shape(track, tint.darkened(0.35))
-	for x: float in [10.0, 20.0, 30.0]:
-		pen.facet(_ellipse(Vector2(x, 32), Vector2(3, 3), 0.0, TAU, 10), tint.lightened(0.25))
-		pen.facet(_ellipse(Vector2(x, 32), Vector2(1.2, 1.2), 0.0, TAU, 8), Hud.INK)
-	pen.outline(track)
-	var hull := PackedVector2Array([Vector2(6, 27), Vector2(34, 27), Vector2(30, 19), Vector2(10, 19)])
-	pen.shape(hull, tint)
-	pen.facet(PackedVector2Array([Vector2(10, 19), Vector2(14, 19), Vector2(11, 27), Vector2(6, 27)]),
-		tint.lightened(0.45))
-	pen.outline(hull)
-	var canopy := _ellipse(Vector2(20, 19), Vector2(8, 9), PI, TAU, 12)
-	pen.shape(canopy, Hud.ACCENT)
-	pen.facet(_ellipse(Vector2(17, 14), Vector2(2.4, 1.5), 0.0, TAU, 10, -0.7), Color(1, 1, 1, 0.8))
-	pen.outline(canopy)
+## The parts of `shapes` inside `region` (simple polygons each).
+static func _within(shapes: Array[PackedVector2Array], region: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for shape: PackedVector2Array in shapes:
+		for area: PackedVector2Array in region:
+			out.append_array(Geometry2D.intersect_polygons(shape, area))
+	return out
 
 
-## An autonomous unit: a block head with a sensor slit and a cyan eye, an antenna on top, on a
-## neck and a shoulder bar.
-static func _sensor_head(pen: Pen, tint: Color) -> void:
-	var shoulders := PackedVector2Array([Vector2(7, 38), Vector2(33, 38), Vector2(30, 32), Vector2(10, 32)])
-	pen.shape(shoulders, tint.darkened(0.3))
-	pen.outline(shoulders)
-	pen.band(PackedVector2Array([Vector2(20, 8), Vector2(20, 3.5)]), tint.lightened(0.3))
-	var bulb := _ellipse(Vector2(20, 3.5), Vector2(2.4, 2.4), 0.0, TAU, 10)
-	pen.shape(bulb, Hud.ACCENT)
-	pen.outline(bulb)
-	var head := _rounded_square(Vector2(20, 19), 12.0, 4.0)
-	pen.shape(head, tint)
-	pen.facet(_ellipse(Vector2(13, 11), Vector2(3, 1.8), 0.0, TAU, 10, -0.6), tint.lightened(0.55))
-	pen.outline(head)
-	var slit := PackedVector2Array([Vector2(11, 16), Vector2(29, 16), Vector2(29, 22), Vector2(11, 22)])
-	pen.facet(slit, Hud.INK)
-	pen.facet(_ellipse(Vector2(20, 19), Vector2(3.6, 2.2), 0.0, TAU, 12), Hud.ACCENT)
-	pen.facet(_ellipse(Vector2(19, 18.3), Vector2(1.2, 0.8), 0.0, TAU, 8), Color.WHITE)
+## Fills `polygons`, as Geometry2D's boolean and offset functions return them: outer contours and the
+## holes in them, wound the other way. A contour with a hole is cut in two across the hole, the halves
+## overlapping by up to a pixel, so their feathers leave no seam; a hole under HOLE_MIN px across is
+## filled over.
+static func _fill(pen: Pen, polygons: Array[PackedVector2Array], color: Color, depth: int = 0) -> void:
+	if polygons.size() == 1:
+		_fill_simple(pen, polygons[0], color)
+		return
+	var holes: Array[PackedVector2Array] = []
+	var outers: Array[PackedVector2Array] = []
+	for polygon: PackedVector2Array in polygons:
+		var hole := false
+		for other: PackedVector2Array in polygons:
+			if other != polygon and Geometry2D.is_polygon_clockwise(other) != Geometry2D.is_polygon_clockwise(polygon) \
+					and Geometry2D.is_point_in_polygon(polygon[0], other):
+				hole = true
+				break
+		if hole:
+			holes.append(polygon)
+		else:
+			outers.append(polygon)
+	for outer: PackedVector2Array in outers:
+		var inside: Array[PackedVector2Array] = []
+		var cut_through := Rect2()
+		for hole: PackedVector2Array in holes:
+			var box := _bounds(hole)
+			if box.size.x >= HOLE_MIN and Geometry2D.is_point_in_polygon(hole[0], outer):
+				inside.append(hole)
+				cut_through = box
+		if inside.is_empty() or depth > 4:
+			_fill_simple(pen, outer, color)
+			continue
+		var bounds := _bounds(outer).grow(2.0)
+		var cut := cut_through.get_center().x
+		var overlap := minf(Pen.FEATHER, cut_through.size.x / 4.0)
+		for half: Rect2 in [Rect2(bounds.position, Vector2(cut + overlap - bounds.position.x, bounds.size.y)),
+				Rect2(Vector2(cut - overlap, bounds.position.y), Vector2(bounds.end.x - cut + overlap, bounds.size.y))]:
+			var pieces := Geometry2D.intersect_polygons(outer, InkBox.corners(half))
+			for hole: PackedVector2Array in inside:
+				var left: Array[PackedVector2Array] = []
+				for piece: PackedVector2Array in pieces:
+					left.append_array(Geometry2D.clip_polygons(piece, hole))
+				pieces = left
+			_fill(pen, pieces, color, depth + 1)
 
 
-## The air mark: a swept wing, white with its ink outline, at the box's lower right.
-static func _wing(pen: Pen) -> void:
-	var wing := PackedVector2Array([Vector2(24, 31), Vector2(39, 24), Vector2(36, 31), Vector2(28, 38)])
-	pen.shape(wing, Hud.TEXT)
-	pen.outline(wing)
+## A simple polygon filled, its edge antialiased: shrunk half a pixel, thinned, then feathered a pixel
+## out.
+static func _fill_simple(pen: Pen, polygon: PackedVector2Array, color: Color) -> void:
+	var shrunk := Geometry2D.offset_polygon(polygon, -0.5 * Pen.FEATHER, Geometry2D.JOIN_MITER)
+	if shrunk.is_empty():
+		pen.add_fill(polygon, color, true)
+	for piece: PackedVector2Array in shrunk:
+		# The offsets' round joins sample their arcs finely: thinned like a curve.
+		pen.add_fill(_thin(piece) if piece.size() > 3 else piece, color, true)
 
 
-## A square `half` across each way of `centre`, its corners rounded to `radius`.
-static func _rounded_square(centre: Vector2, half: float, radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	var inset := half - radius
-	for corner: int in 4:
-		var angle := -PI / 2.0 + corner * PI / 2.0
-		var at := centre + Vector2(signf(cos(angle + PI / 4.0)), signf(sin(angle + PI / 4.0))) * inset
-		points.append_array(_ellipse(at, Vector2(radius, radius), angle, angle + PI / 2.0, 4))
-	return points
-
-
-## The repair swarm: three fat nanites of three sizes overlapping, the largest in front with a
-## white "+" on it in its ink outline.
-static func _swarm(pen: Pen, tint: Color) -> void:
-	_blob(pen, Vector2(24, 9.5), 6.5, tint)
-	_blob(pen, Vector2(30, 22), 8.0, tint)
-	_blob(pen, Vector2(15.5, 25), 12.5, tint)
-	var cross := _plus(Vector2(15.5, 25.5), 8.0, 3.1)
-	pen.shape(cross, Color.WHITE)
-	pen.outline(cross)
-
-
-## A round nanite: its fill, a darker band across its lower part, a white highlight at its upper
-## left and its ink outline.
-static func _blob(pen: Pen, centre: Vector2, radius: float, tint: Color) -> void:
-	var disc := _ellipse(centre, Vector2(radius, radius), 0.0, TAU, 20)
-	pen.shape(disc, tint)
-	pen.facet(_cap(centre, radius, radius * 0.35, false, 10), tint.darkened(0.3))
-	pen.facet(_ellipse(centre + Vector2(-0.38, -0.4) * radius, Vector2(0.3, 0.2) * radius, 0.0, TAU, 10, -0.7),
-		Color.WHITE)
-	pen.outline(disc)
-
-
-## The EMP: three thick concentric arcs opening upward, each with a lighter inner edge, and a slim
-## white zigzag bolt down through them, its jog below the innermost arc so all three show either
-## side of it.
-static func _burst(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 2)
-	var half := deg_to_rad(38.0)
-	for band: Vector2 in [Vector2(9, 15), Vector2(18, 24), Vector2(27, 33)]:
-		var arc := _arc_band(centre, band.x, band.y, PI / 2.0 - half, PI / 2.0 + half, 10)
-		pen.shape(arc, tint)
-		pen.facet(_arc_band(centre, band.x, band.x + 2.5, PI / 2.0 - half, PI / 2.0 + half, 10),
-			tint.lightened(0.55))
-		pen.outline(arc)
-	var bolt := PackedVector2Array([Vector2(21, 0), Vector2(26, 0), Vector2(22.5, 20), Vector2(27, 20),
-		Vector2(16, 40), Vector2(18, 26), Vector2(14, 26)])
-	pen.shape(bolt, Color.WHITE)
-	pen.facet(PackedVector2Array([Vector2(22.5, 20), Vector2(27, 20), Vector2(16, 40), Vector2(20, 25)]),
-		tint.lightened(0.7))
-	pen.outline(bolt)
-
-
-## The orbital strike: a thick white crosshair, a ring in four arcs between four bars round a dot
-## of the colour, broken by a hazard-yellow bolt falling into it from the upper right, its corner
-## kept inside a coin's ring.
-static func _strike(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(19, 21)
-	var gap := deg_to_rad(16.0)
-	for quarter: int in 4:
-		var from := quarter * PI / 2.0
-		var arc := _arc_band(centre, 8.5, 14.0, from + gap, from + PI / 2.0 - gap, 6)
-		pen.shape(arc, Color.WHITE)
-		pen.outline(arc)
-	for along: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		var side := along.orthogonal() * 2.6
-		var bar := PackedVector2Array([centre + along * 5.0 + side, centre + along * 18.5 + side,
-			centre + along * 18.5 - side, centre + along * 5.0 - side])
-		pen.shape(bar, Color.WHITE)
-		pen.outline(bar)
-	var dot := _ellipse(centre, Vector2(3, 3), 0.0, TAU, 12)
-	pen.shape(dot, tint)
-	pen.outline(dot)
-	var bolt := PackedVector2Array([Vector2(28, 3), Vector2(37, 3), Vector2(31, 12), Vector2(36, 12),
-		Vector2(19, 27), Vector2(23.5, 16), Vector2(19, 16)])
-	pen.shape(bolt, MaterialKit.HAZARD)
-	pen.facet(PackedVector2Array([Vector2(28, 3), Vector2(32, 3), Vector2(23.5, 16), Vector2(19, 16)]),
-		MaterialKit.HAZARD.lightened(0.55))
-	pen.outline(bolt)
-
-
-## A "+" round `centre`, each arm `reach` from it and `half` either side of its axis.
-static func _plus(centre: Vector2, reach: float, half: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for corner: Vector2 in [Vector2(-half, -reach), Vector2(half, -reach), Vector2(half, -half),
-			Vector2(reach, -half), Vector2(reach, half), Vector2(half, half), Vector2(half, reach),
-			Vector2(-half, reach), Vector2(-half, half), Vector2(-reach, half), Vector2(-reach, -half),
-			Vector2(-half, -half)]:
-		points.append(centre + corner)
-	return points
-
-
-## A thick arc round `centre` between radii `inner` and `outer`, from angle `from` to `to`: the
-## outer edge in `steps`, then the inner one back.
-static func _arc_band(centre: Vector2, inner: float, outer: float, from: float, to: float,
-		steps: int) -> PackedVector2Array:
-	var points := _ellipse(centre, Vector2(outer, outer), from, to, steps)
-	var back := _ellipse(centre, Vector2(inner, inner), from, to, steps)
-	back.reverse()
-	points.append_array(back)
-	return points
-
-
-## A padlock: an ink shackle arch, open enough that its hole shows, over a chunky body in the colour with a lighter left face and
-## an ink keyhole, so on a yellow strip a paper one reads as a padlock, not an ink arch.
-static func _padlock(pen: Pen, tint: Color) -> void:
-	var shackle := _ellipse(Vector2(20, 16), Vector2(10.5, 10.5), PI, TAU, 12)
-	shackle.append_array(PackedVector2Array([Vector2(30.5, 22), Vector2(27, 22)]))
-	var inside := _ellipse(Vector2(20, 16), Vector2(7, 7), PI, TAU, 12)
-	inside.reverse()
-	shackle.append_array(inside)
-	shackle.append_array(PackedVector2Array([Vector2(13, 22), Vector2(9.5, 22)]))
-	# No shadow of its own: it would fill the shackle's hole.
-	pen.facet(shackle, Hud.INK)
-	pen.outline(shackle)
-	var body := _rounded_rect(Rect2(6, 19, 28, 19), 4.0)
-	pen.shape(body, tint)
-	pen.facet(PackedVector2Array([Vector2(9, 21), Vector2(15, 21), Vector2(15, 36), Vector2(9, 36)]),
-		tint.lightened(0.4))
-	pen.outline(body)
-	pen.facet(PackedVector2Array([Vector2(18.2, 27), Vector2(21.8, 27), Vector2(22.5, 33), Vector2(17.5, 33)]),
-		Hud.INK)
-	pen.facet(_ellipse(Vector2(20, 26), Vector2(3, 3), 0.0, TAU, 10), Hud.INK)
-
-
-## A clock: a disc with a lighter cel band across its top, four ink ticks, a long ink hand up, a
-## short one to the right and an ink hub.
-static func _clock(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var face := _ellipse(centre, Vector2(17, 17), 0.0, TAU, 28)
-	pen.shape(face, tint)
-	pen.facet(_cap(centre, 17.0, 4.0, true, 14), tint.lightened(0.35))
-	pen.outline(face)
-	for along: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		pen.edge(PackedVector2Array([centre + along * 11.5, centre + along * 14.5]))
-	pen.band(PackedVector2Array([centre, centre + Vector2(0, -11)]), Hud.INK)
-	pen.band(PackedVector2Array([centre, centre + Vector2(8, 3.5)]), Hud.INK)
-	pen.facet(_ellipse(centre, Vector2(3, 3), 0.0, TAU, 10), Hud.INK)
-
-
-## A right-pointing chevron: two thick arms meeting at a point 12 units ahead of their notch, the
-## upper arm lighter.
-static func _chevron(pen: Pen, tint: Color) -> void:
-	var outline := PackedVector2Array([Vector2(10, 5), Vector2(20, 5), Vector2(32, 20), Vector2(20, 35),
-		Vector2(10, 35), Vector2(22, 20)])
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([Vector2(10, 5), Vector2(20, 5), Vector2(32, 20), Vector2(22, 20)]),
-		tint.lightened(0.4))
-	pen.outline(outline)
-
-
-## A five-point star: a lighter facet down one side of each point, and the ink outline.
-static func _star(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 21.5)
-	var points := PackedVector2Array()
-	for k: int in 10:
-		var radius := 19.0 if k % 2 == 0 else 8.0
-		var angle := -PI / 2.0 + PI * k / 5.0
-		points.append(centre + Vector2(cos(angle), sin(angle)) * radius)
-	pen.shape(points, tint)
-	for k: int in 5:
-		pen.facet(PackedVector2Array([points[k * 2], centre, points[(k * 2 + 9) % 10]]), tint.lightened(0.35))
-	pen.outline(points)
-
-
-## A comic skull: a round cranium over a narrower jaw, a lighter facet on the brow, ink eye
-## sockets, nose and teeth.
-static func _skull(pen: Pen, tint: Color) -> void:
-	var outline := _ellipse(Vector2(20, 17), Vector2(15, 14), PI * 0.72, PI * 2.28, 20)
-	outline.append_array(PackedVector2Array([Vector2(28, 30), Vector2(27, 37), Vector2(13, 37), Vector2(12, 30)]))
-	pen.shape(outline, tint)
-	pen.facet(_ellipse(Vector2(13, 9.5), Vector2(4.5, 2.6), 0.0, TAU, 10, -0.6), tint.lightened(0.6))
-	pen.outline(outline)
-	for x: float in [13.5, 26.5]:
-		pen.facet(_ellipse(Vector2(x, 19.5), Vector2(4.6, 5), 0.0, TAU, 12), Hud.INK)
-	pen.facet(PackedVector2Array([Vector2(20, 24.5), Vector2(22.5, 28.5), Vector2(17.5, 28.5)]), Hud.INK)
-	for x: float in [16.5, 20.0, 23.5]:
-		pen.edge(PackedVector2Array([Vector2(x, 31.5), Vector2(x, 37)]))
-
-
-## An "x": two thick bars crossed at the box's centre, the upper left arm lighter.
-static func _cross(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var outline := PackedVector2Array()
-	for point: Vector2 in _plus(centre, 17.0, 5.0):
-		outline.append(centre + (point - centre).rotated(PI / 4.0))
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([outline[9], outline[10], outline[11], centre]), tint.lightened(0.4))
-	pen.outline(outline)
-
-
-## A cog: eight square teeth round a body with a lighter cel band across its top, and its hole, an
-## ink ring round the paper (it sits on the settings button).
-static func _gear(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var outline := PackedVector2Array()
-	for k: int in 8:
-		var angle := TAU * k / 8.0
-		for step: Vector2 in [Vector2(-0.3, 13.0), Vector2(-0.18, 18.0), Vector2(0.18, 18.0), Vector2(0.3, 13.0),
-				Vector2(TAU / 16.0, 13.0)]:
-			outline.append(centre + Vector2.from_angle(angle + step.x) * step.y)
-	pen.shape(outline, tint)
-	pen.facet(_cap(centre, 13.0, 3.0, true, 14), tint.lightened(0.35))
-	pen.outline(outline)
-	pen.facet(_ellipse(centre, Vector2(6.5, 6.5), 0.0, TAU, 16), Hud.INK)
-	pen.facet(_ellipse(centre, Vector2(4.0, 4.0), 0.0, TAU, 16), Hud.PAPER)
-
-
-## A refusal's mark: a disc in the colour with a lighter cel band across its top and a white "!",
-## a bar over a dot, each in its ink outline.
-static func _alert(pen: Pen, tint: Color) -> void:
-	_mark_disc(pen, tint)
-	var bar := PackedVector2Array([Vector2(16.5, 8), Vector2(23.5, 8), Vector2(22, 24), Vector2(18, 24)])
-	pen.shape(bar, Color.WHITE)
-	pen.outline(bar)
-	var dot := _ellipse(Vector2(20, 30), Vector2(3.4, 3.4), 0.0, TAU, 12)
-	pen.shape(dot, Color.WHITE)
-	pen.outline(dot)
-
-
-## Information's mark: a disc in the colour (the toast's is ink) with a lighter cel band across its
-## top and a paper "i".
-static func _info(pen: Pen, tint: Color) -> void:
-	_mark_disc(pen, tint)
-	pen.facet(_ellipse(Vector2(20, 11), Vector2(3.4, 3.4), 0.0, TAU, 12), Hud.PAPER)
-	pen.facet(PackedVector2Array([Vector2(16, 16.5), Vector2(23, 16.5), Vector2(23, 29), Vector2(25, 29),
-		Vector2(25, 32), Vector2(15, 32), Vector2(15, 29), Vector2(17.5, 29), Vector2(17.5, 19.5), Vector2(16, 19.5)]),
-		Hud.PAPER)
-
-
-## A toast mark's disc: the colour, a lighter band across its top, an ink outline.
-static func _mark_disc(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var disc := _ellipse(centre, Vector2(18, 18), 0.0, TAU, 28)
-	pen.shape(disc, tint)
-	pen.facet(_cap(centre, 18.0, 6.0, true, 14), tint.lightened(0.3))
-	pen.outline(disc)
+static func _bounds(points: PackedVector2Array) -> Rect2:
+	var box := Rect2(points[0], Vector2.ZERO)
+	for point: Vector2 in points:
+		box = box.expand(point)
+	return box
 
 
 ## A starburst of BURST_POINTS points round the box's centre, its inner radius BURST_INNER of its
@@ -599,144 +366,479 @@ static func _starburst(pen: Pen, tint: Color) -> void:
 	pen.add_stroke(pen.place(points), BURST_OUTLINE, Hud.INK, true)
 
 
-## The settings' Mute button's marks: a speaker, a box and its cone with a lighter face on the box,
-## and two sound waves beside it as ink bands ("speaker"); or, `muted`, the speaker with an "x" in
-## its colour where the waves were ("muted").
-static func _speaker(pen: Pen, tint: Color, muted: bool) -> void:
-	var outline := PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(22, 5), Vector2(22, 35),
-		Vector2(12, 26), Vector2(4, 26)])
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([Vector2(4, 14), Vector2(12, 14), Vector2(12, 26), Vector2(4, 26)]),
-		tint.lightened(0.35))
-	pen.edge(PackedVector2Array([Vector2(12, 14), Vector2(12, 26)]))
-	pen.outline(outline)
-	if not muted:
-		for radius: float in [7.0, 13.0]:
-			pen.band(_ellipse(Vector2(23, 20), Vector2(radius, radius), -PI / 4.0, PI / 4.0, 8), tint)
-		return
-	var centre := Vector2(32, 20)
-	var cross := PackedVector2Array()
-	for point: Vector2 in _plus(centre, 8.5, 2.8):
-		cross.append(centre + (point - centre).rotated(PI / 4.0))
-	pen.shape(cross, tint)
-	pen.outline(cross)
+## An icon tessellated: its triangles, three points each and no indices, for a square at the origin,
+## and each point's colour. Shared: a pen copies them, never keeps them.
+class Drawing:
+	var points: PackedVector2Array
+	var colors: PackedColorArray
+
+	## What its arrays hold: a point is two floats, a colour four.
+	func bytes() -> int:
+		return points.size() * 8 + colors.size() * 16
 
 
-## The hull's mark: a shield, a flat top over sides curving to a point, its left half lighter.
-static func _shield(pen: Pen, tint: Color) -> void:
-	var outline := PackedVector2Array([Vector2(6, 7), Vector2(20, 3), Vector2(34, 7), Vector2(34, 19)])
-	outline.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), 0.0, PI / 2.0, 8).slice(1))
-	outline.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), PI / 2.0, PI, 8).slice(1))
-	pen.shape(outline, tint)
-	var half := PackedVector2Array([Vector2(6, 7), Vector2(20, 3)])
-	half.append_array(PackedVector2Array([Vector2(20, 37)]))
-	half.append_array(_ellipse(Vector2(20, 19), Vector2(14, 18), PI / 2.0, PI, 8).slice(1))
-	pen.facet(half, tint.lightened(0.4))
-	pen.edge(PackedVector2Array([Vector2(20, 3), Vector2(20, 37)]))
-	pen.outline(outline)
+# --- The set: every icon's parts on the 64-unit box ---------------------------------
+
+## One icon's drawing: its three colours (its body's, its light's and its dark's) and its parts, in
+## the order they are drawn.
+class IconDef:
+	var base: Color
+	var light: Color
+	var dark: Color
+	var parts: Array[Part] = []
+
+	func _init(base_color: String, light_color: String, dark_color: String, all: Array) -> void:
+		base = Color(base_color)
+		light = Color(light_color)
+		dark = Color(dark_color)
+		parts.assign(all)
 
 
-## The damage's mark: a comic blast, eight uneven points round a lighter core.
-static func _blast(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var outline := PackedVector2Array()
-	var reach: Array[float] = [19.0, 13.0, 17.0, 12.0, 19.0, 12.5, 16.0, 13.0, 18.5, 12.0, 17.0, 13.5, 19.0, 12.0,
-		16.5, 12.5]
-	for k: int in reach.size():
-		outline.append(centre + Vector2.from_angle(-PI / 2.0 + TAU * k / reach.size()) * reach[k])
-	pen.shape(outline, tint)
-	pen.facet(_ellipse(centre, Vector2(7, 7), 0.0, TAU, 14), tint.lightened(0.55))
-	pen.outline(outline)
+## A part of an icon: its lines on the box (the first is a filled part's outline; a stroked one has
+## any number), its role (which of the icon's colours it takes: "body", "light", "dark", "ink", "paper",
+## or "accent", in its own colour), a stroke's width (0 for a fill) and its ends, whether it belongs to
+## the silhouette under the icon, whether the small drawing keeps it, and the shading drawn over its
+## fill (parts too). Built by the table's helpers (_poly, _circ and so on) and these setters, which
+## return the part.
+class Part:
+	var lines: Array[PackedVector2Array] = []
+	var closed: bool = true
+	var role: String = "body"
+	var color: Color = Color.WHITE
+	var width: float = 0.0
+	var round_cap: bool = true
+	var silhouette: bool = true
+	var small: bool = true
+	var shades: Array[Part] = []
+
+	## The part takes `new_role`; the silhouette holds a body, its light and its dark, and no mark.
+	func as_role(new_role: String) -> Part:
+		role = new_role
+		silhouette = role == "body" or role == "light" or role == "dark"
+		return self
+
+	func dark() -> Part:
+		return as_role("dark")
+
+	func light() -> Part:
+		return as_role("light")
+
+	func ink() -> Part:
+		return as_role("ink")
+
+	func paper() -> Part:
+		return as_role("paper")
+
+	func accent(hex: String) -> Part:
+		color = Color(hex)
+		return as_role("accent")
+
+	## Stroked `stroke_width` wide rather than filled.
+	func stroked(stroke_width: float) -> Part:
+		width = stroke_width
+		return self
+
+	## A stroke's ends cut square at its ends rather than round.
+	func butt() -> Part:
+		round_cap = false
+		return self
+
+	func sil(on: bool) -> Part:
+		silhouette = on
+		return self
+
+	## A detail the small drawing drops.
+	func large() -> Part:
+		small = false
+		return self
+
+	func shaded(over: Array) -> Part:
+		shades.assign(over)
+		return self
+
+	## A mark inside the icon rather than on its silhouette: its outline is thinner.
+	func detail() -> bool:
+		return not silhouette and (role == "ink" or role == "paper" or role == "accent")
 
 
-## The range's mark: a radar's dish from above, a lighter rim round a disc of the colour with an
-## inner ring and a dot at its middle.
-static func _rings(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	var rim := _ellipse(centre, Vector2(18, 18), 0.0, TAU, 24)
-	pen.shape(rim, tint.lightened(0.35))
-	pen.facet(_ellipse(centre, Vector2(12.5, 12.5), 0.0, TAU, 24), tint)
-	pen.edge(_ellipse(centre, Vector2(12.5, 12.5), 0.0, TAU, 24))
-	pen.edge(_ellipse(centre, Vector2(7, 7), 0.0, TAU, 18))
-	pen.facet(_ellipse(centre, Vector2(3, 3), 0.0, TAU, 10), Hud.INK)
-	pen.outline(rim)
+## Every icon (tools/harness/out/ui-icons/gen_icons.py's ICONS, set A): its colours and its parts.
+static func _table() -> Dictionary[String, IconDef]:
+	var speaker := [6, 24, 18, 24, 32, 11, 32, 53, 18, 40, 6, 40]
+	var icons: Dictionary[String, IconDef] = {
+		"metal": IconDef.new("7FB2EE", "D6E8FF", "4470B0", [
+			_poly([52, 17, 46, 30, 51, 51, 59, 36]).dark(),
+			_poly([12, 30, 46, 30, 51, 51, 7, 51]).shaded([_rr(19, 37, 20, 7, 2).dark().large()]),
+			_poly([19, 17, 52, 17, 46, 30, 12, 30]).light(),
+		]),
+		"crystal": IconDef.new("D05CFF", "F3CBFF", "8A22C8", [
+			_poly([15, 25, 24, 34, 23, 56, 11, 56, 6, 39]).shaded([_poly([15, 25, 6, 39, 11, 56, 15, 56]).light()]),
+			_poly([49, 27, 58, 41, 53, 56, 41, 56, 40, 36]).shaded([_poly([49, 27, 58, 41, 53, 56, 49, 56]).dark()]),
+			_poly([32, 5, 43, 25, 37, 57, 27, 57, 21, 25]).shaded([_poly([32, 5, 21, 25, 27, 57, 32, 57]).light(),
+				_poly([32, 5, 43, 25, 32, 25]).dark().large()]),
+		]),
+		"antimatter": IconDef.new("6B5BFF", "FFE135", "3A2BC0", [
+			_ell(32, 32, 28, 10.5, -38).accent("FF4FC3").stroked(4.6).sil(true),
+			_ell(32, 32, 28, 10.5, 38).accent("FF4FC3").stroked(4.6).sil(true).large(),
+			_circ(32, 32, 11.5).shaded([_path("M32,20.5 A11.5,11.5 0 0 1 32,43.5 A17,17 0 0 0 32,20.5 Z").dark(),
+				_circ(28.5, 28.5, 3.6).paper().large()]),
+			_circ(53.5, 14.5, 4.6).accent("FFE135").sil(true),
+			_circ(10.5, 14.5, 4.6).accent("FFE135").sil(true).large(),
+		]),
+		"drones": IconDef.new("3EDCFF", "C6F6FF", "1593C4", [
+			_poly([23, 45, 18, 57, 24, 57, 28, 47]).dark(),
+			_poly([41, 45, 46, 57, 40, 57, 36, 47]).dark(),
+			_rr(8, 21, 6, 9, 2).dark(),
+			_rr(50, 21, 6, 9, 2).dark(),
+			_rr(6, 26, 52, 8, 4).dark(),
+			_ell(11, 17, 11, 4.2, 0).paper().sil(true),
+			_ell(53, 17, 11, 4.2, 0).paper().sil(true),
+			_rr(18, 23, 28, 25, 11).shaded([_path("M22,34 Q22,26 30,25 L40,25 Q32,28 31,36 Z").light().large()]),
+			_circ(32, 37, 7.5).paper(),
+			_circ(33, 38, 3.4).ink(),
+		]),
+		"army": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
+			_path("M8,57 C8,43 19,38 32,38 C45,38 56,43 56,57 Z").shaded([
+				_path("M32,38 C45,38 56,43 56,57 L44,57 C44,48 40,43 32,42 Z").dark()]),
+			_circ(32, 22, 15).shaded([_path("M20,15 A15,15 0 0 1 32,7 A20,20 0 0 0 21,22 Z").light().large()]),
+			_rr(21, 18, 24, 10, 5).accent("3EDCFF"),
+		]),
+		"clock": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_circ(32, 32, 24).shaded([_path("M32,8 A24,24 0 0 1 32,56 A33,33 0 0 0 32,8 Z").dark().large()]),
+			_path("M32,17 L32,32 L42,38").ink().stroked(5.5).sil(false),
+			_circ(32, 32, 3).ink().large(),
+		]),
+		"lock": IconDef.new("FFE135", "FFF48F", "D9A400", [
+			_path("M20,31 V22 A12,12 0 0 1 44,22 V31").paper().stroked(7).butt().sil(true),
+			_rr(12, 28, 40, 29, 6).shaded([_poly([12, 28, 26, 28, 18, 57, 12, 57]).light().large()]),
+			_path("M32,38 A4.5,4.5 0 1 1 31.9,38 M32,42 L32,49").ink().stroked(5).sil(false),
+		]),
+		"star": IconDef.new("FFE135", "FFF8B8", "E0A000", [
+			_star(32, 34, 27, 11.5, 5, -90).shaded([_poly([32, 7, 32, 34, 21.1, 25.1, 25.3, 24.7]).light(),
+				_poly([32, 34, 57.7, 25.7, 39.1, 24.3]).dark().large(),
+				_poly([32, 34, 47.9, 55.8, 43.0, 37.6]).dark().large()]),
+		]),
+		"skull": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_rr(21, 40, 22, 17, 4).shaded([_path("M28,48 V57 M36,48 V57").ink().stroked(2.6).sil(false).large()]),
+			_path("M32,6 C46,6 54,16 54,28 C54,37 49,42 44,44 L20,44 C15,42 10,37 10,28 C10,16 18,6 32,6 Z").shaded([
+				_path("M44,44 C49,42 54,37 54,28 C54,16 46,6 32,6 C42,10 47,20 46,30 C46,37 45,41 44,44 Z").dark().large()]),
+			_ell(23, 29, 6, 7, 0).ink(),
+			_ell(41, 29, 6, 7, 0).ink(),
+			_poly([32, 35, 28.5, 41, 35.5, 41]).ink().large(),
+		]),
+		"gear": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_gear(32, 32, 26, 19, 8),
+			_circ(32, 32, 8).ink(),
+		]),
+		"cross": IconDef.new("FF3B5C", "FF8FA3", "B8143A", [
+			_poly([14, 8, 32, 26, 50, 8, 56, 14, 38, 32, 56, 50, 50, 56, 32, 38, 14, 56, 8, 50, 26, 32, 8, 14]),
+		]),
+		"chevron": IconDef.new("FFE135", "FFF48F", "D9A400", [
+			_poly([22, 7, 48, 32, 22, 57, 12, 47, 27, 32, 12, 17]).shaded([_poly([22, 7, 48, 32, 41, 32, 17, 12]).light().large()]),
+		]),
+		"alert": IconDef.new("FF3B5C", "FF8FA3", "B8143A", [
+			_circ(32, 32, 25).shaded([_path("M32,7 A25,25 0 0 0 7,32 A32,32 0 0 1 32,7 Z").light().large()]),
+			_rr(28, 15, 8, 22, 3).paper(),
+			_circ(32, 46, 4.6).paper(),
+		]),
+		"info": IconDef.new("3B2FB0", "7C6FF0", "1A124F", [
+			_circ(32, 32, 25),
+			_circ(32, 18, 4.6).paper(),
+			_poly([26, 26, 36, 26, 36, 44, 40, 44, 40, 50, 24, 50, 24, 44, 28, 44, 28, 32, 26, 32]).paper(),
+		]),
+		"hull": IconDef.new("5BE36A", "C4F8B8", "1E9A3C", [
+			_path("M32,5 L55,13 V31 C55,45 45,55 32,60 C19,55 9,45 9,31 V13 Z").shaded([
+				_path("M32,5 L55,13 V31 C55,45 45,55 32,60 Z").dark()]),
+			_plus(32, 31, 11, 4).paper().large(),
+		]),
+		"damage": IconDef.new("FF4A2E", "FF9166", "B81E0A", [
+			_star(32, 32, 28, 15, 8, -80),
+			_star(32, 32, 15, 7.5, 8, -58).accent("FFE135"),
+		]),
+		"range": IconDef.new("3EDCFF", "C6F6FF", "1593C4", [
+			_path("M12,13 A39,39 0 0 1 51,52").stroked(6.5).butt(),
+			_path("M12,27 A25,25 0 0 1 37,52").stroked(6.5).butt(),
+			_circ(15, 49, 7.5).accent("FFE135").sil(true),
+		]),
+		"rate": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_rr(27, 4, 10, 10, 2).accent("FFE135").sil(true),
+			_poly([48, 12, 54, 18, 50, 22, 44, 16]).accent("FFE135").sil(true).large(),
+			_circ(32, 36, 21),
+			_poly([36, 21, 24, 38, 31, 38, 28, 51, 40, 33, 33, 33]).accent("FF4A2E"),
+		]),
+		"targets": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_circ(32, 32, 17).stroked(6.5),
+			_rr(28.5, 3, 7, 15, 2),
+			_rr(28.5, 46, 7, 15, 2),
+			_rr(3, 28.5, 15, 7, 2),
+			_rr(46, 28.5, 15, 7, 2),
+			_circ(32, 32, 5).accent("FF3B5C").sil(true),
+		]),
+		"hidden": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_path("M4,32 Q32,6 60,32 Q32,58 4,32 Z"),
+			_circ(32, 32, 10.5).accent("8A6BFF"),
+			_circ(32, 32, 4.5).ink().large(),
+			_path("M13,55 L51,9").accent("FF3B5C").stroked(7).sil(true),
+		]),
+		"swarm": IconDef.new("8CFF5A", "D8FFC2", "3FB81E", [
+			_hexagon(51, 15, 8.5, 30).dark(),
+			_hexagon(53, 46, 6.5, 30).dark(),
+			_hexagon(28, 34, 22, 30).shaded([_poly([28, 12, 8.9, 23, 8.9, 45, 14, 48, 14, 26, 28, 18]).light().large()]),
+			_plus(28, 34, 12, 4.4).paper(),
+		]),
+		"emp": IconDef.new("5B8CFF", "B9CEFF", "2A4FC0", [
+			_circ(32, 32, 24).stroked(6),
+			_poly([38, 2, 16, 35, 29, 35, 24, 62, 49, 26, 35, 26, 42, 2]).accent("FFE135").sil(true),
+		]),
+		"strike": IconDef.new("FF3B5C", "FF8FA3", "B8143A", [
+			_circ(27, 38, 19).stroked(6),
+			_circ(27, 38, 5.5),
+			_poly([53, 3, 61, 11, 40, 32, 44, 36, 22, 43, 29, 21, 33, 25]).accent("FFE135").sil(true),
+		]),
+		"human": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
+			_rr(19, 48, 26, 9, 3).dark(),
+			_path("M9,36 C9,19 19,8 32,8 C45,8 55,19 55,36 L55,44 Q55,51 48,51 L16,51 Q9,51 9,44 Z").shaded([
+				_path("M15,26 C18,17 24,12 32,11 C26,15 22,20 21,28 Z").light().large()]),
+			_rr(15, 27, 34, 15, 7).accent("3EDCFF"),
+			_rr(20, 31, 10, 4, 2).paper().large(),
+		]),
+		"piloted": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
+			_rr(38, 20, 23, 6, 2).dark(),
+			_rr(17, 14, 25, 17, 5).shaded([_rr(21, 18, 10, 7, 2).accent("3EDCFF").large()]),
+			_poly([6, 31, 58, 31, 54, 43, 10, 43]),
+			_rr(5, 40, 54, 16, 8).dark(),
+			_circ(15, 48, 4.3).paper(),
+			_circ(32, 48, 4.3).paper(),
+			_circ(49, 48, 4.3).paper(),
+		]),
+		"autonomous": IconDef.new("FF8A1F", "FFD08F", "C7500A", [
+			_path("M32,19 L32,9").ink().stroked(4).sil(true),
+			_circ(32, 7, 4.5).accent("3EDCFF").sil(true),
+			_rr(5, 28, 8, 14, 2).dark(),
+			_rr(51, 28, 8, 14, 2).dark(),
+			_rr(11, 17, 42, 38, 7).shaded([_poly([11, 24, 24, 17, 18, 17, 11, 22]).light().large()]),
+			_rr(17, 26, 30, 12, 5).ink(),
+			_circ(25, 32, 3.2).accent("3EDCFF"),
+			_circ(39, 32, 3.2).accent("3EDCFF"),
+			_path("M24,46 H40").ink().stroked(3.4).sil(false).large(),
+		]),
+		"speaker": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_poly(speaker),
+			_path("M40,23 Q47,32 40,41").stroked(5.5),
+			_path("M47,14 Q60,32 47,50").stroked(5.5),
+		]),
+		"muted": IconDef.new("FFFDF3", "FFFFFF", "CFCBE0", [
+			_poly(speaker),
+			_path("M40,22 L58,42 M58,22 L40,42").accent("FF3B5C").stroked(6.5).sil(true),
+		]),
+		"scan": IconDef.new("1A124F", "3B2FB0", "0D0A1A", [
+			_circ(32, 32, 25),
+			_path("M32,32 L32,7 A25,25 0 0 1 54.6,21.4 Z").accent("3EDCFF"),
+			_circ(32, 32, 13).accent("3EDCFF").stroked(2.6).sil(false).large(),
+			_circ(44, 43, 3.6).accent("FFE135"),
+			_circ(32, 32, 3.2).paper(),
+		]),
+		# Not in the set: a cut gem, for a resource with no icon of its own.
+		"gem": IconDef.new("3EDCFF", "C6F6FF", "1593C4", [
+			_poly([20, 12, 44, 12, 56, 26, 32, 56, 8, 26]).shaded([_poly([20, 12, 32, 26, 8, 26]).light()]),
+		]),
+	}
+	return icons
 
 
-## The targets' mark: a reticle, a ring (a band, open by a hair) between four bars.
-static func _reticle(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	pen.band(_ellipse(centre, Vector2(12, 12), 0.0, TAU * 0.995, 28), tint)
-	for along: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		var side := along.orthogonal() * 2.6
-		var bar := PackedVector2Array([centre + along * 5.0 + side, centre + along * 19.5 + side,
-			centre + along * 19.5 - side, centre + along * 5.0 - side])
-		pen.shape(bar, tint)
-		pen.outline(bar)
-
-
-## The hidden mark: an eye shut, a lid's curve with three lashes, slashed through.
-static func _shut_eye(pen: Pen, tint: Color) -> void:
-	var lid := _ellipse(Vector2(20, 12), Vector2(16, 12), PI * 0.15, PI * 0.85, 12)
-	pen.band(lid, tint)
-	for k: int in 3:
-		var at := lid[3 + k * 3]
-		pen.band(PackedVector2Array([at, at + (at - Vector2(20, 12)).normalized() * 6.0]), tint)
-	pen.band(PackedVector2Array([Vector2(6, 34), Vector2(34, 6)]), tint)
-
-
-## A scanner's screen: the toast marks' disc in the colour (Scan's is ink) with a paper sweep, a
-## wedge from straight up to the upper right, a paper ring inside the rim, the hub and a blip.
-static func _scan(pen: Pen, tint: Color) -> void:
-	var centre := Vector2(20, 20)
-	_mark_disc(pen, tint)
-	var sweep := PackedVector2Array([centre])
-	sweep.append_array(_ellipse(centre, Vector2(14.5, 14.5), -PI * 0.5, -PI * 0.12, 8))
-	pen.facet(sweep, Hud.PAPER)
-	for half: float in [0.0, PI]:
-		pen.facet(_arc_band(centre, 8.6, 10.4, half, half + PI, 12), Hud.PAPER)
-	pen.facet(_ellipse(centre, Vector2(2.6, 2.6), 0.0, TAU, 10), Hud.PAPER)
-	pen.facet(_ellipse(Vector2(12.5, 26.5), Vector2(2.6, 2.6), 0.0, TAU, 10), Hud.PAPER)
-
-
-## `rect` with its corners rounded to `radius`.
-static func _rounded_rect(rect: Rect2, radius: float) -> PackedVector2Array:
+## A part filled within the polygon through `coords` (x, y, x, y...).
+static func _poly(coords: Array) -> Part:
 	var points := PackedVector2Array()
-	var corners: Array[Vector2] = [rect.position + Vector2(radius, radius),
-		Vector2(rect.end.x - radius, rect.position.y + radius), rect.end - Vector2(radius, radius),
-		Vector2(rect.position.x + radius, rect.end.y - radius)]
+	for i: int in range(0, coords.size(), 2):
+		points.append(Vector2(float(coords[i]), float(coords[i + 1])))
+	return _part_of([points], true)
+
+
+static func _part_of(lines: Array, closed: bool) -> Part:
+	var part := Part.new()
+	part.lines.assign(lines)
+	part.closed = closed
+	return part
+
+
+## A circle round (`cx`, `cy`), `r` across.
+static func _circ(cx: float, cy: float, r: float) -> Part:
+	return _ell(cx, cy, r, r, 0.0)
+
+
+## An ellipse round (`cx`, `cy`), `rx` by `ry`, turned `degrees` about its centre.
+static func _ell(cx: float, cy: float, rx: float, ry: float, degrees: float) -> Part:
+	var points := PackedVector2Array()
+	var steps := _steps(maxf(rx, ry), TAU)
+	var turn := deg_to_rad(degrees)
+	for i: int in steps:
+		var angle := TAU * i / steps
+		points.append(Vector2(cx, cy) + Vector2(rx * cos(angle), ry * sin(angle)).rotated(turn))
+	return _part_of([points], true)
+
+
+## A rectangle at (`x`, `y`), `w` by `h`, its corners rounded `r` (SVG's rect with rx).
+static func _rr(x: float, y: float, w: float, h: float, r: float) -> Part:
+	var radius := minf(r, minf(w, h) / 2.0)
+	var points := PackedVector2Array()
+	var corners: Array[Vector2] = [Vector2(x + w - radius, y + radius), Vector2(x + w - radius, y + h - radius),
+		Vector2(x + radius, y + h - radius), Vector2(x + radius, y + radius)]
+	var steps := maxi(_steps(radius, TAU) / 4, 2)
 	for k: int in 4:
-		var angle := PI + k * PI / 2.0
-		points.append_array(_ellipse(corners[k], Vector2(radius, radius), angle, angle + PI / 2.0, 4))
-	return points
+		var from := -PI / 2.0 + k * PI / 2.0
+		for i: int in steps + 1:
+			points.append(corners[k] + Vector2.from_angle(from + PI / 2.0 * i / steps) * radius)
+	return _part_of([points], true)
 
 
-## A cut gem, for a resource with no silhouette of its own.
-static func _gem(pen: Pen, tint: Color) -> void:
-	var outline := PackedVector2Array([Vector2(12, 8), Vector2(28, 8), Vector2(35, 17), Vector2(20, 35), Vector2(5, 17)])
-	pen.shape(outline, tint)
-	pen.facet(PackedVector2Array([Vector2(12, 8), Vector2(20, 17), Vector2(5, 17)]), tint.lightened(0.45))
-	pen.edge(PackedVector2Array([Vector2(5, 17), Vector2(35, 17)]))
-	pen.outline(outline)
-
-
-## The part of the circle round `centre`, `radius` across, beyond a chord `from_centre` from its
-## centre, above it when `top`, else below it: the arc in `steps`, closed along the chord.
-static func _cap(centre: Vector2, radius: float, from_centre: float, top: bool, steps: int) -> PackedVector2Array:
-	var half := acos(clampf(from_centre / radius, -1.0, 1.0))
-	var middle := -PI / 2.0 if top else PI / 2.0
-	return _ellipse(centre, Vector2(radius, radius), middle - half, middle + half, steps)
-
-
-## Points along an ellipse round `centre` from angle `from` to `to`, rotated by `tilt`; a whole
-## turn does not repeat its first point.
-static func _ellipse(centre: Vector2, radii: Vector2, from: float, to: float, steps: int,
-		tilt: float = 0.0) -> PackedVector2Array:
+## A star of `n` points round (`cx`, `cy`), its points `r1` out and its notches `r2`, the first point
+## at `degrees`.
+static func _star(cx: float, cy: float, r1: float, r2: float, n: int, degrees: float) -> Part:
 	var points := PackedVector2Array()
-	var count := steps if is_equal_approx(to - from, TAU) else steps + 1
-	for i: int in count:
-		var angle := from + (to - from) * i / steps
-		points.append(centre + (Vector2(cos(angle), sin(angle)) * radii).rotated(tilt))
+	for i: int in n * 2:
+		var angle := deg_to_rad(degrees + i * 180.0 / n)
+		points.append(Vector2(cx, cy) + Vector2.from_angle(angle) * (r1 if i % 2 == 0 else r2))
+	return _part_of([points], true)
+
+
+## A cog of `n` teeth round (`cx`, `cy`): the teeth's tops `r1` out, their roots `r2`.
+static func _gear(cx: float, cy: float, r1: float, r2: float, n: int) -> Part:
+	var points := PackedVector2Array()
+	var step := 360.0 / n
+	for i: int in n:
+		for at: Vector2 in [Vector2(-0.30, r2), Vector2(-0.18, r1), Vector2(0.18, r1), Vector2(0.30, r2)]:
+			points.append(Vector2(cx, cy) + Vector2.from_angle(deg_to_rad(i * step + at.x * step - 90.0)) * at.y)
+	return _part_of([points], true)
+
+
+## A hexagon round (`cx`, `cy`), its corners `r` out, the first at `degrees`.
+static func _hexagon(cx: float, cy: float, r: float, degrees: float) -> Part:
+	var points := PackedVector2Array()
+	for i: int in 6:
+		points.append(Vector2(cx, cy) + Vector2.from_angle(deg_to_rad(degrees + i * 60.0)) * r)
+	return _part_of([points], true)
+
+
+## A "+" round (`cx`, `cy`), each arm `a` from it and `t` either side of its axis.
+static func _plus(cx: float, cy: float, a: float, t: float) -> Part:
+	return _poly([cx - t, cy - a, cx + t, cy - a, cx + t, cy - t, cx + a, cy - t, cx + a, cy + t, cx + t, cy + t,
+		cx + t, cy + a, cx - t, cy + a, cx - t, cy + t, cx - a, cy + t, cx - a, cy - t, cx - t, cy - t])
+
+
+## A part from SVG path data in absolute commands (M, L, H, V, A, C, Q, Z): each subpath one line,
+## its curves sampled; closed (filled) when it ends in Z.
+static func _path(data: String) -> Part:
+	var tokens := PackedStringArray()
+	var pattern := RegEx.create_from_string("[A-Za-z]|-?[0-9]*\\.?[0-9]+")
+	for found: RegExMatch in pattern.search_all(data):
+		tokens.append(found.get_string())
+	var lines: Array[PackedVector2Array] = []
+	var line := PackedVector2Array()
+	var at := Vector2.ZERO
+	var command := ""
+	var i := 0
+	while i < tokens.size():
+		if tokens[i].is_valid_float():
+			# A repeated command (a move's further pairs are lines).
+			if command == "M":
+				command = "L"
+		else:
+			command = tokens[i]
+			i += 1
+		var n: Array[float] = []
+		var count: int = PATH_ARGS[command]
+		for k: int in count:
+			n.append(tokens[i + k].to_float())
+		i += n.size()
+		match command:
+			"M":
+				if line.size() > 1:
+					lines.append(line)
+				at = Vector2(n[0], n[1])
+				line = PackedVector2Array([at])
+			"L":
+				at = Vector2(n[0], n[1])
+				line.append(at)
+			"H":
+				at = Vector2(n[0], at.y)
+				line.append(at)
+			"V":
+				at = Vector2(at.x, n[0])
+				line.append(at)
+			"A":
+				var to := Vector2(n[5], n[6])
+				line.append_array(_arc(at, Vector2(n[0], n[1]), n[2], n[3] != 0.0, n[4] != 0.0, to))
+				at = to
+			"C":
+				var to := Vector2(n[4], n[5])
+				line.append_array(_bezier([at, Vector2(n[0], n[1]), Vector2(n[2], n[3]), to]))
+				at = to
+			"Q":
+				var to := Vector2(n[2], n[3])
+				line.append_array(_bezier([at, Vector2(n[0], n[1]), to]))
+				at = to
+			"Z":
+				# The fill closes itself: drop a last point on the first.
+				if line.size() > 1 and line[line.size() - 1].distance_to(line[0]) < 0.001:
+					line.remove_at(line.size() - 1)
+	if line.size() > 1:
+		lines.append(line)
+	return _part_of(lines, data.contains("Z"))
+
+
+## Points along SVG's elliptical arc from `from` to `to`, radii `radii` turned `degrees`, after
+## the start: the centre found as SVG's implementation notes find it (F.6.5).
+static func _arc(from: Vector2, radii: Vector2, degrees: float, large: bool, sweep: bool, to: Vector2) -> PackedVector2Array:
+	if from.is_equal_approx(to):
+		return PackedVector2Array()
+	var r := radii.abs()
+	var turn := deg_to_rad(degrees)
+	var half := ((from - to) / 2.0).rotated(-turn)
+	var reach := half.x * half.x / (r.x * r.x) + half.y * half.y / (r.y * r.y)
+	if reach > 1.0:
+		r *= sqrt(reach)
+	var num := r.x * r.x * r.y * r.y - r.x * r.x * half.y * half.y - r.y * r.y * half.x * half.x
+	var den := r.x * r.x * half.y * half.y + r.y * r.y * half.x * half.x
+	var coef := sqrt(maxf(0.0, num / den)) * (-1.0 if large == sweep else 1.0)
+	var centre_turned := Vector2(coef * r.x * half.y / r.y, -coef * r.y * half.x / r.x)
+	var centre := centre_turned.rotated(turn) + (from + to) / 2.0
+	var u := (half - centre_turned) / r
+	var v := (-half - centre_turned) / r
+	var start := u.angle()
+	var sweep_angle := u.angle_to(v)
+	if not sweep and sweep_angle > 0.0:
+		sweep_angle -= TAU
+	elif sweep and sweep_angle < 0.0:
+		sweep_angle += TAU
+	var steps := maxi(_steps(maxf(r.x, r.y), absf(sweep_angle)), 2)
+	var points := PackedVector2Array()
+	for i: int in range(1, steps + 1):
+		var angle := start + sweep_angle * i / steps
+		points.append(centre + (Vector2(cos(angle), sin(angle)) * r).rotated(turn))
 	return points
+
+
+## Points along a quadratic or cubic Bézier through `control` (its start first), after the start.
+static func _bezier(control: Array) -> PackedVector2Array:
+	var length := 0.0
+	for k: int in range(1, control.size()):
+		length += control[k - 1].distance_to(control[k])
+	var steps := clampi(ceili(length / 1.2), 6, 64)
+	var points := PackedVector2Array()
+	for i: int in range(1, steps + 1):
+		var t := float(i) / steps
+		var s := 1.0 - t
+		if control.size() == 3:
+			points.append(control[0] * s * s + control[1] * 2.0 * s * t + control[2] * t * t)
+		else:
+			points.append(control[0] * s * s * s + control[1] * 3.0 * s * s * t + control[2] * 3.0 * s * t * t
+				+ control[3] * t * t * t)
+	return points
+
+
+## How many steps a curve of `radius` turning `angle` takes to stray at most CURVE_TOLERANCE.
+static func _steps(radius: float, angle: float) -> int:
+	var per := acos(clampf(1.0 - CURVE_TOLERANCE / maxf(radius, CURVE_TOLERANCE), -1.0, 1.0)) * 2.0
+	return maxi(ceili(angle / per), 3)
 
 
 ## Builds an icon (or the drone meter's slots) as one triangle array, so it costs one draw call: the
@@ -757,6 +859,10 @@ class Pen:
 	var _points: PackedVector2Array = PackedVector2Array()
 	var _colors: PackedColorArray = PackedColorArray()
 	var _indices: PackedInt32Array = PackedInt32Array()
+	## Triangles three points at a time, with no indices: the icons copied in (add_triangles), and
+	## everything added before them, moved here (_flush) so the order holds.
+	var _flat_points: PackedVector2Array = PackedVector2Array()
+	var _flat_colors: PackedColorArray = PackedColorArray()
 
 	## Maps the 40-unit box onto `rect`, centred, at the scale of its shorter side.
 	func fit(rect: Rect2) -> void:
@@ -775,25 +881,9 @@ class Pen:
 		if not shadow:
 			add_fill(place(points), fill, false)
 
-	## An ink line between facets.
-	func edge(points: PackedVector2Array) -> void:
-		if not shadow:
-			add_stroke(place(points), HudIcon.EDGE * _thinning, Hud.INK, false)
-
 	func outline(points: PackedVector2Array, width: float = HudIcon.OUTLINE) -> void:
 		if not shadow:
 			add_stroke(place(points), width * _thinning, Hud.INK, true)
-
-	## An open stroke with a shadow of its own: an ink band, and a core of `fill` unless the
-	## band is ink itself.
-	func band(points: PackedVector2Array, fill: Color) -> void:
-		var width := 5.0 * _thinning
-		if shadow:
-			add_stroke(place(points, HudIcon.SHADOW_OFFSET), width, Hud.SHADOW, false)
-			return
-		add_stroke(place(points), width, Hud.INK, false)
-		if fill != Hud.INK:
-			add_stroke(place(points), width - 3.0 * _thinning, fill, false)
 
 	func place(points: PackedVector2Array, offset: Vector2 = Vector2.ZERO) -> PackedVector2Array:
 		var placed := PackedVector2Array()
@@ -861,18 +951,47 @@ class Pen:
 		for i: int in DOT_SIDES:
 			_indices.append_array(PackedInt32Array([base, base + 1 + i, base + 1 + (i + 1) % DOT_SIDES]))
 
+	## Adds triangles three `points` at a time, each point in its colour, moved by `offset`: a kept
+	## icon's (HudIcon.Drawing). The arrays are copied, never kept or changed.
+	func add_triangles(points: PackedVector2Array, colors: PackedColorArray, offset: Vector2) -> void:
+		_flush()
+		_flat_points.append_array(Transform2D(0.0, offset) * points)
+		_flat_colors.append_array(colors)
+
+	## Everything added, as triangles three points at a time: a drawing to keep (HudIcon.paint).
+	func flattened() -> HudIcon.Drawing:
+		_flush()
+		var drawing := HudIcon.Drawing.new()
+		drawing.points = _flat_points.duplicate()
+		drawing.colors = _flat_colors.duplicate()
+		return drawing
+
+	## Moves the indexed triangles added since the last flush to the unindexed ones, in order.
+	func _flush() -> void:
+		for index: int in _indices:
+			_flat_points.append(_points[index])
+			_flat_colors.append(_colors[index])
+		_points.clear()
+		_colors.clear()
+		_indices.clear()
+
 	## How many triangles have been added, for the harness.
 	func triangle_count() -> int:
-		return _indices.size() / 3
+		return (_indices.size() + _flat_points.size()) / 3
 
 	## Submits everything added as one triangle array on `item`'s canvas item.
 	func draw(item: CanvasItem) -> void:
 		draw_on(item.get_canvas_item())
 
-	## The same, on the canvas item `rid` (a StyleBox draws on its control's: InkBox).
+	## The same, on the canvas item `rid` (a StyleBox draws on its control's: InkBox): indexed, or with
+	## an icon copied in, three points a triangle.
 	func draw_on(rid: RID) -> void:
-		if not _indices.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(rid, _indices, _points, _colors)
+		if _flat_points.is_empty():
+			if not _indices.is_empty():
+				RenderingServer.canvas_item_add_triangle_array(rid, _indices, _points, _colors)
+			return
+		_flush()
+		RenderingServer.canvas_item_add_triangle_array(rid, PackedInt32Array(), _flat_points, _flat_colors)
 
 	func _quad(a: int, b: int, c: int, d: int) -> void:
 		_indices.append_array(PackedInt32Array([a, b, c, a, c, d]))
