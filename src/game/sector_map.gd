@@ -1084,6 +1084,12 @@ class Art:
 		_watch(room)
 		return super.add_icon(room, kind, color)
 
+	## An icon's kind or colour is not in the kept drawing's key, so a change drops the drawing.
+	func set_icon(index: int, kind: String, color: Color) -> void:
+		if kinds[index] != kind or colors[index] != color:
+			_pen = null
+		super.set_icon(index, kind, color)
+
 	## Redraws when `room`, or a container that moves it, moves, resizes, shows or hides.
 	func _watch(room: Control) -> void:
 		room.item_rect_changed.connect(queue_redraw)
