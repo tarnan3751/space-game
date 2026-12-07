@@ -49,7 +49,11 @@ owner's audition is pending. **The second model and animation pass is built** (2
 (102 findings), then seven lanes in budget: the defences, units and buildings reworked, a clock per
 building, the construction site as a rising hologram, every battle effect redrawn, a body layer that
 kicks, flinches, dies in a pose and dives, and the harness's rendered runs hidden, with its gallery
-extent checks made real again.
+extent checks made real again. **The second UI pass is built** (2026-12-07; `docs/plans/ui-pass-2.md`):
+the HUD audited from its screenshots, four style directions mocked up, and the owner's choice, Ink
+and Action (slanted square boxes, ink borders, hard shadows, paper cards, halftone, starbursts; it
+supersedes skin A), built across every surface in four lanes: the theme on `InkBox`, the top bar and
+build panel, the attack HUD and result, the info and army panels, the settings, the sector map.
 `docs/project_overview.md` holds the roadmap (§2.2), the known limitations (§2.3) and the
 decisions (§3). The numbers in `data/` are the retune's real timers and economy
 (`docs/plans/retune.md`); a debug build's dev cheats make them free and one second at most.
