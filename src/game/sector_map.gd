@@ -173,7 +173,8 @@ func setup(catalog: Catalog) -> void:
 	_scan_button.pressed.connect(func() -> void: scan_pressed.emit())
 	header.add_child(_scan_button)
 	# Its tap is the map closing; close() itself is quiet, since Attack closes the map for its battle.
-	_close_button = _button("X", Hud.CLOSE_SIZE, &"CloseButton", &"map_close")
+	_close_button = _button("", Hud.CLOSE_SIZE, &"CloseButton", &"map_close")
+	Hud.add_cross(_close_button)
 	_close_button.pressed.connect(close)
 	header.add_child(_close_button)
 	_hint = Label.new()

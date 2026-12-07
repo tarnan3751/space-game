@@ -44,7 +44,7 @@ signal expedition_pressed
 ## What the army panel shows: nothing (closed or closing), a producer's training, the lab's
 ## research, or the Foundry's making.
 enum ArmyPage { NONE, TRAIN, RESEARCH, MAKE }
-## A toast's kind, which colours its left edge (TOAST_EDGES): information, a refusal, or a reward.
+## A toast's kind, which picks its mark (TOAST_MARKS): information, a refusal, or a reward.
 enum ToastKind { INFO, REFUSAL, REWARD }
 
 const ERROR_TEXT := {
@@ -199,13 +199,18 @@ const LOCK_ICON := 18.0
 const LOCKED_NAME_ALPHA := 0.7
 ## A locked card's picture (locked.gdshader).
 const LOCKED_SHADER: Shader = preload("res://src/game/locked.gdshader")
-const BUILD_SIZE := Vector2(136, 72)
-## The Expedition button, bottom left, and the badge of open fields on its corner.
-const EXPEDITION_SIZE := Vector2(184, 72)
-## The badge is centred on the button's top right corner, a light ring inside its ink, so it
-## stands apart from the button's own border.
-const BADGE_SIZE := Vector2(36, 36)
-const BADGE_RING := 2
+const BUILD_SIZE := Vector2(150, 72)
+## The Expedition button, bottom left, and the starburst of open fields on its corner: BADGE_SIZE
+## across, its centre BADGE_AT from the button's top right corner, its count turned BADGE_TURN.
+const EXPEDITION_SIZE := Vector2(220, 72)
+const BADGE_SIZE := Vector2(54, 54)
+const BADGE_AT := Vector2(-1, -1)
+const BADGE_TURN := 8.0
+## The close buttons' cross, in paper.
+const CROSS_ICON := Vector2(28, 28)
+## The toast's mark at its left; it turns TOAST_TURN degrees.
+const TOAST_MARK := Vector2(30, 30)
+const TOAST_TURN := -1.5
 ## Debug builds: the dev buttons, demoted to small grey chips under a "DEV" label.
 const DEBUG_SIZE := Vector2(132, 40)
 ## A meter: the resource's icon in full colour on a paper disc METER_DISC across at its left, over
@@ -245,12 +250,10 @@ const MENU_OPEN_SECONDS := 0.18
 const MENU_CLOSE_SECONDS := 0.14
 ## Pressing the selected tab again scrolls its strip back to the start over this long.
 const STRIP_RETURN_SECONDS := 0.2
-## Each toast kind's variation and the colour of its left edge, in ToastKind's order.
-const TOAST_EDGES := {
-	&"ToastInfo": ACCENT,
-	&"ToastRefusal": MaterialKit.DEFENCE,
-	&"ToastReward": GOLD,
-}
+## Each toast kind's mark (a HudIcon kind) and its colour, in ToastKind's order.
+const TOAST_MARKS: Array[String] = ["info", "alert", "star"]
+## Information's mark is an ink disc: cyan stays for the selected and the safe.
+const TOAST_COLORS: Array[Color] = [INK, ALERT, GOLD]
 ## Each toast kind's sound, in ToastKind's order; a refusal's plays through _deny, once a frame.
 const TOAST_SOUNDS: Array[StringName] = [&"toast_info", &"ui_denied", &"toast_reward"]
 ## Each ability effect's colour (HudIcon kinds "swarm", "emp", "strike"): its glyph's, and its
@@ -409,6 +412,7 @@ var _upgrade_progress: Label
 ## "Building…" while a building is first constructed, or "..." when the title's font has no "…".
 var _building_word: String = "Building..."
 var _toast: Control
+var _toast_mark: HudIcon
 var _toast_label: Label
 var _toast_tween: Tween
 var _toast_kind: ToastKind = ToastKind.INFO
@@ -802,7 +806,7 @@ func fit_safe_area() -> void:
 	apply_safe_area(area)
 
 
-## Shows the toast: `text`, its left edge in `kind`'s colour (TOAST_EDGES), with `kind`'s sound
+## Shows the toast: `text`, after `kind`'s mark (TOAST_MARKS), with `kind`'s sound
 ## (TOAST_SOUNDS; a refusal's is ui_denied, once a frame) unless `sound` names another.
 func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringName = &"") -> void:
 	if sound != &"":
@@ -812,7 +816,10 @@ func show_message(text: String, kind: ToastKind = ToastKind.INFO, sound: StringN
 	else:
 		audio.play(TOAST_SOUNDS[kind], Audio.TAP_JITTER)
 	_toast_kind = kind
-	_toast.theme_type_variation = TOAST_EDGES.keys()[kind]
+	if _toast_mark.color != TOAST_COLORS[kind]:
+		_toast_mark.color = TOAST_COLORS[kind]
+		_toast_mark.queue_redraw()
+	_toast_mark.show_icon(TOAST_MARKS[kind], false)
 	_toast_label.text = text
 	_toast.modulate.a = 1.0
 	_toast.show()
@@ -2133,7 +2140,8 @@ func _build_menu() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.add_child(gap)
-	_close_button = _button("X", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	_close_button = _button("", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	add_cross(_close_button)
 	_close_button.pressed.connect(func() -> void: _slide_menu(false))
 	tabs.add_child(_close_button)
 
@@ -2303,6 +2311,26 @@ func _lock_chip(body: Control, top: float) -> Label:
 	return text
 
 
+## Puts the close mark on `button`, a CloseButton (the panels', the sector map's): the `cross` in
+## paper, centred, sinking with the button while it is pressed.
+static func add_cross(button: Button) -> void:
+	var body := Control.new()
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(body)
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.draw.connect(_sink.bind(button, body))
+	var cross := HudIcon.new()
+	cross.kind = "cross"
+	cross.color = PAPER
+	cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.add_child(cross)
+	cross.set_anchors_preset(Control.PRESET_CENTER)
+	cross.offset_left = -CROSS_ICON.x / 2.0
+	cross.offset_right = CROSS_ICON.x / 2.0
+	cross.offset_top = -CROSS_ICON.y / 2.0
+	cross.offset_bottom = CROSS_ICON.y / 2.0
+
+
 ## A card's content, which sinks with the card's shape while it is pressed (_sink).
 func _card_body(button: Button) -> Control:
 	var body := Control.new()
@@ -2377,7 +2405,8 @@ func _build_settings() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(title)
-	_settings_close = _button("X", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	_settings_close = _button("", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	add_cross(_settings_close)
 	_settings_close.pressed.connect(_show_settings.bind(false))
 	header.add_child(_settings_close)
 	_music_slider = _volume_row(column, "Music")
@@ -2446,8 +2475,8 @@ func _keep_volumes() -> void:
 	audio.set_volume(&"UI", _sound_slider.value / 100.0)
 
 
-## Bottom left, opposite Build: opens the sector map, with a badge of the open fields on its top
-## right corner. The badge takes no touch.
+## Bottom left, opposite Build: opens the sector map, with a starburst of the open fields on its top
+## right corner. The burst takes no touch.
 func _build_expedition_button() -> void:
 	_expedition_button = _button("EXPEDITION", EXPEDITION_SIZE, &"ExpeditionButton")
 	_expedition_button.pressed.connect(func() -> void: expedition_pressed.emit())
@@ -2458,25 +2487,25 @@ func _build_expedition_button() -> void:
 	_expedition_button.offset_right = MARGIN + EXPEDITION_SIZE.x
 	_expedition_button.offset_top = -MARGIN - EXPEDITION_SIZE.y
 	_expedition_button.offset_bottom = -MARGIN
-	_expedition_badge = PanelContainer.new()
-	_expedition_badge.theme_type_variation = &"Badge"
-	_expedition_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_expedition_badge.custom_minimum_size = BADGE_SIZE
-	_expedition_button.add_child(_expedition_badge)
-	_expedition_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_expedition_badge.offset_left = -BADGE_SIZE.x / 2.0
-	_expedition_badge.offset_right = BADGE_SIZE.x / 2.0
-	_expedition_badge.offset_top = -BADGE_SIZE.y / 2.0
-	_expedition_badge.offset_bottom = BADGE_SIZE.y / 2.0
-	var ring := Panel.new()
-	ring.theme_type_variation = &"BadgeRing"
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_expedition_badge.add_child(ring)
+	var burst := HudIcon.new()
+	burst.kind = "starburst"
+	burst.color = GOLD
+	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_expedition_button.add_child(burst)
+	burst.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	burst.offset_left = BADGE_AT.x - BADGE_SIZE.x / 2.0
+	burst.offset_right = BADGE_AT.x + BADGE_SIZE.x / 2.0
+	burst.offset_top = BADGE_AT.y - BADGE_SIZE.y / 2.0
+	burst.offset_bottom = BADGE_AT.y + BADGE_SIZE.y / 2.0
+	_expedition_badge = burst
 	_expedition_count = Label.new()
 	_expedition_count.theme_type_variation = &"BadgeText"
 	_expedition_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_expedition_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_expedition_badge.add_child(_expedition_count)
+	_expedition_count.rotation_degrees = BADGE_TURN
+	_expedition_count.pivot_offset_ratio = Vector2(0.5, 0.5)
+	burst.add_child(_expedition_count)
+	_expedition_count.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## The Expedition button shows with Build, and not while a bottom panel (the build panel or the
@@ -2526,7 +2555,8 @@ func _build_army_panel() -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(gap)
-	_army_close = _button("X", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	_army_close = _button("", CLOSE_SIZE, &"CloseButton", &"ui_tap_soft")
+	add_cross(_army_close)
 	_army_close.pressed.connect(_on_army_close)
 	header.add_child(_army_close)
 
@@ -2994,13 +3024,15 @@ func _build_info_panel() -> void:
 	_info_panel = panel
 
 
-## Top centre, 96 down. It takes no touch, and is hidden once it has faded. Its shape shows its
-## kind's edge round the body (ToastBody), which holds the text.
+## Top centre, 96 down, clear of the top bar: a yellow caption box, slanted and turned a little,
+## its kind's mark at the left of its words. It takes no touch, and is hidden once it has faded.
 func _build_toast() -> void:
 	_toast = PanelContainer.new()
-	_toast.theme_type_variation = &"ToastInfo"
+	_toast.theme_type_variation = &"ToastPanel"
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.visible = false
+	_toast.rotation_degrees = TOAST_TURN
+	_toast.pivot_offset_ratio = Vector2(0.5, 0.5)
 	_root.add_child(_toast)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -3008,14 +3040,21 @@ func _build_toast() -> void:
 	_toast.offset_right = 0
 	_toast.offset_top = 96
 	_toast.offset_bottom = 96
-	var body := PanelContainer.new()
-	body.theme_type_variation = &"ToastBody"
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast.add_child(body)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	_toast.add_child(row)
+	_toast_mark = HudIcon.new()
+	_toast_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_mark.kind = TOAST_MARKS[ToastKind.INFO]
+	_toast_mark.color = TOAST_COLORS[ToastKind.INFO]
+	_toast_mark.custom_minimum_size = TOAST_MARK
+	_toast_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_toast_mark)
 	_toast_label = Label.new()
 	_toast_label.theme_type_variation = &"ToastText"
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_toast_label)
+	_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_toast_label)
 
 
 ## Debug builds only: start over without digging through user:// for the save file, swap the
@@ -3126,8 +3165,11 @@ func _make_theme() -> Theme:
 	# panel, with the halftone in its top-right corner; the bottom panels are docked on the screen's
 	# edge, an ink line along their top: the army panel padded by MARGIN, the build panel's content
 	# reaching its sides (its strip fades there).
-	var panel := _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, SHADOW_PANEL, Vector2(16, 14))
+	var panel := _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, SHADOW_PANEL, Vector2(20, 18))
 	panel.halftone = true
+	# Room for the big buttons' shadows inside the border.
+	panel.content_margin_right = 20 + SHADOW_BIG.x / 2.0
+	panel.content_margin_bottom = 18 + SHADOW_BIG.y / 2.0
 	ui.set_stylebox("panel", "PanelContainer", panel)
 	for variation: StringName in [&"MenuPanel", &"BuildPanel"]:
 		var docked := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2(MARGIN, 12))
@@ -3171,15 +3213,19 @@ func _make_theme() -> Theme:
 	ui.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	ui.set_color("font_outline_color", "Button", INK)
 	var big := Vector2(30, SHADOW_BIG.y)
-	_ink_button(ui, &"BuildButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+	# Bangers with its letters spread, as the style's display text is: 2 px on the big buttons, 1 on
+	# the tabs, the toast and the cards' names.
+	var wide := _spaced(DISPLAY_FONT, 2)
+	var spaced := _spaced(DISPLAY_FONT, 1)
+	_ink_button(ui, &"BuildButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BIG_TEXT, 0, INK)
-	_ink_button(ui, &"ExpeditionButton", _ink(RAID, RAID_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+	_ink_button(ui, &"ExpeditionButton", _ink(RAID, RAID_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BIG_TEXT, 5, TEXT)
-	_ink_button(ui, &"CommitButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+	_ink_button(ui, &"CommitButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
-	_ink_button(ui, &"ConfirmButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+	_ink_button(ui, &"ConfirmButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
-	_ink_button(ui, &"BarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+	_ink_button(ui, &"BarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), wide,
 		BAR_TEXT, 0, INK)
 	_ink_button(ui, &"UpgradeButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER, SHADOW_TOAST, Vector2.ONE * BUTTON_MARGIN),
 		BODY_FONT, 24, 0, INK)
@@ -3194,13 +3240,13 @@ func _make_theme() -> Theme:
 		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, TEXT)
 	var tab_margin := Vector2(22, BUTTON_MARGIN)
 	_ink_button(ui, &"TabButton", _ink(PAPER, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin),
-		DISPLAY_FONT, TAB_TEXT, 0, INK)
+		spaced, TAB_TEXT, 0, INK)
 	# The selected tab: cyan with its band, raised, in every state.
 	var selected := _ink(ACCENT, ACCENT_BAND, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin)
 	selected.offset = Vector2(0, -TAB_LIFT)
 	selected.content_margin_top = tab_margin.y - TAB_LIFT
 	selected.content_margin_bottom = tab_margin.y + TAB_LIFT
-	_ink_button(ui, &"TabSelected", selected, DISPLAY_FONT, TAB_TEXT, 0, INK)
+	_ink_button(ui, &"TabSelected", selected, spaced, TAB_TEXT, 0, INK)
 	for item: String in ["hover", "pressed", "hover_pressed"]:
 		ui.set_stylebox(item, &"TabSelected", selected)
 	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
@@ -3237,7 +3283,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"LockText", 17, INK, 0)
 	# The build cards' text: the name in paper on its ink strip, the cost in ink, the time dim, a
 	# strip's words in paper, the lock's and the burst's in ink.
-	_label_variation(ui, &"InkCardName", 23, TEXT, 0, DISPLAY_FONT)
+	_label_variation(ui, &"InkCardName", 23, TEXT, 0, spaced)
 	_label_variation(ui, &"InkCardCost", 22, INK, 0)
 	_label_variation(ui, &"InkCardTime", 17, INK_DIM, 0)
 	_label_variation(ui, &"InkCardStrip", 17, TEXT, 0)
@@ -3248,7 +3294,7 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"InfoTitle", 30, TEXT, 0, DISPLAY_FONT)
 	_label_variation(ui, &"InfoDetail", 19, TEXT, 0)
 	_label_variation(ui, &"InfoNote", 19, WARNING, 0)
-	_label_variation(ui, &"ToastText", 25, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"ToastText", 25, INK, 0, spaced)
 	# Debug builds only, over the dev chips and the world (so outlined): below the floor, as they
 	# are not the game's.
 	_label_variation(ui, &"DevLabel", 14, TEXT_DIM, 2)
@@ -3524,9 +3570,18 @@ static func _label_variation(ui: Theme, variation: StringName, font_size: int, c
 static func _meter_font() -> FontVariation:
 	var font := FontVariation.new()
 	font.base_font = DISPLAY_FONT
+	font.spacing_glyph = 1
 	var fallbacks: Array[Font] = [ThemeDB.fallback_font]
 	font.fallbacks = fallbacks
 	return font
+
+
+## `font` with `px` more room between its letters.
+static func _spaced(font: Font, px: int) -> FontVariation:
+	var spread := FontVariation.new()
+	spread.base_font = font
+	spread.spacing_glyph = px
+	return spread
 
 
 ## The comic shape: a flat fill, a 3 px ink border, round corners and a flat ink shadow

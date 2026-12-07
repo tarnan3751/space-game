@@ -542,13 +542,14 @@ static func _alert(pen: Pen, tint: Color) -> void:
 	pen.outline(dot)
 
 
-## Information's mark: a disc in the colour with a lighter cel band across its top and an ink "i".
+## Information's mark: a disc in the colour (the toast's is ink) with a lighter cel band across its
+## top and a paper "i".
 static func _info(pen: Pen, tint: Color) -> void:
 	_mark_disc(pen, tint)
-	pen.facet(_ellipse(Vector2(20, 11), Vector2(3.4, 3.4), 0.0, TAU, 12), Hud.INK)
+	pen.facet(_ellipse(Vector2(20, 11), Vector2(3.4, 3.4), 0.0, TAU, 12), Hud.PAPER)
 	pen.facet(PackedVector2Array([Vector2(16, 16.5), Vector2(23, 16.5), Vector2(23, 29), Vector2(25, 29),
 		Vector2(25, 32), Vector2(15, 32), Vector2(15, 29), Vector2(17.5, 29), Vector2(17.5, 19.5), Vector2(16, 19.5)]),
-		Hud.INK)
+		Hud.PAPER)
 
 
 ## A toast mark's disc: the colour, a lighter band across its top, an ink outline.
