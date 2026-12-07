@@ -4,7 +4,7 @@ extends HarnessScenario
 ## made; the Cadet Academy's training page with two Rangers queued; then, on a fresh base (Reset
 ## base), the Hangar's card held down on the Army tab (on the template every card is maxed), and the
 ## Resources tab with its locked cards. Checks: the meters' full state on the template, the held
-## card's content sunk in a rendered run, the locked cards. Rendered, for its five shots; headless it
+## card's content sunk onto its shadow in a rendered run, the locked cards. Rendered, for its five shots; headless it
 ## checks the wiring. The sounds: Template base's soft tap and its toast, the base swapped with no
 ## completion heard (its army, research and stock are counted quietly); the held card pressed when
 ## let go; the locked card's buzz.
@@ -69,7 +69,7 @@ func run(main: MainScript) -> void:
 	# The press shows on the card's next draw, which a headless run never makes.
 	var body := card.get_child(0) as Control
 	if DisplayServer.get_name() != "headless":
-		check(body.position == Vector2.ONE * Hud.PRESSED_SINK,
+		check(body.position == Vector2.ONE * Hud.SHADOW_CARD.x,
 			"the held card's content sank to %s" % body.position)
 	await screenshot("pressed")
 	# Let go: the card is picked, and its placing cancelled.

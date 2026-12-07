@@ -1,6 +1,6 @@
 extends HarnessScenario
 ## The HUD on a fresh base: the meters and drone meter, the Build button and the panel it slides
-## up (tabs, cards and their pictures, the selected tab pressed again, close button), a card
+## up over them (tabs, cards and their pictures, the selected tab pressed again, close button), a card
 ## picked into the place bar, a purchase and its flash on the metal meter, the crystal meter
 ## still through the new harvester's trickle and flashing on a catch-up, a wide window; the
 ## meters' glint crossing the metal fill; the settings panel the gear opens. Each step's sounds are
@@ -37,6 +37,8 @@ func run(main: MainScript) -> void:
 	check_heard(main, before, &"ui_tap", 1, "Build tapped")
 	check_heard(main, before, &"ui_open", 1, "Build tapped")
 	check(hud.tab_button(catalog.categories[0]).button_pressed, "the first tab is selected")
+	check(not hud.build_button().visible and not hud.expedition_button().visible,
+		"the open panel hides Build and Expedition")
 	for category: String in catalog.categories:
 		# Apart by more than a tap's cooldown: headless, frames come fast.
 		await wait_seconds(main, 0.05)
@@ -106,6 +108,7 @@ func run(main: MainScript) -> void:
 	await tap_screen(main, hud.close_button().get_global_rect().get_center())
 	await wait_seconds(main, Hud.MENU_CLOSE_SECONDS)
 	check(not hud.is_menu_open() and not hud.close_button().is_visible_in_tree(), "the close button closed the panel")
+	check(hud.build_button().visible and hud.expedition_button().visible, "Build and Expedition are back")
 	check_heard(main, before, &"ui_tap_soft", 1, "the close button tapped")
 	check_heard(main, before, &"ui_close", 1, "the close button tapped")
 	check(_world_taps == 1, "no touch on the panel, a meter or the drone meter reached the world (%d did)" % (_world_taps - 1))

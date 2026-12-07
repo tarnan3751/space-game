@@ -427,15 +427,17 @@ static func _arc_band(centre: Vector2, inner: float, outer: float, from: float, 
 	return points
 
 
-## A padlock: a thick shackle arch over a chunky body with a lighter left face and an ink keyhole.
+## A padlock: an ink shackle arch, open enough that its hole shows, over a chunky body in the colour with a lighter left face and
+## an ink keyhole, so on a yellow strip a paper one reads as a padlock, not an ink arch.
 static func _padlock(pen: Pen, tint: Color) -> void:
-	var shackle := _ellipse(Vector2(20, 18), Vector2(11.5, 11.5), PI, TAU, 12)
-	shackle.append_array(PackedVector2Array([Vector2(31.5, 22), Vector2(26.5, 22)]))
-	var inside := _ellipse(Vector2(20, 18), Vector2(6.5, 6.5), PI, TAU, 12)
+	var shackle := _ellipse(Vector2(20, 16), Vector2(10.5, 10.5), PI, TAU, 12)
+	shackle.append_array(PackedVector2Array([Vector2(30.5, 22), Vector2(27, 22)]))
+	var inside := _ellipse(Vector2(20, 16), Vector2(7, 7), PI, TAU, 12)
 	inside.reverse()
 	shackle.append_array(inside)
-	shackle.append_array(PackedVector2Array([Vector2(13.5, 22), Vector2(8.5, 22)]))
-	pen.shape(shackle, tint.lightened(0.35))
+	shackle.append_array(PackedVector2Array([Vector2(13, 22), Vector2(9.5, 22)]))
+	# No shadow of its own: it would fill the shackle's hole.
+	pen.facet(shackle, Hud.INK)
 	pen.outline(shackle)
 	var body := _rounded_rect(Rect2(6, 19, 28, 19), 4.0)
 	pen.shape(body, tint)
@@ -722,6 +724,14 @@ class Pen:
 			var b := base + ((i + 1) % count) * 4
 			for lane: int in 3:
 				_quad(a + lane, a + lane + 1, b + lane + 1, b + lane)
+
+	## A convex polygon, in pixels, each point in its own colour, the colours blending across it.
+	func add_shade(at: PackedVector2Array, shades: PackedColorArray) -> void:
+		var base := _points.size()
+		_points.append_array(at)
+		_colors.append_array(shades)
+		for i: int in range(1, at.size() - 1):
+			_indices.append_array(PackedInt32Array([base, base + i, base + i + 1]))
 
 	## A small round dot, in pixels, as a fan of DOT_SIDES with no feather: the halftone's.
 	func add_dot(centre: Vector2, radius: float, color: Color) -> void:

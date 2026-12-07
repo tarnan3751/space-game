@@ -172,29 +172,59 @@ const CARD_HEADER := 120.0
 const HEADER_BAND_WHITE := 0.45
 ## The build panel's room under its cards.
 const MENU_BOTTOM := 10
-const TAB_SIZE := Vector2(160, 56)
+## The tabs at their narrowest; their words set how wide they grow.
+const TAB_SIZE := Vector2(110, 56)
 const CLOSE_SIZE := Vector2(56, 56)
-const CARD_SIZE := Vector2(200, 200)
-## The building's picture at the top of a card (ModelPreview), shown at this size on a round plinth
-## of the category's colour at PLINTH_ALPHA over the card, PLINTH across, with a thin ink ring.
+## A build card (docs/reference/hud.md, **Cards**), its header block CARD_HEADER tall (InkBox), the
+## building's picture (ModelPreview) PREVIEW_SIZE centred on the block.
+const CARD_SIZE := Vector2(204, 224)
 const PREVIEW_SIZE := Vector2(112, 112)
+## The name on its ink strip, NAME_TOP down, at most NAME_MAX wide, the strip NAME_PAD round it
+## (left, top, right, bottom), slanted and turned NAME_TURN.
+const NAME_TOP := 114.0
+const NAME_MAX := 172.0
+const NAME_PAD: Array[float] = [14.0, 3.0, 14.0, 2.0]
+const NAME_TURN := -2.0
+## The count in a starburst COUNT_BURST across, its centre COUNT_AT from the card's top right
+## corner, its words turned COUNT_TURN.
+const COUNT_BURST := Vector2(62, 62)
+const COUNT_AT := Vector2(-13, 11)
+const COUNT_TURN := 10.0
+## A locked card's yellow strip with the padlock and the Command Center level, LOCK_TOP down,
+## turned LOCK_TURN, LOCK_PAD round it, over a hard shadow.
+const LOCK_TOP := 66.0
+const LOCK_TURN := -3.0
+const LOCK_PAD := Vector2(10, 2)
+const LOCK_SHADOW := Vector2(4, 4)
+## The last line's strip (a shortfall's, Max built): STRIP_PAD round its words, a STRIP_BORDER ink
+## border.
+const STRIP_PAD := Vector2(10, 1)
+const STRIP_BORDER := 3.0
+## The cards CARD_GAP apart in their strip, with room round them for the bursts above, the shadows
+## and turns below and at the end (left, top, right, bottom); where more cards lie beyond an edge
+## the strip fades into the panel over FADE_WIDTH.
+const CARD_GAP := 18
+const STRIP_ROOM: Array[int] = [20, 22, 24, 12]
+const FADE_WIDTH := 96.0
+## The army cards' plinth: a disc of the card's colour at PLINTH_ALPHA over the card, with a thin ink
+## ring.
 const PLINTH := 120.0
 const PLINTH_ALPHA := 0.22
 const PLINTH_RING := 2.0
 ## The category stripe along a card's top, inside its border.
 const STRIPE_HEIGHT := 6
-## Where a card's lines (the name, the cost row and the last line) start, from its top.
-const CARD_LINES_TOP := 127.0
-## A cost row's icons, each on a coin of its resource's own colour (darkened to the coin's value
-## cap), so the colour says which resource it is; and the clock before a card's build time.
-const COST_ICON := Vector2(22, 22)
+## Where a build card's cost row and last line start, from its top.
+const CARD_LINES_TOP := 151.0
+## A build card's cost row's icons, bare in full colour; and the clock before a card's time.
+const COST_ICON := Vector2(24, 24)
 const CLOCK_SIZE := 16.0
 ## A card's chips (its count, a locked card's Command Center level): an ink ring this wide round
 ## the text with this much room either side.
 const CHIP_RING := 2.0
 const CHIP_PAD := Vector2(7, 2)
-## The padlock on a locked card's chip.
+## The padlock on an army card's lock chip, and on a build card's lock strip.
 const LOCK_ICON := 18.0
+const LOCK_STRIP_ICON := 22.0
 ## A locked card's name.
 const LOCKED_NAME_ALPHA := 0.7
 ## A locked card's picture (locked.gdshader).
@@ -244,8 +274,8 @@ const FLASH_RISE_TICKS := 1.5
 ## two still never flashes, while a longer gap's catch-up (the app resumed) does.
 const FLASH_MAX_SECONDS := 5
 ## The build panel's height, never past a share of the screen's.
-const MENU_HEIGHT := 324.0
-const MENU_MAX_SHARE := 0.45
+const MENU_HEIGHT := 336.0
+const MENU_MAX_SHARE := 0.47
 const MENU_OPEN_SECONDS := 0.18
 const MENU_CLOSE_SECONDS := 0.14
 ## Pressing the selected tab again scrolls its strip back to the start over this long.
@@ -375,6 +405,7 @@ var _menu_tween: Tween
 var _close_button: Button
 var _tab_buttons: Dictionary[String, Button] = {}
 var _entry_scroll: ScrollContainer
+var _strip_fade: StripFade
 var _strip_tween: Tween
 var _entries: Dictionary[String, Button] = {}
 ## Each card's picture of its building, empty until ModelPreview has rendered it.
@@ -498,21 +529,130 @@ var _mute_button: CheckButton
 
 ## A build card's parts that a refresh sets, and what it last showed.
 class BuildCard:
-	var art: CardArt
+	var button: Button
+	var art: BuildArt
 	var picture: TextureRect
 	var title: Label
-	## The count chip's text, and the chip of the Command Center level a locked card needs.
+	## Its category, and which way it turns (0 or 1, card_variation).
+	var category: String = ""
+	var alternate: int = 0
+	## The count in the burst.
 	var count: Label
-	var lock: Control
-	## The clock's room on the last line, which reads the build time (`time`) or why the card cannot
-	## be built.
+	## The clock's room on the last line, which reads the build time (`time`) or, on its strip, why
+	## the card cannot be built.
 	var clock: Control
 	var line: Label
 	var time: String = ""
-	## The state in words (entry_status), and whether the card is locked or shows a reason.
+	## Each resource's amount in the cost row, its level 1 cost, and whether it is shown short.
+	var costs: Dictionary[String, Label] = {}
+	var amounts: Dictionary[String, int] = {}
+	var short: Dictionary[String, bool] = {}
+	## The state in words (entry_status), whether the card is locked, and its last line's strip
+	## (transparent while it shows the build time).
 	var status: String = ""
 	var locked: bool = false
-	var reason: bool = false
+	var strip: Color = Color.TRANSPARENT
+
+
+## What a build card draws over its picture, as one triangle array (HudIcon.Pen): the name's ink
+## strip, the count's starburst at the top right corner, the last line's strip when it shows one,
+## a locked card's yellow strip, and the icons (the cost row's, bare; the clock; the padlock).
+## Redrawn when its rows are laid out or its state changes, never per frame.
+class BuildArt:
+	extends CardArt
+
+	var name_label: Label
+	var count: Label
+	var line: Label
+	var lock_row: Control
+	## The name strip's colour (DARK_STRIP when locked), and the last line's (transparent for none).
+	var name_strip: Color = Hud.INK
+	var line_strip: Color = Color.TRANSPARENT
+
+	func _draw() -> void:
+		var pen := HudIcon.Pen.new()
+		if count.visible:
+			HudIcon.paint(pen, "starburst", Rect2(count.position, count.size), Hud.GOLD)
+		var pad := Hud.NAME_PAD
+		InkBox.slab(pen, _place_of(name_label), Rect2(Vector2.ZERO, name_label.size).grow_individual(pad[0], pad[1],
+			pad[2], pad[3]), Hud.SLANT, name_strip, 0.0, Vector2.ZERO)
+		if line_strip.a > 0.0:
+			InkBox.slab(pen, _place_of(line), Rect2(Vector2.ZERO, line.size).grow_individual(Hud.STRIP_PAD.x,
+				Hud.STRIP_PAD.y, Hud.STRIP_PAD.x, Hud.STRIP_PAD.y), Hud.SLANT, line_strip, Hud.STRIP_BORDER, Vector2.ZERO)
+		if lock_row.visible:
+			InkBox.slab(pen, _place_of(lock_row), Rect2(Vector2.ZERO, lock_row.size).grow_individual(Hud.LOCK_PAD.x,
+				Hud.LOCK_PAD.y, Hud.LOCK_PAD.x, Hud.LOCK_PAD.y), Hud.SLANT, Hud.GOLD, Hud.BORDER, Hud.LOCK_SHADOW)
+		for i: int in icons.size():
+			if icons[i].is_visible_in_tree():
+				HudIcon.paint(pen, kinds[i], _rect_of(icons[i]), colors[i], false, coins[i])
+		pen.draw(self)
+
+	## The map from `control`'s own space to this one's, its turn included.
+	func _place_of(control: Control) -> Transform2D:
+		return get_global_transform().affine_inverse() * control.get_global_transform()
+
+
+## The build panel's card strip's edges: where more cards lie beyond an edge, the strip fades into
+## the panel's colour over its last FADE_WIDTH px there, the panel's halftone carried on over it, as
+## one triangle array (HudIcon.Pen). It covers the strip and takes no touch; it redraws when it is
+## resized and when a scroll or a change of the strip's content shows or hides a fade (check), not on
+## every step of a scroll.
+class StripFade:
+	extends Control
+
+	var scroll: ScrollContainer
+	## The docked panel whose fill and dots it carries on.
+	var panel: Control
+	## Whether the fade shows at the left and at the right.
+	var _left: bool = false
+	var _right: bool = false
+
+	## The strip scrolled or its content changed: redraws only when a fade shows or hides.
+	func check() -> void:
+		var bar := scroll.get_h_scroll_bar()
+		var left := scroll.scroll_horizontal > 0
+		var right := scroll.scroll_horizontal < bar.max_value - bar.page - 0.5
+		if left != _left or right != _right:
+			_left = left
+			_right = right
+			queue_redraw()
+
+	func _draw() -> void:
+		var pen := HudIcon.Pen.new()
+		if _left:
+			_fade(pen, 0.0, true)
+		if _right:
+			_fade(pen, size.x - Hud.FADE_WIDTH, false)
+		pen.draw(self)
+
+	## A fade across FADE_WIDTH from `from`, opaque at its outer edge (the left, `left`), and the
+	## panel's dots over it at the fade's strength.
+	func _fade(pen: HudIcon.Pen, from: float, left: bool) -> void:
+		var clear := Color(Hud.PANEL, 0.0)
+		var outer := from if left else from + Hud.FADE_WIDTH
+		var inner := from + Hud.FADE_WIDTH if left else from
+		pen.add_shade(InkBox.corners(Rect2(minf(outer, inner), 0.0, Hud.FADE_WIDTH, size.y)),
+			PackedColorArray([Hud.PANEL, clear, clear, Hud.PANEL]) if left else
+			PackedColorArray([clear, Hud.PANEL, Hud.PANEL, clear]))
+		var to_panel := panel.get_global_transform().affine_inverse() * get_global_transform()
+		var from_panel := to_panel.affine_inverse()
+		var grid := InkBox.docked_dots(panel.size, Hud.PANEL_LINE)
+		var span := Rect2(Vector2.ZERO, panel.size)
+		var near := to_panel * Vector2(minf(outer, inner), 0.0)
+		var far := to_panel * Vector2(maxf(outer, inner), size.y)
+		var period := InkBox.DOT_PERIOD
+		for row: int in range(floori((near.y - grid.position.y) / period), ceili((far.y - grid.position.y) / period)):
+			for column: int in range(floori((near.x - grid.position.x) / period), ceili((far.x - grid.position.x) / period)):
+				var at := grid.position + Vector2(column + 0.5, row + 0.5) * period
+				if not grid.has_point(at):
+					continue
+				var here := from_panel * at
+				if here.y < 0.0 or here.y > size.y:
+					continue
+				var cover := clampf(absf(here.x - inner) / Hud.FADE_WIDTH, 0.0, 1.0)
+				var strength := InkBox.DOT_STRENGTH * InkBox.corner_fade(span, at) * cover
+				if strength >= 0.02 and here.x >= minf(outer, inner) and here.x <= maxf(outer, inner):
+					pen.add_dot(here, InkBox.DOT_RADIUS, Color(Hud.INK, strength))
 
 
 ## What a card (a build card, an army card) draws under its picture, as one triangle array
@@ -707,7 +847,8 @@ func refresh(state: BaseState, selected_id: int, placing: bool, ghost_ok: bool, 
 	# selection closes it.
 	if _army_page != ArmyPage.NONE and (placing or _selected_id != _army_id):
 		_close_army()
-	_build_button.visible = not placing
+	# The build panel owns the bottom edge while it is open: Build hides, its close button closes it.
+	_build_button.visible = not placing and not _menu_open
 	var open_fields := _catalog.expedition_field_count() - state.sector.cleared.size()
 	if open_fields != _open_fields:
 		_open_fields = open_fields
@@ -1187,11 +1328,13 @@ func _on_card_pressed(type: String) -> void:
 
 
 ## Slides the panel up from below the screen's bottom edge, or back down and out of the
-## way (_slide), with ui_open or ui_close while the HUD shows.
+## way (_slide), with ui_open or ui_close while the HUD shows. Build and Expedition hide while it
+## is open, as it spans the bottom edge, and come back as it closes (unless placing has begun).
 func _slide_menu(open: bool) -> void:
 	if open == _menu_open:
 		return
 	_menu_open = open
+	_build_button.visible = not open and not _place_bar.visible
 	if visible:
 		audio.play(&"ui_open" if open else &"ui_close")
 	if open and _state != null:
@@ -1644,10 +1787,12 @@ func _on_queue_entry(index: int) -> void:
 
 # --- Refresh helpers -------------------------------------------------------------
 
-## Only the selected tab's cards; the others are hidden. A card shows its count on a chip; one
-## that cannot be built now is disabled, and says why on its last line in place of its build time;
-## one the Command Center has not unlocked shows its picture greyed under a chip of the level it
-## needs, its name dimmed, and no count. The buildings are counted by type once, for every card.
+## Only the selected tab's cards; the others are hidden. A card shows its count in its burst; a
+## cost the base cannot pay in the shortfall's red; one that cannot be built now is disabled, but
+## not dimmed, and says why on a strip in place of its build time (Max built on the dark strip,
+## anything else on the alert red); one the Command Center has not unlocked turns grey, its picture
+## greyed under a yellow strip of the level it needs, and shows no count. The buildings are counted
+## by type once, for every card.
 func _refresh_entries(state: BaseState) -> void:
 	var counts: Dictionary[String, int] = {}
 	for id: int in state.buildings:
@@ -1662,18 +1807,32 @@ func _refresh_entries(state: BaseState) -> void:
 		card.status = _entry_status_text(state, type, error, count)
 		_entries[type].disabled = error != ""
 		var locked := error == BaseState.ERR_CC_LEVEL
-		var reason := error != "" and not locked
+		var strip := Color.TRANSPARENT
+		if error == BaseState.ERR_LIMIT:
+			strip = DARK_STRIP
+		elif error != "" and not locked:
+			strip = ALERT
 		card.count.text = "%d/%d" % [count, _catalog.max_count(type, state.cc_level())]
-		card.line.text = card.status if reason else card.time
-		card.line.theme_type_variation = &"CardWarning" if reason else &"CardTime"
-		if locked != card.locked or reason != card.reason:
+		card.line.text = card.status if strip.a > 0.0 else card.time
+		for res: String in card.costs:
+			var short: bool = not locked and state.resources[res] < card.amounts[res]
+			if short != card.short[res]:
+				card.short[res] = short
+				if short:
+					card.costs[res].add_theme_color_override("font_color", SHORT)
+				else:
+					card.costs[res].remove_theme_color_override("font_color")
+		if locked != card.locked or strip != card.strip:
 			card.locked = locked
-			card.reason = reason
+			card.strip = strip
+			card.button.theme_type_variation = card_variation(card.category, locked, card.alternate)
 			card.count.visible = not locked
-			card.lock.visible = locked
-			card.clock.visible = not reason
+			card.art.lock_row.visible = locked
+			card.clock.visible = strip.a == 0.0
+			card.line.theme_type_variation = &"InkCardStrip" if strip.a > 0.0 else &"InkCardTime"
 			card.picture.material = _locked_material if locked else null
-			card.title.modulate.a = LOCKED_NAME_ALPHA if locked else 1.0
+			card.art.name_strip = DARK_STRIP if locked else INK
+			card.art.line_strip = strip
 			card.art.queue_redraw()
 
 
@@ -1691,8 +1850,9 @@ func _entry_status_text(state: BaseState, type: String, error: String, count: in
 	if error == BaseState.ERR_FUNDS:
 		var cost: Dictionary = first.get("cost", {})
 		for res: String in _catalog.resources:
-			if state.resources[res] < int(cost.get(res, 0)):
-				return "Not enough %s" % _catalog.resource_name(res)
+			var missing := int(cost.get(res, 0)) - int(state.resources[res])
+			if missing > 0:
+				return "Need %s more" % Format.amount(missing)
 	return error_text(error)
 
 
@@ -2099,14 +2259,14 @@ func _build_build_button() -> void:
 	_build_button.offset_bottom = -MARGIN
 
 
-## The tabs and the close button over a horizontal strip of cards, beside a column kept clear
-## for the Build button. Every menu type gets a card up front; a tab shows its category's
-## cards, in menu_order order. The panel stops every touch on it from reaching the world;
-## its layout containers pass touches on to it.
+## The tabs and the close button over a horizontal strip of cards across the panel's whole width,
+## fading out at an edge beyond which more cards lie (StripFade). Every menu type gets a card up
+## front; a tab shows its category's cards, in menu_order order. The panel stops every touch on it
+## from reaching the world; its layout containers pass touches on to it.
 func _build_menu() -> void:
 	_menu = PanelContainer.new()
 	_menu.theme = _theme
-	_menu.theme_type_variation = &"MenuPanel"
+	_menu.theme_type_variation = &"BuildPanel"
 	_menu.mouse_filter = Control.MOUSE_FILTER_STOP
 	_menu.visible = false
 	add_child(_menu)
@@ -2121,13 +2281,18 @@ func _build_menu() -> void:
 	_menu.add_child(_menu_inset)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 0)
 	_menu_inset.add_child(column)
 
+	var head := MarginContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("margin_left", STRIP_ROOM[0] - 2)
+	head.add_theme_constant_override("margin_right", STRIP_ROOM[0] - 2)
+	column.add_child(head)
 	var tabs := HBoxContainer.new()
 	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tabs.add_theme_constant_override("separation", 10)
-	column.add_child(tabs)
+	head.add_child(tabs)
 	var group := ButtonGroup.new()
 	for category: String in _catalog.categories:
 		var tab := _button(_catalog.category_name(category), TAB_SIZE, &"TabButton", &"ui_tab")
@@ -2145,90 +2310,146 @@ func _build_menu() -> void:
 	_close_button.pressed.connect(func() -> void: _slide_menu(false))
 	tabs.add_child(_close_button)
 
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 0)
-	column.add_child(row)
+	# The strip and its fade, one over the other.
+	var strip := MarginContainer.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(strip)
 	_entry_scroll = ScrollContainer.new()
 	_entry_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_entry_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_entry_scroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_entry_scroll.custom_minimum_size = Vector2(0, CARD_SIZE.y + 22)
-	row.add_child(_entry_scroll)
-	# Room for the cards' shadows, which fall outside them, at the strip's end and bottom.
+	_entry_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_entry_scroll.custom_minimum_size = Vector2(0, STRIP_ROOM[1] + CARD_SIZE.y + STRIP_ROOM[3])
+	strip.add_child(_entry_scroll)
 	var room := MarginContainer.new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room.add_theme_constant_override("margin_right", 6)
-	room.add_theme_constant_override("margin_bottom", 6)
+	room.add_theme_constant_override("margin_left", STRIP_ROOM[0])
+	room.add_theme_constant_override("margin_top", STRIP_ROOM[1])
+	room.add_theme_constant_override("margin_right", STRIP_ROOM[2])
+	room.add_theme_constant_override("margin_bottom", STRIP_ROOM[3])
 	_entry_scroll.add_child(room)
 	var cards := HBoxContainer.new()
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cards.add_theme_constant_override("separation", 12)
+	cards.add_theme_constant_override("separation", CARD_GAP)
 	room.add_child(cards)
+	_strip_fade = StripFade.new()
+	_strip_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip_fade.scroll = _entry_scroll
+	_strip_fade.panel = _menu
+	strip.add_child(_strip_fade)
+	var bar := _entry_scroll.get_h_scroll_bar()
+	bar.value_changed.connect(func(_value: float) -> void: _strip_fade.check())
+	bar.changed.connect(_strip_fade.check)
 	_locked_material = ShaderMaterial.new()
 	_locked_material.shader = LOCKED_SHADER
-	for type: String in _catalog.menu_order:
-		cards.add_child(_build_entry(type))
+	for category: String in _catalog.categories:
+		var types := _tab_types(category)
+		for i: int in types.size():
+			cards.add_child(_build_entry(types[i], i % 2))
 	_preview = ModelPreview.new()
 	_preview.setup(_catalog, _catalog.menu_order)
 	_preview.rendered.connect(_on_preview_rendered)
 	add_child(_preview)
-	# The Build button stays over the open panel at the safe area's corner; nothing goes under it.
-	var clear := Control.new()
-	clear.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clear.custom_minimum_size = Vector2(BUILD_SIZE.x + MARGIN, 0)
-	row.add_child(clear)
 	_select_tab(_catalog.categories[0])
 
 
-## A card: the category's stripe along its top and the building's picture (ModelPreview's, empty
-## until it is rendered) on a plinth of the category's colour, its count on a chip at the top
-## right, and three lines: the name, the level 1 cost (each amount after its resource's icon, in
-## its resource's colour) and the build time after a small clock, or why it cannot be built.
-## A locked card adds a chip of the Command Center level it needs over the plinth.
-## `_refresh_entries` fills them. The card's drawn parts (CardArt) are one triangle array under the
-## picture; its content sinks with it when pressed.
-func _build_entry(type: String) -> Button:
-	var button := _button("", CARD_SIZE, &"CardButton", &"card_press")
+## A card, its variation turned one way or, `alternate`, the other (card_variation): on its header
+## block the building's picture (ModelPreview's, empty until it is rendered); the name on its ink
+## strip across the block's foot; its count in a starburst on the top right corner; the level 1
+## cost (each amount after its resource's icon) and the build time after a small clock, or on a
+## strip why it cannot be built. A locked card adds a yellow strip of the Command Center level it
+## needs over the block. `_refresh_entries` fills them. What the card draws over its picture is one
+## BuildArt; its content is turned as the card is, and sinks with it when pressed.
+func _build_entry(type: String, alternate: int) -> Button:
+	var category := _catalog.category_of(type)
+	var button := _button("", CARD_SIZE, card_variation(category, false, alternate), &"card_press")
 	# PASS, so a drag that starts on a card reaches the ScrollContainer and scrolls the
 	# strip; the panel behind still stops the touch from reaching the world.
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.pressed.connect(_on_card_pressed.bind(type))
 	button.gui_input.connect(_on_card_input.bind(button))
 	var card := BuildCard.new()
-	var body := _card_body(button)
-	card.art = CardArt.new()
-	card.art.tint = CATEGORY_STRIPE.get(_catalog.category_of(type), ACCENT)
-	card.art.plinth_centre = Vector2(CARD_SIZE.x / 2.0, BORDER + STRIPE_HEIGHT + 4 + PLINTH / 2.0)
-	card.art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.add_child(card.art)
-	card.art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.button = button
+	card.category = category
+	card.alternate = alternate
+	var face := Control.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card_body(button, SHADOW_CARD.x).add_child(face)
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	face.offset_top = CARD_DROP * alternate
+	face.offset_bottom = CARD_DROP * alternate
+	face.rotation_degrees = CARD_TURNS[alternate]
+	face.pivot_offset_ratio = Vector2(0.5, 0.5)
 	card.picture = TextureRect.new()
 	card.picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	card.picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	card.picture.position = card.art.plinth_centre - PREVIEW_SIZE / 2.0
+	card.picture.position = Vector2((CARD_SIZE.x - PREVIEW_SIZE.x) / 2.0, BORDER + (CARD_HEADER - PREVIEW_SIZE.y) / 2.0)
 	card.picture.size = PREVIEW_SIZE
-	body.add_child(card.picture)
+	face.add_child(card.picture)
 	_entry_preview[type] = card.picture
+	card.art = BuildArt.new()
+	card.art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.add_child(card.art)
+	card.art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	card.count = _chip_label(body, card.art, true)
-	var level := _lock_chip(body, card.art.plinth_centre.y + PLINTH / 2.0 - 30)
+	card.title = Label.new()
+	card.title.theme_type_variation = &"InkCardName"
+	card.title.text = _catalog.display_name(type)
+	card.title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var width := _theme.get_font("font", &"InkCardName").get_string_size(card.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		_theme.get_font_size("font_size", &"InkCardName")).x
+	if width > NAME_MAX:
+		width = NAME_MAX
+		card.title.clip_text = true
+		card.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	face.add_child(card.title)
+	card.title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	card.title.offset_left = -ceilf(width / 2.0)
+	card.title.offset_right = ceilf(width / 2.0)
+	card.title.offset_top = NAME_TOP
+	card.title.rotation_degrees = NAME_TURN
+	card.title.pivot_offset_ratio = Vector2(0.5, 0.5)
+	card.title.resized.connect(card.art.queue_redraw)
+	card.art.name_label = card.title
+
+	card.count = Label.new()
+	card.count.theme_type_variation = &"BurstText"
+	card.count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	card.count.position = Vector2(CARD_SIZE.x, 0) + COUNT_AT - COUNT_BURST / 2.0
+	card.count.size = COUNT_BURST
+	card.count.rotation_degrees = COUNT_TURN
+	card.count.pivot_offset_ratio = Vector2(0.5, 0.5)
+	face.add_child(card.count)
+	card.art.count = card.count
+
+	var lock := HBoxContainer.new()
+	lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lock.add_theme_constant_override("separation", 5)
+	lock.visible = false
+	face.add_child(lock)
+	lock.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	lock.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lock.offset_top = LOCK_TOP
+	lock.rotation_degrees = LOCK_TURN
+	lock.pivot_offset_ratio = Vector2(0.5, 0.5)
+	card.art.add_icon(_spacer(lock, Vector2.ONE * LOCK_STRIP_ICON), "lock", PAPER, Color.TRANSPARENT)
+	var level := Label.new()
+	level.theme_type_variation = &"InkLockText"
 	level.text = "CC %d" % int(_catalog.level_stats(type, 1).get("requires_cc", 1))
-	card.lock = level.get_parent().get_parent()
+	lock.add_child(level)
+	lock.sort_children.connect(card.art.queue_redraw)
+	card.art.lock_row = lock
 
 	var lines := VBoxContainer.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation", -2)
-	body.add_child(lines)
+	lines.add_theme_constant_override("separation", 6)
+	face.add_child(lines)
 	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lines.offset_left = 8
+	lines.offset_left = BORDER
 	lines.offset_top = CARD_LINES_TOP
-	lines.offset_right = -8
+	lines.offset_right = -BORDER
 	lines.offset_bottom = -BORDER - 2
-	card.title = _card_label(lines, _catalog.display_name(type), &"CardName")
-	card.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var cost_row := HBoxContainer.new()
 	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2237,13 +2458,17 @@ func _build_entry(type: String) -> Button:
 	var stats := _catalog.level_stats(type, 1)
 	var cost: Dictionary = stats.get("cost", {})
 	if cost.is_empty():
-		_card_label(cost_row, "Free", &"CardCost")
-	for res: Variant in cost:
+		_card_label(cost_row, "Free", &"InkCardCost")
+	for res: String in _catalog.resources:
+		var amount := int(cost.get(res, 0))
+		if amount <= 0:
+			continue
 		if cost_row.get_child_count() > 0:
-			_spacer(cost_row, Vector2(8, 0))
-		card.art.add_icon(_spacer(cost_row, COST_ICON), str(res), _resource_color(str(res)), _resource_color(str(res)))
-		var amount := _card_label(cost_row, Format.amount(int(cost[res])), &"CardCost")
-		amount.add_theme_color_override("font_color", _resource_color(str(res)))
+			_spacer(cost_row, Vector2(4, 0))
+		card.art.add_icon(_spacer(cost_row, COST_ICON), res, _resource_color(res), Color.TRANSPARENT)
+		card.costs[res] = _card_label(cost_row, Format.amount(amount), &"InkCardCost")
+		card.amounts[res] = amount
+		card.short[res] = false
 	cost_row.sort_children.connect(card.art.queue_redraw)
 	var last_row := HBoxContainer.new()
 	last_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2251,9 +2476,10 @@ func _build_entry(type: String) -> Button:
 	last_row.add_theme_constant_override("separation", 4)
 	lines.add_child(last_row)
 	card.clock = _spacer(last_row, Vector2.ONE * CLOCK_SIZE)
-	card.art.add_icon(card.clock, "clock", TEXT_DIM, Color.TRANSPARENT)
+	card.art.add_icon(card.clock, "clock", PAPER, Color.TRANSPARENT)
 	card.time = Format.duration(int(stats.get("build_seconds", 0)))
-	card.line = _card_label(last_row, card.time, &"CardTime")
+	card.line = _card_label(last_row, card.time, &"InkCardTime")
+	card.art.line = card.line
 	last_row.sort_children.connect(card.art.queue_redraw)
 	_cards[type] = card
 	_entries[type] = button
@@ -2331,22 +2557,23 @@ static func add_cross(button: Button) -> void:
 	cross.offset_bottom = CROSS_ICON.y / 2.0
 
 
-## A card's content, which sinks with the card's shape while it is pressed (_sink).
-func _card_body(button: Button) -> Control:
+## A card's content, which sinks `sink` px with the card's shape while it is pressed (_sink): the
+## shape's shadow's offset.
+func _card_body(button: Button, sink: float = PRESSED_SINK) -> Control:
 	var body := Control.new()
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(body)
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	button.draw.connect(_sink.bind(button, body))
+	button.draw.connect(_sink.bind(button, body, sink))
 	return body
 
 
-## Moves a card's content with its shape: PRESSED_SINK down and right while it is pressed. The
-## button redraws whenever its state changes, so its draw signal says when.
-static func _sink(button: Button, body: Control) -> void:
+## Moves a card's content with its shape: `sink` (PRESSED_SINK unless given) down and right while it
+## is pressed. The button redraws whenever its state changes, so its draw signal says when.
+static func _sink(button: Button, body: Control, sink: float = PRESSED_SINK) -> void:
 	var mode := button.get_draw_mode()
 	var pressed := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
-	body.position = Vector2.ONE * PRESSED_SINK if pressed else Vector2.ZERO
+	body.position = Vector2.ONE * sink if pressed else Vector2.ZERO
 
 
 ## An empty control `size` big in `parent`: room in a row for something the card draws there.
@@ -2856,7 +3083,7 @@ func _build_army_card(id: String, ability: bool, tint: Color, right_chip: bool) 
 func _build_queue_entry(index: int) -> ArmyCard:
 	var entry := ArmyCard.new()
 	# Silent itself: the refund, or its refusal, is what it sounds of.
-	entry.button = _button("", QUEUE_ENTRY_SIZE, &"", &"")
+	entry.button = _button("", QUEUE_ENTRY_SIZE, &"QueueEntry", &"")
 	entry.button.mouse_filter = Control.MOUSE_FILTER_PASS
 	entry.button.pressed.connect(_on_queue_entry.bind(index))
 	if index == 0:
