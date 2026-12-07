@@ -8,7 +8,8 @@ extends Control
 ## offset shadow under the whole icon. The shapes are laid out in a 40-unit box, scaled to
 ## the rect they are painted into. A control draws only when it is built or resized, and the
 ## whole icon is one triangle array, so one draw call (`Pen`). Any icon can wear a coin under it
-## (`coin`): a disc in the coin's colour with its light band and ink ring, the silhouette inset on it.
+## (`coin`): a disc in the coin's colour with its light band and ink ring, the silhouette inset on it;
+## or stand in full colour on a flat disc (`disc`), as a meter's icon stands on paper.
 
 ## The box the silhouettes are laid out in, in units.
 const BOX := 40.0
@@ -25,26 +26,56 @@ const COIN_VALUE := 0.55
 const COIN_BAND_LIGHT := 0.15
 const COIN_BAND := 0.4
 const COIN_INSET := 0.7
+## The disc a meter's icon stands on (`disc`): a 4 px ink ring and a 3 px hard shadow round the
+## disc, the icon inset on it to DISC_INSET of its rect.
+const DISC_RING := 4.0
+const DISC_SHADOW := Vector2(3, 3)
+const DISC_INSET := 0.625
+## The starburst ("starburst"): its points, its inner radius as a share of its outer, its turn, its
+## ink outline and its hard shadow, in pixels.
+const BURST_POINTS := 12
+const BURST_INNER := 0.74
+const BURST_TURN := 10.0
+const BURST_OUTLINE := 2.5
+const BURST_SHADOW := Vector2(3, 3)
 ## The metal ingot's own colour, whatever the icon's: deeper than the metal's text colour, so the
 ## ingot does not match the crystal's shards in value.
 const STEEL := Color("7fa6cc")
 
 ## "metal", "crystal", "antimatter", "drones", "army" (the army's figure, on the training panel's
 ## housing line), or a unit's crew, "human", "piloted" or "autonomous", or an ability's effect,
-## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross" or "gear";
-## anything else draws a plain gem.
+## "swarm", "emp" or "strike", or a mark, "lock", "clock", "chevron", "star", "skull", "cross", "gear",
+## "alert", "info" or "starburst"; anything else draws a plain gem.
 var kind: String = ""
 var color: Color = Color.WHITE
 ## A wing mark at the lower right: an air unit.
 var winged: bool = false
 ## The coin under the icon, in this colour (at most COIN_VALUE in value); transparent for none.
 var coin: Color = Color.TRANSPARENT
+## A flat disc under the icon in this colour, a meter's paper disc; transparent for none.
+var disc: Color = Color.TRANSPARENT
 
 
 func _draw() -> void:
 	var pen := Pen.new()
-	paint(pen, kind, Rect2(Vector2.ZERO, size), color, winged, coin)
+	if disc.a > 0.0:
+		paint_on_disc(pen, kind, Rect2(Vector2.ZERO, size), color, disc)
+	else:
+		paint(pen, kind, Rect2(Vector2.ZERO, size), color, winged, coin)
 	pen.draw(self)
+
+
+## Adds the `icon` in full colour on a flat disc of `disc_color` filling `rect`, the disc in a
+## DISC_RING ink ring over a DISC_SHADOW hard shadow, the icon inset to DISC_INSET.
+static func paint_on_disc(pen: Pen, icon: String, rect: Rect2, tint: Color, disc_color: Color) -> void:
+	var radius := minf(rect.size.x, rect.size.y) / 2.0
+	var centre := rect.get_center()
+	var face := _ellipse(centre, Vector2(radius, radius), 0.0, TAU, 32)
+	pen.add_fill(_ellipse(centre + DISC_SHADOW, Vector2(radius, radius), 0.0, TAU, 32), Hud.INK, true)
+	pen.add_fill(face, disc_color, false)
+	pen.add_stroke(_ellipse(centre, Vector2.ONE * (radius - DISC_RING / 2.0), 0.0, TAU, 32), DISC_RING, Hud.INK, true)
+	var side := radius * 2.0 * DISC_INSET
+	paint(pen, icon, Rect2(centre - Vector2(side, side) / 2.0, Vector2(side, side)), tint)
 
 
 ## Shows another icon; it redraws only when something changed.
@@ -106,6 +137,12 @@ static func paint(pen: Pen, icon: String, rect: Rect2, tint: Color, wing: bool =
 				_cross(pen, tint)
 			"gear":
 				_gear(pen, tint)
+			"alert":
+				_alert(pen, tint)
+			"info":
+				_info(pen, tint)
+			"starburst":
+				_starburst(pen, tint)
 			_:
 				_gem(pen, tint)
 		if wing:
@@ -477,7 +514,7 @@ static func _cross(pen: Pen, tint: Color) -> void:
 
 
 ## A cog: eight square teeth round a body with a lighter cel band across its top, and its hole, an
-## ink ring round the card's fill (it sits on the settings button).
+## ink ring round the paper (it sits on the settings button).
 static func _gear(pen: Pen, tint: Color) -> void:
 	var centre := Vector2(20, 20)
 	var outline := PackedVector2Array()
@@ -490,7 +527,55 @@ static func _gear(pen: Pen, tint: Color) -> void:
 	pen.facet(_cap(centre, 13.0, 3.0, true, 14), tint.lightened(0.35))
 	pen.outline(outline)
 	pen.facet(_ellipse(centre, Vector2(6.5, 6.5), 0.0, TAU, 16), Hud.INK)
-	pen.facet(_ellipse(centre, Vector2(4.0, 4.0), 0.0, TAU, 16), Hud.CARD)
+	pen.facet(_ellipse(centre, Vector2(4.0, 4.0), 0.0, TAU, 16), Hud.PAPER)
+
+
+## A refusal's mark: a disc in the colour with a lighter cel band across its top and a white "!",
+## a bar over a dot, each in its ink outline.
+static func _alert(pen: Pen, tint: Color) -> void:
+	_mark_disc(pen, tint)
+	var bar := PackedVector2Array([Vector2(16.5, 8), Vector2(23.5, 8), Vector2(22, 24), Vector2(18, 24)])
+	pen.shape(bar, Color.WHITE)
+	pen.outline(bar)
+	var dot := _ellipse(Vector2(20, 30), Vector2(3.4, 3.4), 0.0, TAU, 12)
+	pen.shape(dot, Color.WHITE)
+	pen.outline(dot)
+
+
+## Information's mark: a disc in the colour with a lighter cel band across its top and an ink "i".
+static func _info(pen: Pen, tint: Color) -> void:
+	_mark_disc(pen, tint)
+	pen.facet(_ellipse(Vector2(20, 11), Vector2(3.4, 3.4), 0.0, TAU, 12), Hud.INK)
+	pen.facet(PackedVector2Array([Vector2(16, 16.5), Vector2(23, 16.5), Vector2(23, 29), Vector2(25, 29),
+		Vector2(25, 32), Vector2(15, 32), Vector2(15, 29), Vector2(17.5, 29), Vector2(17.5, 19.5), Vector2(16, 19.5)]),
+		Hud.INK)
+
+
+## A toast mark's disc: the colour, a lighter band across its top, an ink outline.
+static func _mark_disc(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	var disc := _ellipse(centre, Vector2(18, 18), 0.0, TAU, 28)
+	pen.shape(disc, tint)
+	pen.facet(_cap(centre, 18.0, 6.0, true, 14), tint.lightened(0.3))
+	pen.outline(disc)
+
+
+## A starburst of BURST_POINTS points round the box's centre, its inner radius BURST_INNER of its
+## outer, turned BURST_TURN degrees: flat in the colour, in a BURST_OUTLINE ink outline over a
+## BURST_SHADOW hard shadow, both in pixels whatever the burst's size.
+static func _starburst(pen: Pen, tint: Color) -> void:
+	var centre := Vector2(20, 20)
+	var points := PackedVector2Array()
+	var outer := 18.0
+	for k: int in BURST_POINTS * 2:
+		var radius := outer if k % 2 == 0 else outer * BURST_INNER
+		var angle := deg_to_rad(BURST_TURN) - PI / 2.0 + PI * k / BURST_POINTS
+		points.append(centre + Vector2.from_angle(angle) * radius)
+	if pen.shadow:
+		pen.add_fill(pen.place(points, BURST_SHADOW), Hud.INK, true)
+		return
+	pen.add_fill(pen.place(points), tint, false)
+	pen.add_stroke(pen.place(points), BURST_OUTLINE, Hud.INK, true)
 
 
 ## `rect` with its corners rounded to `radius`.
@@ -541,6 +626,8 @@ static func _ellipse(centre: Vector2, radii: Vector2, from: float, to: float, st
 ## antialiasing; fills are left hard, since their outlines cover their edges.
 class Pen:
 	const FEATHER := 1.0
+	## A halftone dot's sides.
+	const DOT_SIDES := 6
 
 	var shadow: bool = false
 	var _origin: Vector2 = Vector2.ZERO
@@ -635,14 +722,29 @@ class Pen:
 			for lane: int in 3:
 				_quad(a + lane, a + lane + 1, b + lane + 1, b + lane)
 
+	## A small round dot, in pixels, as a fan of DOT_SIDES with no feather: the halftone's.
+	func add_dot(centre: Vector2, radius: float, color: Color) -> void:
+		var base := _points.size()
+		_points.append(centre)
+		_colors.append(color)
+		for i: int in DOT_SIDES:
+			_points.append(centre + Vector2.from_angle(TAU * i / DOT_SIDES) * radius)
+			_colors.append(color)
+		for i: int in DOT_SIDES:
+			_indices.append_array(PackedInt32Array([base, base + 1 + i, base + 1 + (i + 1) % DOT_SIDES]))
+
 	## How many triangles have been added, for the harness.
 	func triangle_count() -> int:
 		return _indices.size() / 3
 
 	## Submits everything added as one triangle array on `item`'s canvas item.
 	func draw(item: CanvasItem) -> void:
+		draw_on(item.get_canvas_item())
+
+	## The same, on the canvas item `rid` (a StyleBox draws on its control's: InkBox).
+	func draw_on(rid: RID) -> void:
 		if not _indices.is_empty():
-			RenderingServer.canvas_item_add_triangle_array(item.get_canvas_item(), _indices, _points, _colors)
+			RenderingServer.canvas_item_add_triangle_array(rid, _indices, _points, _colors)
 
 	func _quad(a: int, b: int, c: int, d: int) -> void:
 		_indices.append_array(PackedInt32Array([a, b, c, a, c, d]))

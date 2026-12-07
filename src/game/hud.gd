@@ -73,20 +73,42 @@ const ERROR_TEXT := {
 	BaseState.ERR_STOCK_ROOM: "The Foundry's stock is full",
 }
 
-# The UI palette (docs/reference/hud.md, **Theme**).
-const INK := Color("1b1a2e")
-## Every flat shadow: the ink at 60 %.
-const SHADOW := Color("1b1a2e", 0.6)
-const PANEL := Color("262348", 0.96)
+# The UI palette (docs/reference/hud.md, **Theme**): the ink style's.
+## Every outline and every hard shadow.
+const INK := Color("0d0a1a")
+const SHADOW := Color("0d0a1a")
+## The panels' fill, opaque.
+const PANEL := Color("2b2080")
+## Cards, unselected tabs, secondary buttons (Cancel, Close), the gear, a meter's icon disc.
+const PAPER := Color("fffdf3")
+## The dark card the army panel's cards and queue, the sector map's fields and the battle's cards
+## take, and its disabled fill.
 const CARD := Color("3b3670")
 const CARD_DISABLED := Color("2e2b55")
-const TEXT := Color("f4f2ff")
-const TEXT_DIM := Color("9a95c4")
-## The selected and the safe: the selected tab and card, Train, Done, Scan, Keep fighting.
-const ACCENT := Color("58e8ff")
-## Commit and spend: Build, Place, Upgrade, Attack. Raid and battle take MaterialKit.ARMY's orange.
-const GOLD := Color("ffc13b")
-const TROUGH := Color("17162a")
+## Text on the dark panel, and its dim text; text on paper is ink, its dim text INK_DIM.
+const TEXT := Color("fffdf3")
+const TEXT_DIM := Color("d5cdfa")
+const INK_DIM := Color("57506b")
+## The selected and the safe: the selected tab, Done, Train, Scan, Keep fighting; and its cel band.
+const ACCENT := Color("3edcff")
+const ACCENT_BAND := Color("a8f3ff")
+## Commit and spend: Build, Place, Upgrade, Attack; the toast, the bursts, the lock strips, a full
+## meter's digits. Its cel band.
+const GOLD := Color("ffe135")
+const GOLD_BAND := Color("fff48f")
+## Start a raid: the Expedition button, and its cel band.
+const RAID := Color("ff4a2e")
+const RAID_BAND := Color("ff9166")
+## The close buttons, a shortfall's strip, a refusal's mark; a shortfall's cost number.
+const ALERT := Color("ff3b5c")
+const SHORT := Color("e3183d")
+const TROUGH := Color("1a124f")
+## A button that cannot be pressed now: its fill, without its band.
+const DISABLED_FILL := Color("8b86a0")
+## A locked build card's face, its header block and its name strip; a maxed card's strip.
+const LOCKED_CARD := Color("cfcbd8")
+const LOCKED_BLOCK := Color("8b86a0")
+const DARK_STRIP := Color("4a4560")
 ## The info panel's note when an upgrade is refused, and a research card's lab level the lab
 ## does not have yet.
 const WARNING := Color("ffb37a")
@@ -111,19 +133,45 @@ const DISPLAY_FONT: FontFile = preload("res://assets/fonts/bangers/Bangers-Regul
 const BODY_FONT: FontFile = preload("res://assets/fonts/lilitaone/LilitaOne-Regular.ttf")
 
 const MARGIN := 16
-## Every shape's ink border.
-const BORDER := 3
+## Every shape's ink border, and the big buttons' and the floating panels'; a docked bottom panel's
+## ink line along its top.
+const BORDER := 4
+const BORDER_BIG := 5
+const PANEL_LINE := 6
+## The hard shadows' offsets: the big buttons', the cards', the toast's, the small parts' (tabs, the
+## gear, the close buttons, chips, troughs) and a floating panel's.
+const SHADOW_BIG := Vector2(8, 8)
+const SHADOW_CARD := Vector2(7, 7)
+const SHADOW_TOAST := Vector2(6, 6)
+const SHADOW_SMALL := Vector2(5, 5)
+const SHADOW_PANEL := Vector2(10, 10)
+## The slants, in degrees (negative leans right at the top, as italics do): the buttons, the gear,
+## the toast, the strips and chips; the tabs and the close buttons; the meters' troughs and slots.
+const SLANT := -8.0
+const SLANT_TAB := -10.0
+const SLANT_METER := -14.0
 ## Round a button's text: its minimum size, not its text, sets how big it is.
 const BUTTON_MARGIN := 6.0
-## A pressed button or card: its fill this much lighter, the shape and its content sunk this far
-## onto its shadow.
+## A pressed button or card: its fill this much lighter, the shape and its content sunk onto its
+## shadow; PRESSED_SINK for the small parts and the dark cards.
 const PRESSED_LIGHTEN := 0.15
-const PRESSED_SINK := 4.0
-## A panel's inner edge: a line this light just inside its ink border.
+const PRESSED_SINK := 5.0
+## The battle result's inner edge: a line this light just inside its ink border.
 const EDGE_LIGHT := Color("f4f2ff", 0.12)
-## The bottom panels' top band, a shade lighter than the rest, down to the gap under the tabs.
-const MENU_BAND := 74.0
-const MENU_BAND_LIGHTEN := 0.06
+## The type sizes of the buttons (Build and Expedition; the place bar's), the tabs; a raised tab's
+## lift.
+const BIG_TEXT := 38
+const BAR_TEXT := 36
+const TAB_TEXT := 27
+const TAB_LIFT := 5.0
+## A build card's turns, one way and the other, in degrees; the second kind sits this much lower.
+## Its header block is this tall, and its band the category's colour this far towards white.
+const CARD_TURNS: Array[float] = [-1.1, 0.9]
+const CARD_DROP := 3.0
+const CARD_HEADER := 120.0
+const HEADER_BAND_WHITE := 0.45
+## The build panel's room under its cards.
+const MENU_BOTTOM := 10
 const TAB_SIZE := Vector2(160, 56)
 const CLOSE_SIZE := Vector2(56, 56)
 const CARD_SIZE := Vector2(200, 200)
@@ -466,9 +514,9 @@ class BuildCard:
 
 
 ## What a card (a build card, an army card) draws under its picture, as one triangle array
-## (HudIcon.Pen): a light line inside its border, its stripe along its top in `tint`, the plinth, its
-## chips' shapes, and its icons (a cost row's on their coins, the clock). Redrawn when the card's
-## rows are laid out or its state changes, never per frame.
+## (HudIcon.Pen): its stripe along its top in `tint`, the plinth, its chips' shapes, and its icons (a
+## cost row's on their coins, the clock). Redrawn when the card's rows are laid out or its state
+## changes, never per frame.
 class CardArt:
 	extends Control
 
@@ -498,10 +546,7 @@ class CardArt:
 	func _draw() -> void:
 		var pen := HudIcon.Pen.new()
 		var inside := Rect2(Vector2.ZERO, size).grow(-Hud.BORDER)
-		pen.add_stroke(Hud._round_rect(inside.grow(-0.5), Vector2.ONE * (12 - Hud.BORDER - 0.5), false), 1.0,
-			Hud.EDGE_LIGHT, true)
-		var stripe := Rect2(inside.position, Vector2(inside.size.x, Hud.STRIPE_HEIGHT))
-		pen.add_fill(Hud._round_rect(stripe, Vector2(12 - Hud.BORDER, Hud.STRIPE_HEIGHT), true), tint, false)
+		pen.add_fill(InkBox.corners(Rect2(inside.position, Vector2(inside.size.x, Hud.STRIPE_HEIGHT))), tint, false)
 		var radius := plinth / 2.0
 		pen.add_fill(Hud._circle(plinth_centre, radius, SIDES), Color(tint, Hud.PLINTH_ALPHA), false)
 		pen.add_stroke(Hud._circle(plinth_centre, radius - Hud.PLINTH_RING / 2.0, SIDES), Hud.PLINTH_RING, Hud.INK,
@@ -2080,7 +2125,6 @@ func _build_menu() -> void:
 	_menu.offset_right = 0.0
 	_menu.offset_top = 0.0
 	_menu.offset_bottom = 0.0
-	_menu.draw.connect(_draw_edge.bind(_menu, true))
 	_menu_inset = MarginContainer.new()
 	_menu_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu.add_child(_menu_inset)
@@ -2329,7 +2373,6 @@ func _build_settings() -> void:
 	_settings = PanelContainer.new()
 	_settings.custom_minimum_size = Vector2(SETTINGS_WIDTH, 0)
 	_settings.visible = false
-	_settings.draw.connect(_draw_edge.bind(_settings, false))
 	_root.add_child(_settings)
 	_settings.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_settings.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -2477,7 +2520,6 @@ func _build_army_panel() -> void:
 	_army.offset_right = 0.0
 	_army.offset_top = 0.0
 	_army.offset_bottom = 0.0
-	_army.draw.connect(_draw_edge.bind(_army, true))
 	_army_inset = MarginContainer.new()
 	_army_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_army.add_child(_army_inset)
@@ -2876,7 +2918,6 @@ static func show_ability_glyph(glyph: HudIcon, catalog: Catalog, ability: String
 ## Cancel and Place on a panel at the bottom centre.
 func _build_place_bar() -> void:
 	var panel := PanelContainer.new()
-	panel.draw.connect(_draw_edge.bind(panel, false))
 	_root.add_child(panel)
 	_anchor_bottom(panel)
 	var row := HBoxContainer.new()
@@ -2898,7 +2939,6 @@ func _build_place_bar() -> void:
 func _build_info_panel() -> void:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(460, 0)
-	panel.draw.connect(_draw_edge.bind(panel, false))
 	_root.add_child(panel)
 	_anchor_bottom(panel)
 	var column := VBoxContainer.new()
@@ -3087,10 +3127,11 @@ static func _make_stripe() -> ImageTexture:
 
 # --- Theme -----------------------------------------------------------------------
 
-## The comic theme: Lilita One by default, Bangers where a variation says so; flat fills
-## with a 3 px ink border and a flat ink shadow; text in the UI palette. White text takes an ink
-## outline only over a bright fill or over the world; text on a dark panel or card, and ink text,
-## take none.
+## The ink style's theme: Lilita One by default, Bangers where a variation says so; every button,
+## panel, trough and chip an InkBox (square, an ink border, a hard ink shadow, slanted, a bright
+## fill's cel band, a panel's halftone); text in the UI palette. Paper or yellow text takes an ink
+## outline only over a bright fill or over the world; text on the dark panel, on paper, and ink
+## text take none.
 func _make_theme() -> Theme:
 	var ui := Theme.new()
 	ui.default_font = BODY_FONT
@@ -3098,101 +3139,108 @@ func _make_theme() -> Theme:
 	ui.set_color("font_color", "Label", TEXT)
 	ui.set_color("font_outline_color", "Label", INK)
 
-	# Panels: the info panel and the place bar take PanelContainer's; the rest are variations.
-	ui.set_stylebox("panel", "PanelContainer", _shape(PANEL, 12))
-	var menu := StyleBoxFlat.new()
-	menu.bg_color = PANEL
-	menu.border_color = INK
-	menu.border_width_top = BORDER
-	menu.corner_radius_top_left = 16
-	menu.corner_radius_top_right = 16
-	menu.content_margin_left = MARGIN
-	menu.content_margin_right = MARGIN
-	menu.content_margin_top = 12
-	menu.content_margin_bottom = MARGIN
-	ui.set_type_variation(&"MenuPanel", &"PanelContainer")
-	ui.set_stylebox("panel", &"MenuPanel", menu)
-	# The toast: its shape in its kind's edge colour (ToastKind: red a refusal, cyan information,
-	# gold a reward), the panel's fill (ToastBody) over all of it but a 4 px band at its left.
-	for kind: StringName in TOAST_EDGES:
-		var rim := _shape(TOAST_EDGES[kind], 10, BORDER)
-		rim.content_margin_left = BORDER + 4
-		ui.set_type_variation(kind, &"PanelContainer")
-		ui.set_stylebox("panel", kind, rim)
-	var toast := _flat(Color(PANEL, 1.0), 7)
-	toast.corner_radius_top_left = 4
-	toast.corner_radius_bottom_left = 4
-	toast.content_margin_left = 14
-	toast.content_margin_right = 18
-	toast.content_margin_top = 8
-	toast.content_margin_bottom = 8
-	ui.set_type_variation(&"ToastBody", &"PanelContainer")
-	ui.set_stylebox("panel", &"ToastBody", toast)
+	# Panels: the info panel, the place bar and the settings take PanelContainer's, the floating
+	# panel, with the halftone in its top-right corner; the bottom panels are docked on the screen's
+	# edge, an ink line along their top: the army panel padded by MARGIN, the build panel's content
+	# reaching its sides (its strip fades there).
+	var panel := _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, SHADOW_PANEL, Vector2(16, 14))
+	panel.halftone = true
+	ui.set_stylebox("panel", "PanelContainer", panel)
+	for variation: StringName in [&"MenuPanel", &"BuildPanel"]:
+		var docked := _ink(PANEL, Color.TRANSPARENT, 0.0, PANEL_LINE, Vector2.ZERO, Vector2(MARGIN, 12))
+		docked.docked = true
+		docked.halftone = true
+		docked.content_margin_bottom = MARGIN
+		if variation == &"BuildPanel":
+			docked.content_margin_left = 0
+			docked.content_margin_right = 0
+			docked.content_margin_bottom = MENU_BOTTOM
+		ui.set_type_variation(variation, &"PanelContainer")
+		ui.set_stylebox("panel", variation, docked)
+	# The toast: a yellow caption box.
+	var toast := _ink(GOLD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST, Vector2(12, 8))
+	toast.content_margin_right = 22
+	ui.set_type_variation(&"ToastPanel", &"PanelContainer")
+	ui.set_stylebox("panel", &"ToastPanel", toast)
 	# A full screen over the base (the sector map, add_screen): the panel's fill, opaque.
 	ui.set_type_variation(&"ScreenPanel", &"PanelContainer")
-	ui.set_stylebox("panel", &"ScreenPanel", _shape(Color(PANEL, 1.0), 12))
-	ui.set_type_variation(&"Badge", &"PanelContainer")
-	ui.set_stylebox("panel", &"Badge", _shape(MaterialKit.DEFENCE, roundi(BADGE_SIZE.x / 2.0), BORDER))
-	var badge_ring := StyleBoxFlat.new()
-	badge_ring.draw_center = false
-	badge_ring.border_color = TEXT
-	badge_ring.set_border_width_all(BADGE_RING)
-	badge_ring.set_corner_radius_all(roundi(BADGE_SIZE.x / 2.0) - BORDER)
-	ui.set_type_variation(&"BadgeRing", &"Panel")
-	ui.set_stylebox("panel", &"BadgeRing", badge_ring)
+	ui.set_stylebox("panel", &"ScreenPanel", _ink(PANEL, Color.TRANSPARENT, 0.0, BORDER_BIG, Vector2.ZERO,
+		Vector2(12, 12)))
 
-	# The meters: one strip behind them, a pill-shaped trough under each fill, and its ink border
-	# again over it.
-	var strip := _flat(Color(PANEL, STRIP_ALPHA), STRIP_RADIUS)
-	strip.set_content_margin_all(STRIP_PADDING)
-	ui.set_type_variation(&"MeterStrip", &"PanelContainer")
-	ui.set_stylebox("panel", &"MeterStrip", strip)
+	# The meters' troughs, slanted, and the ink border again over a progress fill (Fill).
 	ui.set_type_variation(&"MeterTrough", &"Panel")
-	ui.set_stylebox("panel", &"MeterTrough", _shape(TROUGH, roundi(METER_SIZE.y / 2.0)))
-	var frame := StyleBoxFlat.new()
-	frame.draw_center = false
-	frame.border_color = INK
-	frame.set_border_width_all(BORDER)
-	frame.set_corner_radius_all(roundi(METER_SIZE.y / 2.0))
+	ui.set_stylebox("panel", &"MeterTrough", _ink(TROUGH, Color.TRANSPARENT, SLANT_METER, BORDER, SHADOW_SMALL,
+		Vector2.ZERO))
 	ui.set_type_variation(&"MeterFrame", &"Panel")
-	ui.set_stylebox("panel", &"MeterFrame", frame)
-	# White, tinted to the category by the stripe's self_modulate; its top corners follow the
-	# card's inside its border.
+	ui.set_stylebox("panel", &"MeterFrame", _ink(Color.TRANSPARENT, Color.TRANSPARENT, SLANT_METER, BORDER,
+		Vector2.ZERO, Vector2.ZERO))
+	# White, tinted to the category by the stripe's self_modulate (the sector map's cards).
 	var card_stripe := StyleBoxFlat.new()
 	card_stripe.bg_color = Color.WHITE
-	card_stripe.corner_radius_top_left = 12 - BORDER
-	card_stripe.corner_radius_top_right = 12 - BORDER
 	ui.set_type_variation(&"CardStripe", &"Panel")
 	ui.set_stylebox("panel", &"CardStripe", card_stripe)
 
-	# Buttons: a card unless a variation says otherwise. None takes focus. Gold commits a spend,
-	# the army's orange starts a raid, cyan is the selected or the safe choice; each carries ink
-	# text, and only white text on a dark fill is left without an outline.
-	_button_shapes(ui, &"Button", CARD, 12)
+	# Buttons: paper with ink text unless a variation says otherwise. None takes focus. Gold commits a
+	# spend, raid orange starts a raid, cyan is the selected or the safe choice; each carries its cel
+	# band and ink text but Expedition's, paper outlined in ink.
+	_ink_button(ui, &"Button", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL, Vector2.ONE * BUTTON_MARGIN),
+		BODY_FONT, 20, 0, INK)
 	ui.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	for item: String in BUTTON_TEXT_COLORS:
-		ui.set_color(item, "Button", TEXT)
-	ui.set_color("font_disabled_color", "Button", Color(TEXT, DISABLED_ALPHA))
 	ui.set_color("font_outline_color", "Button", INK)
-	_button_variation(ui, &"BuildButton", GOLD, 12, DISPLAY_FONT, 30, 0, INK)
-	_button_variation(ui, &"ExpeditionButton", MaterialKit.ARMY, 12, DISPLAY_FONT, 30, 0, INK)
-	_button_variation(ui, &"UpgradeButton", GOLD, 12, BODY_FONT, 24, 0, INK)
-	_button_variation(ui, &"CommitButton", GOLD, 12, DISPLAY_FONT, 24, 0, INK)
-	_button_variation(ui, &"ConfirmButton", ACCENT, 12, DISPLAY_FONT, 24, 0, INK)
-	_button_variation(ui, &"BarButton", CARD, 12, DISPLAY_FONT, 24, 0)
-	# The dev chips: grey, a thinner ink border, dim text in the body face.
-	_button_variation(ui, &"DebugButton", CARD_DISABLED, 10, BODY_FONT, 16, 0, TEXT_DIM)
-	for item: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var chip: StyleBoxFlat = ui.get_stylebox(item, &"DebugButton")
-		chip.set_border_width_all(2)
-	_button_variation(ui, &"CloseButton", CARD, 12, DISPLAY_FONT, 28, 0)
-	_button_variation(ui, &"TabButton", CARD, 10, DISPLAY_FONT, 24, 0)
-	# The selected tab: cyan in every state, ink text.
-	_button_variation(ui, &"TabSelected", ACCENT, 10, DISPLAY_FONT, 24, 0, INK)
-	for item: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		ui.set_stylebox(item, &"TabSelected", _shape(ACCENT, 10, BUTTON_MARGIN))
-	# The build and army cards: a button's shape.
-	ui.set_type_variation(&"CardButton", &"Button")
+	var big := Vector2(30, SHADOW_BIG.y)
+	_ink_button(ui, &"BuildButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+		BIG_TEXT, 0, INK)
+	_ink_button(ui, &"ExpeditionButton", _ink(RAID, RAID_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+		BIG_TEXT, 5, TEXT)
+	_ink_button(ui, &"CommitButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+		BAR_TEXT, 0, INK)
+	_ink_button(ui, &"ConfirmButton", _ink(ACCENT, ACCENT_BAND, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+		BAR_TEXT, 0, INK)
+	_ink_button(ui, &"BarButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER_BIG, SHADOW_BIG, big), DISPLAY_FONT,
+		BAR_TEXT, 0, INK)
+	_ink_button(ui, &"UpgradeButton", _ink(GOLD, GOLD_BAND, SLANT, BORDER, SHADOW_TOAST, Vector2.ONE * BUTTON_MARGIN),
+		BODY_FONT, 24, 0, INK)
+	ui.set_type_variation(&"ProgressButton", &"Button")
+	ui.set_stylebox("disabled", &"ProgressButton", _ink(TROUGH, Color.TRANSPARENT, SLANT, BORDER, SHADOW_TOAST,
+		Vector2.ONE * BUTTON_MARGIN))
+	# The dev chips: grey, a thin ink border, dim text in the body face, upright.
+	_ink_button(ui, &"DebugButton", _ink(CARD_DISABLED, Color.TRANSPARENT, 0.0, 2, Vector2(3, 3),
+		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 16, 0, TEXT_DIM)
+	# One close button everywhere a panel has one: alert red, its cross (add_cross) in paper.
+	_ink_button(ui, &"CloseButton", _ink(ALERT, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL,
+		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, TEXT)
+	var tab_margin := Vector2(22, BUTTON_MARGIN)
+	_ink_button(ui, &"TabButton", _ink(PAPER, Color.TRANSPARENT, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin),
+		DISPLAY_FONT, TAB_TEXT, 0, INK)
+	# The selected tab: cyan with its band, raised, in every state.
+	var selected := _ink(ACCENT, ACCENT_BAND, SLANT_TAB, BORDER, SHADOW_SMALL, tab_margin)
+	selected.offset = Vector2(0, -TAB_LIFT)
+	selected.content_margin_top = tab_margin.y - TAB_LIFT
+	selected.content_margin_bottom = tab_margin.y + TAB_LIFT
+	_ink_button(ui, &"TabSelected", selected, DISPLAY_FONT, TAB_TEXT, 0, INK)
+	for item: String in ["hover", "pressed", "hover_pressed"]:
+		ui.set_stylebox(item, &"TabSelected", selected)
+	_ink_button(ui, &"GearButton", _ink(PAPER, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
+		Vector2.ONE * BUTTON_MARGIN), DISPLAY_FONT, 28, 0, INK)
+	# The dark cards (the army panel's, the sector map's) and the queue's entries: the dark card's
+	# fill, upright, white text.
+	_ink_button(ui, &"CardButton", _ink(CARD, Color.TRANSPARENT, 0.0, BORDER, SHADOW_SMALL,
+		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 20, 0, TEXT)
+	_ink_button(ui, &"QueueEntry", _ink(CARD, Color.TRANSPARENT, SLANT, BORDER, SHADOW_SMALL,
+		Vector2.ONE * BUTTON_MARGIN), BODY_FONT, 20, 0, TEXT)
+	# The build cards (InkCard...): paper with the category's header block, turned one way or the
+	# other, locked ones grey; never dimmed when they cannot be built.
+	for category: String in _catalog.categories:
+		var tint: Color = CATEGORY_STRIPE.get(category, ACCENT)
+		for alternate: int in 2:
+			_ink_card(ui, card_variation(category, false, alternate), PAPER, tint, alternate)
+	for alternate: int in 2:
+		_ink_card(ui, card_variation("", true, alternate), LOCKED_CARD, LOCKED_BLOCK, alternate)
+	# The chips on the dark cards and the info panel: yellow strips with ink text.
+	for variation: StringName in [&"LockChip", &"MaxChip"]:
+		var chip := _ink(GOLD, Color.TRANSPARENT, SLANT, 3, Vector2(3, 3), CHIP_PAD + Vector2(3, 0))
+		ui.set_type_variation(variation, &"PanelContainer")
+		ui.set_stylebox("panel", variation, chip)
 
 	_label_variation(ui, &"CardName", 22, TEXT, 0)
 	_label_variation(ui, &"CardCost", 20, TEXT, 0)
@@ -3204,26 +3252,25 @@ func _make_theme() -> Theme:
 	_label_variation(ui, &"CardTime", 17, TEXT_DIM, 0)
 	_label_variation(ui, &"CardChip", 17, TEXT, 0)
 	_label_variation(ui, &"LockText", 17, INK, 0)
-	var lock := _flat(WARNING, 12)
-	lock.border_color = INK
-	lock.set_border_width_all(roundi(CHIP_RING))
-	lock.content_margin_left = CHIP_PAD.x + CHIP_RING
-	lock.content_margin_right = CHIP_PAD.x + CHIP_RING
-	lock.content_margin_top = CHIP_PAD.y
-	lock.content_margin_bottom = CHIP_PAD.y
-	ui.set_type_variation(&"LockChip", &"PanelContainer")
-	ui.set_stylebox("panel", &"LockChip", lock)
-	_label_variation(ui, &"MeterText", 20, TEXT, 2.5, _meter_font())
+	# The build cards' text: the name in paper on its ink strip, the cost in ink, the time dim, a
+	# strip's words in paper, the lock's and the burst's in ink.
+	_label_variation(ui, &"InkCardName", 23, TEXT, 0, DISPLAY_FONT)
+	_label_variation(ui, &"InkCardCost", 22, INK, 0)
+	_label_variation(ui, &"InkCardTime", 17, INK_DIM, 0)
+	_label_variation(ui, &"InkCardStrip", 17, TEXT, 0)
+	_label_variation(ui, &"InkLockText", 21, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"BurstText", 21, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"BadgeText", 24, INK, 0, DISPLAY_FONT)
+	_label_variation(ui, &"MeterText", 26, TEXT, 5, _meter_font())
 	_label_variation(ui, &"InfoTitle", 30, TEXT, 0, DISPLAY_FONT)
 	_label_variation(ui, &"InfoDetail", 19, TEXT, 0)
 	_label_variation(ui, &"InfoNote", 19, WARNING, 0)
-	_label_variation(ui, &"ToastText", 19, TEXT, 0)
-	_label_variation(ui, &"BadgeText", 19, TEXT, 2)
+	_label_variation(ui, &"ToastText", 25, INK, 0, DISPLAY_FONT)
 	# Debug builds only, over the dev chips and the world (so outlined): below the floor, as they
 	# are not the game's.
 	_label_variation(ui, &"DevLabel", 14, TEXT_DIM, 2)
 
-	# The card strip's scroll bar: a dim grabber on an ink track.
+	# The army panel's strips' scroll bar: a dim grabber on an ink track.
 	var track := _flat(Color(INK, 0.6), 4)
 	ui.set_stylebox("scroll", "HScrollBar", track)
 	ui.set_stylebox("scroll_focus", "HScrollBar", track)
@@ -3234,27 +3281,14 @@ func _make_theme() -> Theme:
 	# lies over its progress fill, so its text is outlined.
 	_label_variation(ui, &"QueueHeadName", 19, TEXT, 2)
 	_label_variation(ui, &"QueueHeadTime", 17, TEXT_DIM, 2)
-	# The info panel: a next level's value in the accent after the chevron; the "MAX" chip, gold
-	# with ink text, as the lock chip is shaped; a busy building's upgrade button, a trough the
-	# progress fill grows across, its words outlined over the fill.
+	# The info panel: a next level's value in the accent after the chevron; a busy building's
+	# upgrade button's words, outlined over its fill.
 	_label_variation(ui, &"InfoNext", 19, ACCENT, 0)
-	var max_chip := _flat(GOLD, 12)
-	max_chip.border_color = INK
-	max_chip.set_border_width_all(roundi(CHIP_RING))
-	max_chip.content_margin_left = CHIP_PAD.x + CHIP_RING
-	max_chip.content_margin_right = CHIP_PAD.x + CHIP_RING
-	max_chip.content_margin_top = CHIP_PAD.y
-	max_chip.content_margin_bottom = CHIP_PAD.y
-	ui.set_type_variation(&"MaxChip", &"PanelContainer")
-	ui.set_stylebox("panel", &"MaxChip", max_chip)
-	ui.set_type_variation(&"ProgressButton", &"Button")
-	ui.set_stylebox("disabled", &"ProgressButton", _shape(TROUGH, 12, BUTTON_MARGIN))
 	_label_variation(ui, &"ProgressText", 20, TEXT, 2.5)
 
-	# Settings: the gear's button, a card; the rows' names; the volume sliders, a pill trough with
-	# the ink border the accent fills up to a round knob; the mute, a plain row of its word and a
-	# switch (no button shape round it).
-	_button_variation(ui, &"GearButton", CARD, 12, DISPLAY_FONT, 28, 0)
+	# Settings: the rows' names; the volume sliders, a pill trough with the ink border the accent
+	# fills up to a round knob; the mute, a plain row of its word (paper on the panel) and a switch
+	# (no button shape round it).
 	_label_variation(ui, &"SettingsLabel", 22, TEXT, 0)
 	var trough := _flat(TROUGH, SLIDER_TRACK / 2)
 	trough.border_color = INK
@@ -3271,6 +3305,8 @@ func _make_theme() -> Theme:
 	for item: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		ui.set_stylebox(item, "CheckButton", StyleBoxEmpty.new())
 	ui.set_font_size("font_size", "CheckButton", 22)
+	for item: String in BUTTON_TEXT_COLORS:
+		ui.set_color(item, "CheckButton", TEXT)
 	ui.set_icon("checked", "CheckButton", _switch(true))
 	ui.set_icon("unchecked", "CheckButton", _switch(false))
 
@@ -3294,6 +3330,16 @@ func _make_theme() -> Theme:
 		ui.set_color("font_disabled_color", type, Color(TEXT, DISABLED_ALPHA))
 	# The deploy and abilities bars: the bottom panel. Their cards: a button's shape, and the
 	# selected one cyan in every state with an ink ring inside its border (BattleCardRing).
+	var menu := StyleBoxFlat.new()
+	menu.bg_color = PANEL
+	menu.border_color = INK
+	menu.border_width_top = BORDER
+	menu.corner_radius_top_left = 16
+	menu.corner_radius_top_right = 16
+	menu.content_margin_left = MARGIN
+	menu.content_margin_right = MARGIN
+	menu.content_margin_top = 12
+	menu.content_margin_bottom = MARGIN
 	ui.set_type_variation(&"BattleBar", &"PanelContainer")
 	ui.set_stylebox("panel", &"BattleBar", menu)
 	_button_variation(ui, &"BattleCard", CARD, 12, BODY_FONT, 20, 0)
@@ -3390,6 +3436,93 @@ static func _button_shapes(ui: Theme, type: StringName, fill: Color, radius: int
 	ui.set_stylebox("disabled", type, _shape(CARD_DISABLED, radius, BUTTON_MARGIN))
 
 
+## A button variation `variation` (or the Button type itself) shaped by `box` in every state
+## (_ink_states), its text in `font` at `font_size` in `text`, with `outline` px of ink round it (0
+## for none); disabled, its text at DISABLED_ALPHA.
+static func _ink_button(ui: Theme, variation: StringName, box: InkBox, font: Font, font_size: int, outline: float,
+		text: Color) -> void:
+	if variation != &"Button":
+		ui.set_type_variation(variation, &"Button")
+	_ink_states(ui, variation, box)
+	ui.set_font("font", variation, font)
+	ui.set_font_size("font_size", variation, font_size)
+	ui.set_constant("outline_size", variation, roundi(outline * OUTLINE_PER_PX))
+	for item: String in BUTTON_TEXT_COLORS:
+		ui.set_color(item, variation, text)
+	ui.set_color("font_disabled_color", variation, Color(text, DISABLED_ALPHA))
+
+
+## Every state but focus from `box`: hover a shade lighter, pressed lighter still and sunk onto its
+## shadow with its content, disabled in DISABLED_FILL with no band.
+static func _ink_states(ui: Theme, type: StringName, box: InkBox) -> void:
+	ui.set_stylebox("normal", type, box)
+	ui.set_stylebox("hover", type, _lightened(box, 0.08))
+	var pressed := _lightened(box, PRESSED_LIGHTEN)
+	_sunk(pressed)
+	ui.set_stylebox("pressed", type, pressed)
+	ui.set_stylebox("hover_pressed", type, pressed)
+	var disabled := box.copy()
+	disabled.fill = DISABLED_FILL
+	disabled.band = Color.TRANSPARENT
+	ui.set_stylebox("disabled", type, disabled)
+
+
+## A build card's variation (card_variation): `face` with a header block of `tint` and its band,
+## turned one way or, `alternate`, the other and a little lower; pressed it sinks onto its shadow,
+## disabled it looks as it does enabled (a card that cannot be built is not dimmed).
+static func _ink_card(ui: Theme, variation: StringName, face: Color, tint: Color, alternate: int) -> void:
+	var box := _ink(face, Color.TRANSPARENT, 0.0, BORDER, SHADOW_CARD, Vector2.ZERO)
+	box.turn = CARD_TURNS[alternate]
+	box.offset = Vector2(0, CARD_DROP * alternate)
+	box.header = CARD_HEADER
+	box.header_fill = tint
+	box.header_band = tint.lerp(Color.WHITE, HEADER_BAND_WHITE) if face == PAPER else Color.TRANSPARENT
+	ui.set_type_variation(variation, &"Button")
+	_ink_states(ui, variation, box)
+	ui.set_stylebox("disabled", variation, box)
+
+
+## The variation of a build card in `category` (or locked, whatever its category), turned one way or,
+## `alternate` 1, the other.
+static func card_variation(category: String, locked: bool, alternate: int) -> StringName:
+	return StringName("InkCardLocked%d" % alternate if locked else "InkCard_%s_%d" % [category, alternate])
+
+
+## An InkBox: `fill` with its `band` (transparent for none), slanted `slant` degrees, a `width` px ink
+## border, a hard `cast` shadow, `margin` (across, down) round its content.
+static func _ink(fill: Color, band: Color, slant: float, width: float, cast: Vector2, margin: Vector2) -> InkBox:
+	var box := InkBox.new()
+	box.fill = fill
+	box.band = band
+	box.slant = slant
+	box.border = width
+	box.shadow = cast
+	box.content_margin_left = margin.x
+	box.content_margin_right = margin.x
+	box.content_margin_top = margin.y
+	box.content_margin_bottom = margin.y
+	return box
+
+
+## A copy of `box` `amount` lighter, its band and header too.
+static func _lightened(box: InkBox, amount: float) -> InkBox:
+	var light := box.copy()
+	light.fill = box.fill.lightened(amount)
+	light.band = box.band.lightened(amount)
+	light.header_fill = box.header_fill.lightened(amount)
+	light.header_band = box.header_band.lightened(amount)
+	return light
+
+
+## Sinks `box` onto its shadow, its content with it.
+static func _sunk(box: InkBox) -> void:
+	box.sink = box.shadow
+	box.content_margin_left += box.shadow.x
+	box.content_margin_right -= box.shadow.x
+	box.content_margin_top += box.shadow.y
+	box.content_margin_bottom -= box.shadow.y
+
+
 ## `outline`: the ink round the text, in pixels; 0 for none.
 static func _label_variation(ui: Theme, variation: StringName, font_size: int, color: Color, outline: float,
 		font: Font = null) -> void:
@@ -3437,25 +3570,6 @@ static func _shape(fill: Color, radius: int, margin: float = 12.0, sunk: bool = 
 		box.content_margin_right = margin - PRESSED_SINK
 		box.content_margin_bottom = margin - PRESSED_SINK
 	return box
-
-
-## A panel's cel edge, drawn over its shape as one triangle array (HudIcon.Pen): a light line just
-## inside its ink border, and on a bottom panel (`menu`: the build panel's and the army panel's
-## shape, its border along the top only) a band a shade lighter across its top, down to MENU_BAND.
-func _draw_edge(panel: Control, menu: bool) -> void:
-	var pen := HudIcon.Pen.new()
-	var inside := Rect2(Vector2.ZERO, panel.size).grow(-BORDER)
-	if menu:
-		# Inside a border along the top only, the shape's top corners (radius 16) are 16 across
-		# and 13 down.
-		var band := Rect2(Vector2(0, BORDER), Vector2(panel.size.x, MENU_BAND - BORDER))
-		pen.add_fill(_round_rect(band, Vector2(16, 16 - BORDER), true),
-			Color(PANEL.lightened(MENU_BAND_LIGHTEN), PANEL.a), false)
-		var line := Rect2(Vector2(0, BORDER + 0.5), Vector2(panel.size.x, 0))
-		pen.add_stroke(_round_rect(line, Vector2(16, 16 - BORDER - 0.5), true), 1.0, EDGE_LIGHT, false)
-	else:
-		pen.add_stroke(_round_rect(inside.grow(-0.5), Vector2.ONE * (12 - BORDER - 0.5), false), 1.0, EDGE_LIGHT, true)
-	pen.draw(panel)
 
 
 ## The outline of `rect` with its corners rounded by `radius` (across, down), clockwise from its
