@@ -141,6 +141,7 @@ Calls the coordinator made that the owner may reverse:
   from an empty pad.
 - **Command Center sentries in place of the orbiting guard**: two sentries of its own pacing the
   tower's face to the camera, swinging, never orbiting; the other storages' robots tailored to each.
+  The owner reversed the swing on 2026-12-07: the sentries orbit the tower again, the whole way round.
 - **A lifted building holds its idle parts**: a dragged building or the ghost stops its motion,
   since its per-building clock would jump at every cell it crossed.
 - **The shots' zoom growth capped at ×2.1** (`BattleEffects.SHOT_SCALE_MAX`): a light bolt at the

@@ -167,8 +167,8 @@ const CORE_BAND := 0.32
 ## From L6 the floors would swallow the deck's sensor masts and the dish's pylon: the masts stand
 ## on the lower step's ledge (LEDGE) instead, and the pylon, a chrome column, on the pad past the
 ## steps, PYLON_RADIUS out; from WIDE_LEVEL on the wider lower step, squared to its edge and just
-## outside the plinth's (its inner face WIDE_PYLON_CLEAR past it), WIDE_PYLON_RADIUS out, behind the
-## L10 sentries' beats.
+## outside the plinth's (its inner face WIDE_PYLON_CLEAR past it), WIDE_PYLON_RADIUS out, inside the
+## L10 sentries' rounds.
 const PYLON_RADIUS := 1.75
 const WIDE_PYLON_CLEAR := 0.005
 ## (0.93969262 is sin 70°: along DISH_CORNER the plinth's -Z edge is that share of the way out.)
@@ -181,16 +181,15 @@ const WING_DISH_AIM := -135.0
 ## round clears the mast.
 const WING_DISH_BACK := 0.26
 ## The L10 sentries, the Command Center's own security bots, at SENTRY_SCALE of the guard's size so
-## each reads at the play camera: each paces the tower's face to the camera, facing out, swinging
-## about the tower's axis to either side of the camera's corner (SENTRY_FACING) and never round to
-## the dish's column behind; [radius, height, swing either way in degrees, period, phase], one
-## low over the wings' masts, one high under the dish, its back clear of the tower's conduits at
-## the ends of its swing, out of step.
-const SENTRY_SCALE := 1.8
-const SENTRY_FACING := 45.0
-const SENTRIES := [[1.8, 2.98, 70.0, 9.0, 0.0], [1.78, 3.78, 55.0, 7.0, 0.5]]
-## Where the masts stop at L10 (the deck's second 0.06 higher), under the low sentry's beat, which
-## passes over the wings' masts.
+## each reads at the play camera: each orbits the tower's axis the whole way round, facing out;
+## [radius, height, rate in radians a second, where it starts in degrees as Parts.around]. Both
+## rounds pass outside the dish's pylon, which stands beside the tower up to the dish with no room
+## for a bot between them, their backs just clear of it and their pods' tips within the footprint's
+## reach, which sets SENTRY_SCALE; one low over the wings, one high under the dish, the other way,
+## out of step.
+const SENTRY_SCALE := 1.35
+const SENTRIES := [[1.91, 3.02, 0.5, 45.0], [1.91, 3.78, -0.4, 225.0]]
+## Where the masts stop at L10 (the deck's second 0.06 higher).
 const MAST_TOP_CROWN := 2.5
 
 
@@ -228,9 +227,9 @@ const MAST_TOP_CROWN := 2.5
 ## banners on the wings, the antimatter core glowing in a glass band at the tower's foot, a gold
 ## coronet of eight points round the dome's foot in the collar's place (_coronet), a crown spire
 ## holding a big light-violet core with a hologram beam over it, the wing dish standing still, aimed
-## at the camera, and two sentries of its own (_sentry) pacing the tower's face to the camera, one
-## low and one high, out of step. Each level keeps its height as the floors grow under the tower:
-## its storeys are squeezed (TOWER_STOREYS).
+## at the camera, and two sentries of its own (_sentry) orbiting the tower outside the dish's
+## pylon, one low and one high, out of step. Each level keeps its height as the floors grow under
+## the tower: its storeys are squeezed (TOWER_STOREYS).
 static func build_command_center(p: Parts, level: int) -> void:
 	var m := p.body
 	var gold := p.tier >= Parts.Tier.GOLD
@@ -433,7 +432,7 @@ static func build_command_center(p: Parts, level: int) -> void:
 				6, 0.06, ARC.phased(k / 4.0))
 	if level >= 10:
 		for sentry: Array in SENTRIES:
-			_sentry(p, sentry[0], sentry[1], sentry[2], sentry[3], sentry[4])
+			_sentry(p, sentry[0], sentry[1], sentry[2], sentry[3])
 
 
 ## The L10 crown round the dome's foot, on the top storey's lip `dome_base` up, outside the dome's
@@ -466,15 +465,15 @@ static func _coronet_reach() -> float:
 
 
 ## A sentry (L10), the Command Center's own security bot, at SENTRY_SCALE of the guard's size
-## (Parts.escort_guard, whose surfaces it wears): pacing the tower's face `radius` out and
-## `height` up (its middle), facing out, swinging `swing` degrees either way of SENTRY_FACING about
-## the tower's axis over `period` seconds on `phase`. A chunky cream hull body wider than tall
-## under a gold lip, one wide red visor over a dark chest plate, two gunmetal pods on its
-## shoulders with cyan tips and a cyan thruster skirt under it, every part bobbing together.
-static func _sentry(p: Parts, radius: float, height: float, swing: float, period: float, phase: float) -> void:
-	var s := p.moving(Vector3(0, height, 0), Motion.swing(Vector3.UP, swing, period, phase))
+## (Parts.escort_guard, whose surfaces it wears): orbiting the tower's axis `radius` out and
+## `height` up (its middle) at `rate` radians a second from `start` degrees (as Parts.around),
+## facing out. A chunky cream hull body wider than tall under a gold lip, one wide red visor over a
+## dark chest plate, two gunmetal pods on its shoulders with cyan tips and a cyan thruster skirt
+## under it, every part bobbing together.
+static func _sentry(p: Parts, radius: float, height: float, rate: float, start: float) -> void:
+	var s := p.moving(Vector3(0, height, 0), Motion.spin(Vector3.UP, rate))
 	var z := SENTRY_SCALE
-	var at := Parts.around(radius, SENTRY_FACING, 0.0)
+	var at := Parts.around(radius, start, 0.0)
 	var heading := Vector3(0, rad_to_deg(atan2(at.x, at.z)), 0)
 	var front := func(offset: Vector3) -> Vector3: return at + LowPolyMesh.turn(offset * z, heading)
 	s.box_chamfered(Vector3(0.36, 0.18, 0.26) * z, 0.05 * z, front.call(Vector3(0, -0.09, 0)), Parts.GUARD_ARMOUR, heading)
@@ -774,7 +773,7 @@ static func _wing_cap(m: LowPolyMesh, block: Vector3, degrees: float, yaw: Vecto
 ## The second comms dish from L6, two thirds the size, on a dish post on the WING_DISH wing's cap
 ## behind its mast, its turntable at 2.1, under the grown dome's gold ring, turning the other way;
 ## at L10, where the sentries take the moving parts, built into the body and aimed at the
-## camera: its top (about 2.5) stays under the low sentry's skirt (about 2.7 at rest).
+## camera.
 static func _wing_dish(p: Parts, gold: bool, wide: bool) -> void:
 	var m := p.body
 	var yaw := Vector3(0, 90.0 - DOOR_FACING, 0)

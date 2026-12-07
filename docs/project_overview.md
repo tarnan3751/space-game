@@ -532,9 +532,11 @@ any of them can be reversed as a data or model change.
   the tower and the ability alike (the effects series' last commit, `d64e46f`, reverts cleanly). The
   construction site shows the level being built as a hologram turning solid from the ground as the
   build goes, and an upgrade is made in place over the standing level. Two sentries of the Command
-  Center's own pace its tower's face in place of the orbiting guard. A lifted building holds its idle
-  parts, since its clock, hashed from its cell, would jump at every cell it crosses. The shots grow
-  with the camera to at most ×2.1 (`BattleEffects.SHOT_SCALE_MAX`). A hit of 2% to 10% of a
+  Center's own pace its tower's face in place of the orbiting guard (reversed by the owner on
+  2026-12-07: they orbit the tower again, outside the dish's pylon, at 1.35 times the guard's
+  size). A lifted building holds its idle parts, since its clock, hashed from its cell, would jump
+  at every cell it crosses. The shots grow with the camera to at most ×2.1
+  (`BattleEffects.SHOT_SCALE_MAX`). A hit of 2% to 10% of a
   building's hull flashes a glint, the full white from 10%. The units' draw cost is accepted at about
   1.3 times its earlier figure, roughly 0.1 ms on a quiet Mac, rather than cutting the wind-up, the
   per-round kicks or the body layer at a distance. A grav trap draws at most 24 pulls at once
