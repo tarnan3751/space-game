@@ -333,7 +333,8 @@ moved to the square's corner (`Pen.add_triangles`: one native transform and two 
 arrays are copied, never handed out or changed), and a pen holding one draws unindexed, what was
 added before it moved over in order (`_flush`). The kept drawings are bounded by bytes
 (`DRAWINGS_BYTES`, 4 MB: a point eight bytes, a colour sixteen), the oldest dropped first past it; a
-walk through the base's panels keeps about twenty, under a megabyte. On the Mac a kept icon paints in
+walk through the base's panels and the battle's tray keeps about thirty-five, 1.3 MB (every kind at four
+sides would already fill the limit, so a new size for every icon is not free). On the Mac a kept icon paints in
 about 0.003 ms at 24 px and 0.006 at 48; tessellating one, the first time, 0.2 ms at 24 px on average
 (0.44 at most) and 0.65 at 48 (2 at most, the ringed orb), its sampled curves thinned to 0.12 px for
 its size first (`_thin`). An icon is a few hundred to a few thousand triangles. A control's icon is

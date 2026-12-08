@@ -66,7 +66,8 @@ var tint: Color = Color.TRANSPARENT
 static var _icons: Dictionary[String, IconDef] = {}
 ## The icons tessellated, each kind at each side in each tint ("kind:side:tint"), oldest first, and
 ## the bytes their arrays hold; DRAWINGS_BYTES at most, the oldest dropped first past it (a walk
-## through the base's panels keeps about twenty, under a megabyte; every kind at ten sides, about four).
+## through the base's panels and the battle's tray keeps about thirty-five, 1.3 MB; every kind at four sides
+## already fills it).
 static var _drawings: Dictionary[String, Drawing] = {}
 static var _drawings_bytes: int = 0
 
